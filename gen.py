@@ -103,8 +103,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
     }
 """ + signing_block + """
     buildTypes {
@@ -203,15 +203,27 @@ files["app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"] = """<?xml version="
 files["app/src/main/java/ru/multitool/fuellog/MainActivity.java"] = r"""package ru.multitool.fuellog;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.widget.Toast;
+
+import java.io.OutputStream;
 
 public class MainActivity extends Activity {
 
+    private static final int REQUEST_PICK_FILE = 8001;
+    private static final int REQUEST_SAVE_FILE = 8002;
+
     private WebView web;
     private VoiceBridge voice;
+    private ValueCallback<Uri[]> fileCallback;
+    private byte[] pendingBytes;
+    private String pendingName;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -226,13 +238,87 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportZoom(false);
 
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) {
+                    fileCallback.onReceiveValue(null);
+                }
+                fileCallback = callback;
+                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("*/*");
+                try {
+                    startActivityForResult(Intent.createChooser(intent, "Выберите файл"), REQUEST_PICK_FILE);
+                    return true;
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+            }
+        });
 
         voice = new VoiceBridge(this, web);
         web.addJavascriptInterface(voice, "AndroidVoice");
+        web.addJavascriptInterface(new FilesBridge(this), "AndroidFiles");
 
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
+    }
+
+    public void startSave(String name, String mime, byte[] bytes) {
+        pendingBytes = bytes;
+        pendingName = name;
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(mime == null || mime.length() == 0 ? "application/octet-stream" : mime);
+        intent.putExtra(Intent.EXTRA_TITLE, name);
+        try {
+            startActivityForResult(intent, REQUEST_SAVE_FILE);
+        } catch (Exception e) {
+            pendingBytes = null;
+            Toast.makeText(this, "Не удалось открыть окно сохранения", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_PICK_FILE) {
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                result = new Uri[]{ data.getData() };
+            }
+            if (fileCallback != null) {
+                fileCallback.onReceiveValue(result);
+                fileCallback = null;
+            }
+            return;
+        }
+        if (requestCode == REQUEST_SAVE_FILE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                writeFile(data.getData());
+            } else {
+                pendingBytes = null;
+            }
+        }
+    }
+
+    private void writeFile(Uri uri) {
+        try {
+            OutputStream out = getContentResolver().openOutputStream(uri);
+            if (out == null) {
+                throw new Exception("no stream");
+            }
+            out.write(pendingBytes);
+            out.flush();
+            out.close();
+            Toast.makeText(this, "Сохранено: " + pendingName, Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Не удалось сохранить файл", Toast.LENGTH_LONG).show();
+        } finally {
+            pendingBytes = null;
+        }
     }
 
     @Override
@@ -259,9 +345,47 @@ public class MainActivity extends Activity {
         }
         if (web != null) {
             web.removeJavascriptInterface("AndroidVoice");
+            web.removeJavascriptInterface("AndroidFiles");
             web.destroy();
         }
         super.onDestroy();
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/FilesBridge.java"] = r"""package ru.multitool.fuellog;
+
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+
+public class FilesBridge {
+
+    private final MainActivity activity;
+
+    public FilesBridge(MainActivity activity) {
+        this.activity = activity;
+    }
+
+    @JavascriptInterface
+    public void save(final String name, final String mime, final String base64) {
+        if (base64 == null) {
+            return;
+        }
+        byte[] bytes;
+        try {
+            bytes = Base64.decode(base64, Base64.DEFAULT);
+        } catch (Exception e) {
+            return;
+        }
+        final byte[] payload = bytes;
+        final String safeName = (name == null || name.length() == 0) ? "fuel-log.txt" : name;
+        final String safeMime = (mime == null || mime.length() == 0) ? "application/octet-stream" : mime;
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.startSave(safeName, safeMime, payload);
+            }
+        });
     }
 }
 """
