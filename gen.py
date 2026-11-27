@@ -1,0 +1,414 @@
+#!/usr/bin/env python3
+import pathlib
+import shutil
+
+root = pathlib.Path(__file__).resolve().parent
+main = root / "app" / "src" / "main"
+
+dirs = [
+    "app/src/main/java/ru/multitool/fuellog",
+    "app/src/main/res/values",
+    "app/src/main/res/drawable",
+    "app/src/main/res/mipmap-anydpi-v26",
+    "app/src/main/assets",
+]
+for d in dirs:
+    (root / d).mkdir(parents=True, exist_ok=True)
+
+files = {}
+
+files["settings.gradle"] = """pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "FuelLog"
+include ':app'
+"""
+
+files["build.gradle"] = """plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}
+"""
+
+files["gradle.properties"] = """org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.nonTransitiveRClass=true
+"""
+
+files["app/build.gradle"] = """plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ru.multitool.fuellog'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'ru.multitool.fuellog'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+"""
+
+files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="true"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
+"""
+
+files["app/src/main/res/values/strings.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Топливо</string>
+</resources>
+"""
+
+files["app/src/main/res/values/styles.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">#E9EBE4</item>
+        <item name="android:statusBarColor">#E9EBE4</item>
+        <item name="android:navigationBarColor">#E9EBE4</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
+"""
+
+files["app/src/main/res/values/colors.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_background">#0F1410</color>
+</resources>
+"""
+
+files["app/src/main/res/drawable/ic_launcher_foreground.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F0A92A"
+        android:pathData="M32,38h44v11h-16.5v27h-11v-27h-16.5z" />
+</vector>
+"""
+
+files["app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/icon_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/MainActivity.java"] = r"""package ru.multitool.fuellog;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+
+public class MainActivity extends Activity {
+
+    private WebView web;
+    private VoiceBridge voice;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        web = new WebView(this);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setSupportZoom(false);
+
+        web.setWebChromeClient(new WebChromeClient());
+
+        voice = new VoiceBridge(this, web);
+        web.addJavascriptInterface(voice, "AndroidVoice");
+
+        web.loadUrl("file:///android_asset/index.html");
+        setContentView(web);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (voice != null) {
+            voice.onPermissionsResult(requestCode, grantResults);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) {
+            web.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (voice != null) {
+            voice.destroy();
+        }
+        if (web != null) {
+            web.removeJavascriptInterface("AndroidVoice");
+            web.destroy();
+        }
+        super.onDestroy();
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/VoiceBridge.java"] = r"""package ru.multitool.fuellog;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+
+import java.util.ArrayList;
+
+public class VoiceBridge {
+
+    private static final int REQUEST_AUDIO = 7001;
+
+    private final Activity activity;
+    private final WebView web;
+    private SpeechRecognizer recognizer;
+    private boolean pendingStart = false;
+
+    public VoiceBridge(Activity activity, WebView web) {
+        this.activity = activity;
+        this.web = web;
+    }
+
+    @JavascriptInterface
+    public void start() {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                startInternal();
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void stop() {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (recognizer != null) {
+                    try {
+                        recognizer.stopListening();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        });
+    }
+
+    private void startInternal() {
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingStart = true;
+            activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQUEST_AUDIO);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
+            call("window.__voiceOnError && window.__voiceOnError('unavailable')");
+            return;
+        }
+        if (recognizer == null) {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(activity);
+            recognizer.setRecognitionListener(new Listener());
+        }
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU");
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        try {
+            recognizer.cancel();
+            recognizer.startListening(intent);
+        } catch (Exception e) {
+            call("window.__voiceOnError && window.__voiceOnError('start')");
+        }
+    }
+
+    public void onPermissionsResult(int requestCode, int[] grantResults) {
+        if (requestCode != REQUEST_AUDIO || !pendingStart) {
+            return;
+        }
+        pendingStart = false;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startInternal();
+        } else {
+            call("window.__voiceOnError && window.__voiceOnError('9')");
+        }
+    }
+
+    public void destroy() {
+        if (recognizer != null) {
+            try {
+                recognizer.destroy();
+            } catch (Exception ignored) {
+            }
+            recognizer = null;
+        }
+    }
+
+    private void call(final String code) {
+        web.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    web.evaluateJavascript(code, null);
+                } catch (Exception ignored) {
+                }
+            }
+        });
+    }
+
+    private static String quote(String text) {
+        if (text == null) {
+            return "''";
+        }
+        String clean = text.replace("\\", "\\\\")
+                .replace("'", "\\'")
+                .replace("\n", " ")
+                .replace("\r", " ");
+        return "'" + clean + "'";
+    }
+
+    private static String pick(ArrayList<String> list) {
+        if (list == null || list.isEmpty()) {
+            return "";
+        }
+        String first = list.get(0);
+        return first == null ? "" : first;
+    }
+
+    private class Listener implements RecognitionListener {
+
+        @Override
+        public void onReadyForSpeech(Bundle params) {
+            call("window.__voiceOnStart && window.__voiceOnStart()");
+        }
+
+        @Override
+        public void onBeginningOfSpeech() {
+        }
+
+        @Override
+        public void onRmsChanged(float rmsdB) {
+        }
+
+        @Override
+        public void onBufferReceived(byte[] buffer) {
+        }
+
+        @Override
+        public void onEndOfSpeech() {
+        }
+
+        @Override
+        public void onError(int error) {
+            call("window.__voiceOnError && window.__voiceOnError('" + error + "')");
+        }
+
+        @Override
+        public void onResults(Bundle results) {
+            String text = pick(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
+            call("window.__voiceOnResult && window.__voiceOnResult(" + quote(text) + ", true)");
+            call("window.__voiceOnEnd && window.__voiceOnEnd()");
+        }
+
+        @Override
+        public void onPartialResults(Bundle partialResults) {
+            String text = pick(partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
+            if (text.length() > 0) {
+                call("window.__voiceOnResult && window.__voiceOnResult(" + quote(text) + ", false)");
+            }
+        }
+
+        @Override
+        public void onEvent(int eventType, Bundle params) {
+        }
+    }
+}
+"""
+
+for path, text in files.items():
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+src = root / "index.html"
+if src.exists():
+    shutil.copyfile(src, main / "assets" / "index.html")
+    print("index.html -> app/src/main/assets/index.html")
+
+print("project generated:", len(files) + 1, "files")
