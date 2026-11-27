@@ -1464,9 +1464,23 @@ function handleText(raw){
   addFromText(text);
 }
 
+function toBase64(str){
+  var bytes = new TextEncoder().encode(str);
+  var bin = "";
+  for(var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
 function download(name, content, type){
+  var mime = type || "application/json";
+  var plainMime = mime.split(";")[0];
+  if(window.AndroidFiles && typeof window.AndroidFiles.save === "function"){
+    try{
+      window.AndroidFiles.save(name, plainMime, toBase64(content));
+      return;
+    }catch(err){}
+  }
   try{
-    var blob = new Blob([content], {type: type || "application/json;charset=utf-8"});
+    var blob = new Blob([content], {type: plainMime + ";charset=utf-8"});
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url; a.download = name;
