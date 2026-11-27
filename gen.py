@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+import base64
 import pathlib
 import shutil
+import subprocess
 
 root = pathlib.Path(__file__).resolve().parent
 main = root / "app" / "src" / "main"
@@ -14,6 +16,51 @@ dirs = [
 ]
 for d in dirs:
     (root / d).mkdir(parents=True, exist_ok=True)
+
+STORE_PASS = "fuellog2026"
+KEY_ALIAS = "fuellog"
+ks_path = root / "app" / "keystore.jks"
+signing_b64 = root / "signing.b64"
+
+if signing_b64.exists():
+    ks_path.write_bytes(base64.b64decode(signing_b64.read_text(encoding="utf-8").strip()))
+elif not ks_path.exists():
+    try:
+        subprocess.run(
+            [
+                "keytool", "-genkeypair",
+                "-keystore", str(ks_path),
+                "-alias", KEY_ALIAS,
+                "-keyalg", "RSA",
+                "-keysize", "2048",
+                "-validity", "10000",
+                "-storepass", STORE_PASS,
+                "-keypass", STORE_PASS,
+                "-dname", "CN=FuelLog, O=Personal, C=RU",
+            ],
+            check=True,
+            capture_output=True,
+        )
+        signing_b64.write_text(base64.b64encode(ks_path.read_bytes()).decode("utf-8"), encoding="utf-8")
+        print("keystore generated")
+    except Exception as exc:
+        print("keystore generation failed:", exc)
+
+signed = ks_path.exists()
+signing_block = ""
+signing_line = ""
+if signed:
+    signing_block = (
+        "\n    signingConfigs {\n"
+        "        permanent {\n"
+        '            storeFile file("keystore.jks")\n'
+        '            storePassword "%s"\n'
+        '            keyAlias "%s"\n'
+        '            keyPassword "%s"\n'
+        "        }\n"
+        "    }\n" % (STORE_PASS, KEY_ALIAS, STORE_PASS)
+    )
+    signing_line = "            signingConfig signingConfigs.permanent\n"
 
 files = {}
 
@@ -56,14 +103,16 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
-
+""" + signing_block + """
     buildTypes {
+        debug {
+""" + signing_line + """        }
         release {
             minifyEnabled false
-        }
+""" + signing_line + """        }
     }
 
     compileOptions {
@@ -411,4 +460,4 @@ if src.exists():
     shutil.copyfile(src, main / "assets" / "index.html")
     print("index.html -> app/src/main/assets/index.html")
 
-print("project generated:", len(files) + 1, "files")
+print("project generated:", len(files) + 1, "files; signed:", signed)
