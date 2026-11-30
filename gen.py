@@ -369,7 +369,8 @@ public class FilesBridge {
     @JavascriptInterface
     public void openUrl(String url) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            android.content.Intent intent = new android.content.Intent(
+                    android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
             activity.startActivity(intent);
         } catch (Exception ignored) {
         }
