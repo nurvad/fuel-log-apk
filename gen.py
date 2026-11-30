@@ -160,7 +160,7 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
 
 files["app/src/main/res/values/strings.xml"] = """<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Топливо</string>
+    <string name="app_name">РўРѕРїР»РёРІРѕ</string>
 </resources>
 """
 
@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("*/*");
                 try {
-                    startActivityForResult(Intent.createChooser(intent, "Выберите файл"), REQUEST_PICK_FILE);
+                    startActivityForResult(Intent.createChooser(intent, "Р’С‹Р±РµСЂРёС‚Рµ С„Р°Р№Р»"), REQUEST_PICK_FILE);
                     return true;
                 } catch (Exception e) {
                     fileCallback = null;
@@ -277,7 +277,7 @@ public class MainActivity extends Activity {
             startActivityForResult(intent, REQUEST_SAVE_FILE);
         } catch (Exception e) {
             pendingBytes = null;
-            Toast.makeText(this, "Не удалось открыть окно сохранения", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "РќРµ СѓРґР°Р»РѕСЃСЊ РѕС‚РєСЂС‹С‚СЊ РѕРєРЅРѕ СЃРѕС…СЂР°РЅРµРЅРёСЏ", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -313,9 +313,9 @@ public class MainActivity extends Activity {
             out.write(pendingBytes);
             out.flush();
             out.close();
-            Toast.makeText(this, "Сохранено: " + pendingName, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "РЎРѕС…СЂР°РЅРµРЅРѕ: " + pendingName, Toast.LENGTH_LONG).show();
         } catch (Exception e) {
-            Toast.makeText(this, "Не удалось сохранить файл", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕС…СЂР°РЅРёС‚СЊ С„Р°Р№Р»", Toast.LENGTH_LONG).show();
         } finally {
             pendingBytes = null;
         }
@@ -367,6 +367,15 @@ public class FilesBridge {
     }
 
     @JavascriptInterface
+    public void openUrl(String url) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            activity.startActivity(intent);
+        } catch (Exception ignored) {
+        }
+    }
+
+    @JavascriptInterface
     public void save(final String name, final String mime, final String base64) {
         if (base64 == null) {
             return;
@@ -413,6 +422,8 @@ public class VoiceBridge {
     private final WebView web;
     private SpeechRecognizer recognizer;
     private boolean pendingStart = false;
+    private boolean active = false;
+    private int errorStreak = 0;
 
     public VoiceBridge(Activity activity, WebView web) {
         this.activity = activity;
@@ -424,6 +435,7 @@ public class VoiceBridge {
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                active = true;
                 startInternal();
             }
         });
@@ -434,6 +446,7 @@ public class VoiceBridge {
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                active = false;
                 if (recognizer != null) {
                     try {
                         recognizer.stopListening();
@@ -442,6 +455,24 @@ public class VoiceBridge {
                 }
             }
         });
+    }
+
+    private void restartLater() {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(350);
+                } catch (InterruptedException ignored) {
+                }
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (active) startInternal();
+                    }
+                });
+            }
+        }).start();
     }
 
     private void startInternal() {
@@ -549,14 +580,27 @@ public class VoiceBridge {
 
         @Override
         public void onError(int error) {
+            boolean retry = (error == SpeechRecognizer.ERROR_NO_MATCH
+                    || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                    || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY);
+            if (active && retry && errorStreak < 5) {
+                errorStreak++;
+                restartLater();
+                return;
+            }
             call("window.__voiceOnError && window.__voiceOnError('" + error + "')");
         }
 
         @Override
         public void onResults(Bundle results) {
+            errorStreak = 0;
             String text = pick(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
             call("window.__voiceOnResult && window.__voiceOnResult(" + quote(text) + ", true)");
-            call("window.__voiceOnEnd && window.__voiceOnEnd()");
+            if (active) {
+                restartLater();
+            } else {
+                call("window.__voiceOnEnd && window.__voiceOnEnd()");
+            }
         }
 
         @Override
