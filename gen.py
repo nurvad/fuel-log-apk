@@ -160,7 +160,7 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
 
 files["app/src/main/res/values/strings.xml"] = """<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">РўРѕРїР»РёРІРѕ</string>
+    <string name="app_name">Топливо</string>
 </resources>
 """
 
@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("*/*");
                 try {
-                    startActivityForResult(Intent.createChooser(intent, "Р’С‹Р±РµСЂРёС‚Рµ С„Р°Р№Р»"), REQUEST_PICK_FILE);
+                    startActivityForResult(Intent.createChooser(intent, "Выберите файл"), REQUEST_PICK_FILE);
                     return true;
                 } catch (Exception e) {
                     fileCallback = null;
@@ -277,7 +277,7 @@ public class MainActivity extends Activity {
             startActivityForResult(intent, REQUEST_SAVE_FILE);
         } catch (Exception e) {
             pendingBytes = null;
-            Toast.makeText(this, "РќРµ СѓРґР°Р»РѕСЃСЊ РѕС‚РєСЂС‹С‚СЊ РѕРєРЅРѕ СЃРѕС…СЂР°РЅРµРЅРёСЏ", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Не удалось открыть окно сохранения", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -313,9 +313,9 @@ public class MainActivity extends Activity {
             out.write(pendingBytes);
             out.flush();
             out.close();
-            Toast.makeText(this, "РЎРѕС…СЂР°РЅРµРЅРѕ: " + pendingName, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Сохранено: " + pendingName, Toast.LENGTH_LONG).show();
         } catch (Exception e) {
-            Toast.makeText(this, "РќРµ СѓРґР°Р»РѕСЃСЊ СЃРѕС…СЂР°РЅРёС‚СЊ С„Р°Р№Р»", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Не удалось сохранить файл", Toast.LENGTH_LONG).show();
         } finally {
             pendingBytes = null;
         }
