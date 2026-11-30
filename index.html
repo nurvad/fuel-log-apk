@@ -1777,11 +1777,7 @@ function openSettings(){
 }
 function closeSettings(){ el("settingsScreen").hidden = true; }
 function openUpdatePage(){
-  var url = "https://github.com/nurvad/fuel-log-apk/actions";
-  if(window.AndroidFiles && window.AndroidFiles.openUrl){
-    try{ window.AndroidFiles.openUrl(url); return; }catch(e){}
-  }
-  try{ window.open(url, "_blank"); }catch(e){ toast("Откройте " + url); }
+  alert("Версия " + APP_VERSION + "\n\nНовая сборка ставится вручную:\n1. На компьютере: github.com/nurvad/fuel-log-apk → Actions.\n2. В последнем зелёном запуске внизу: Artifacts → fuel-log-apk.\n3. Распакуйте zip и установите app-release.apk поверх.\n\nДанные и подпись те же — записи сохранятся.");
 }
 
 function bindEvents(){
