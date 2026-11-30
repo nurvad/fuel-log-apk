@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Топливо — журнал заправок</title>
+<title>РўРѕРїР»РёРІРѕ вЂ” Р¶СѓСЂРЅР°Р» Р·Р°РїСЂР°РІРѕРє</title>
 <style>
 :root{
   --bg:#e9ebe4;
@@ -293,11 +293,103 @@ tbody tr:last-child td{border-bottom:0}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s!important;transition-duration:.001s!important}
 }
+
+/* --- v1.3: FAB, wizard, settings, dark --- */
+.grid{grid-template-columns:minmax(0,1fr)}
+.gear{padding:7px 9px}
+.fab{
+  position:fixed;right:18px;bottom:20px;width:62px;height:62px;border-radius:50%;border:0;
+  background:var(--accent);color:#fff;font-size:32px;line-height:1;display:grid;place-items:center;
+  box-shadow:0 12px 28px -8px rgba(20,108,74,.65);z-index:60;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;
+}
+.fab:active{transform:scale(.95)}
+.fab.rec-on{background:var(--danger);box-shadow:0 0 0 8px rgba(160,41,31,.18)}
+.toast{
+  position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);max-width:calc(100vw - 32px);
+  background:var(--ink);color:var(--surface);padding:9px 14px;border-radius:10px;font-size:13px;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.sheet-wrap{position:fixed;inset:0;background:rgba(10,14,11,.5);display:flex;align-items:flex-end;justify-content:center;z-index:70}
+.sheet-wrap[hidden]{display:none}
+.sheet{
+  width:min(560px,100%);background:var(--surface);border-radius:18px 18px 0 0;
+  padding:16px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;
+  box-shadow:0 -12px 40px rgba(0,0,0,.35);max-height:94vh;
+}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sheet-head h2{font-size:17px}
+.sheet-head .icon-btn{font-size:18px;width:32px;height:32px}
+.wiz-dots{display:flex;gap:6px}
+.wiz-dots i{flex:1;height:4px;border-radius:99px;background:var(--line-2)}
+.wiz-dots i.on{background:var(--accent)}
+.wiz-body{min-height:150px;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.wiz-q{font-size:14px;color:var(--muted)}
+.wiz-v{font-size:15px;font-weight:600}
+.field{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg)}
+.field input{flex:1;border:0;background:none;font:600 22px/1.2 ui-monospace,Consolas,monospace;color:var(--ink);outline:none;min-width:0}
+.field input::-webkit-outer-spin-button,.field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.field .unit{color:var(--muted);font-size:14px}
+.fuel-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fuel-opt{
+  border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:14px 10px;
+  font-size:15px;font-weight:600;cursor:pointer;text-align:center;
+}
+.fuel-opt.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-2)}
+.two-big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.two-big button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:16px 10px;font-size:15px;font-weight:600;cursor:pointer}
+.two-big button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-2)}
+.wiz-foot{display:flex;gap:10px}
+.wiz-foot .primary{flex:1}
+.wiz-hint{font-size:12px;color:var(--muted)}
+.rec{position:fixed;inset:0;background:rgba(10,14,11,.72);display:grid;place-items:center;z-index:95;padding:20px}
+.rec[hidden]{display:none}
+.rec-card{background:var(--surface);border-radius:18px;padding:20px;width:min(420px,100%);text-align:center}
+.rec-dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--danger);animation:blink 1s infinite;margin-bottom:8px}
+@keyframes blink{50%{opacity:.25}}
+.rec-title{font-size:16px;font-weight:600}
+.rec-text{margin-top:10px;font-size:15px;min-height:44px;color:var(--ink)}
+.rec-hint{margin-top:10px;font-size:12px;color:var(--muted)}
+.screen{position:fixed;inset:0;background:var(--bg);z-index:80;overflow:auto;padding:12px 14px 40px}
+.screen[hidden]{display:none}
+.screen-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.screen-head .icon-btn{font-size:18px;width:34px;height:34px;border:1px solid var(--line)}
+.screen-head h2{font-size:18px}
+.screen-body{display:flex;flex-direction:column;gap:14px}
+.set-block{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.set-block h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:10px}
+.set-row{display:flex;justify-content:space-between;font-size:14px;margin-bottom:10px}
+.changelog{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--ink-2)}
+.changelog li{padding-left:14px;position:relative}
+.changelog li::before{content:"";position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.wide{width:100%;justify-content:center;margin-bottom:8px}
+.set-note{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
+@media (max-width:1023px){
+  .shell{padding:14px 14px 96px}
+  .chat{position:static;max-height:none}
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0d100d; --grid:#141914; --surface:#151a15; --ink:#eef2ea; --ink-2:#cfd6cf;
+    --muted:#8e9a90; --line:#262d26; --line-2:#1e241e; --accent:#3fbf85; --accent-2:#63d9a3;
+    --accent-soft:#1a2b22; --amber:#f0a92a; --amber-soft:#2a2214; --danger:#e2705f;
+    --dark:#0a0d0a; --chart:#54d59a;
+  }
+  .tankbar{background:rgba(255,255,255,.10)}
+  .chart .grid{stroke:#222a22}
+  .chart .axis,.chart .xl{fill:#7f8c81}
+  .msg.bot{background:#1a201a;border-color:#242b24}
+  .dialog{background:var(--surface)}
+  .dialog input,.dialog select{background:#11160f}
+  .hero{border-color:#000;background:linear-gradient(160deg,#11180f 0%,#0a0f0a 62%,#101a12 100%)}
+}
+
 </style>
 </head>
 <body>
 <div class="shell">
-  <h1 class="sr-only">Топливо — журнал заправок, расхода и расходов на автомобиль</h1>
+  <h1 class="sr-only">РўРѕРїР»РёРІРѕ вЂ” Р¶СѓСЂРЅР°Р» Р·Р°РїСЂР°РІРѕРє, СЂР°СЃС…РѕРґР° Рё СЂР°СЃС…РѕРґРѕРІ РЅР° Р°РІС‚РѕРјРѕР±РёР»СЊ</h1>
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
@@ -308,53 +400,47 @@ tbody tr:last-child td{border-bottom:0}
         </svg>
       </span>
       <div>
-        <div class="brand-title">Топливо</div>
-        <div class="brand-sub" id="brandSub">Юрец · Geely Okavango</div>
+        <div class="brand-title">РўРѕРїР»РёРІРѕ</div>
+        <div class="brand-sub" id="brandSub">Р®СЂРµС† В· Geely Okavango</div>
       </div>
     </div>
     <div class="top-actions">
       <button class="ghost" id="btnVehicle" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-3l2-5h12l2 5v3"/><path d="M4 16h16"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/><path d="M6 8h12"/></svg>
-        Авто
+        РђРІС‚Рѕ
       </button>
+      <button class="ghost" id="btnHelp" type="button">РљР°Рє РїРёСЃР°С‚СЊ</button>
       <button class="ghost" id="btnExport" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
         JSON
       </button>
-      <button class="ghost" id="btnCsv" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
-        CSV
+      <button class="ghost gear" id="btnSettings" type="button" aria-label="РќР°СЃС‚СЂРѕР№РєРё РїСЂРёР»РѕР¶РµРЅРёСЏ">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
       </button>
-      <label class="ghost file-btn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M4 3h16"/></svg>
-        Импорт
-        <input type="file" id="fileImport" accept=".json,application/json">
-      </label>
-      <button class="ghost danger" id="btnReset" type="button">Сброс</button>
     </div>
   </header>
 
   <div class="banner" id="demoBanner" hidden>
-    <span>Показаны демонстрационные заправки — чтобы дашборд не был пустым. Свои данные добавляйте в журнале справа.</span>
-    <button type="button" id="btnClearDemo">Удалить примеры</button>
+    <span>РџРѕРєР°Р·Р°РЅС‹ РґРµРјРѕРЅСЃС‚СЂР°С†РёРѕРЅРЅС‹Рµ Р·Р°РїСЂР°РІРєРё вЂ” С‡С‚РѕР±С‹ РґР°С€Р±РѕСЂРґ РЅРµ Р±С‹Р» РїСѓСЃС‚С‹Рј. РЎРІРѕРё РґР°РЅРЅС‹Рµ РґРѕР±Р°РІР»СЏР№С‚Рµ РєРЅРѕРїРєРѕР№ В«+В».</span>
+    <button type="button" id="btnClearDemo">РЈРґР°Р»РёС‚СЊ РїСЂРёРјРµСЂС‹</button>
   </div>
 
   <div class="grid">
     <div class="col-main">
       <section class="panel hero" aria-labelledby="heroLabel">
         <div class="hero-copy">
-          <div class="eyebrow" id="heroLabel">Средний расход</div>
+          <div class="eyebrow" id="heroLabel">РЎСЂРµРґРЅРёР№ СЂР°СЃС…РѕРґ</div>
           <div class="hero-value">
-            <span class="big num" id="kpiConsumption">—</span>
-            <span class="unit">л / 100 км</span>
+            <span class="big num" id="kpiConsumption">вЂ”</span>
+            <span class="unit">Р» / 100 РєРј</span>
           </div>
           <div class="hero-meta">
-            <span class="pill" id="consumptionDelta">нет данных</span>
-            <span id="methodNote">по методу полного бака</span>
+            <span class="pill" id="consumptionDelta">РЅРµС‚ РґР°РЅРЅС‹С…</span>
+            <span id="methodNote">РїРѕ РјРµС‚РѕРґСѓ РїРѕР»РЅРѕРіРѕ Р±Р°РєР°</span>
           </div>
           <div class="tankline" id="tankLine" hidden>
             <div class="tankline-row">
-              <span id="tankNow">В баке ≈ 0 л</span>
+              <span id="tankNow">Р’ Р±Р°РєРµ в‰€ 0 Р»</span>
               <span id="tankRange"></span>
             </div>
             <div class="tankbar">
@@ -368,34 +454,34 @@ tbody tr:last-child td{border-bottom:0}
 
       <div class="kpi-grid">
         <div class="panel kpi">
-          <span class="kpi-label">Пробег</span>
-          <span class="kpi-value num"><span id="kpiDistance">—</span><span class="u">км</span></span>
-          <span class="kpi-sub" id="kpiDistanceSub">—</span>
+          <span class="kpi-label">РџСЂРѕР±РµРі</span>
+          <span class="kpi-value num"><span id="kpiDistance">вЂ”</span><span class="u">РєРј</span></span>
+          <span class="kpi-sub" id="kpiDistanceSub">вЂ”</span>
         </div>
         <div class="panel kpi">
-          <span class="kpi-label">Залито</span>
-          <span class="kpi-value num"><span id="kpiVolume">—</span><span class="u">л</span></span>
-          <span class="kpi-sub" id="kpiFills">0 заправок</span>
+          <span class="kpi-label">Р—Р°Р»РёС‚Рѕ</span>
+          <span class="kpi-value num"><span id="kpiVolume">вЂ”</span><span class="u">Р»</span></span>
+          <span class="kpi-sub" id="kpiFills">0 Р·Р°РїСЂР°РІРѕРє</span>
         </div>
         <div class="panel kpi">
-          <span class="kpi-label">Расходы</span>
-          <span class="kpi-value num"><span id="kpiCost">—</span><span class="u">₽</span></span>
-          <span class="kpi-sub" id="kpiCostSub">—</span>
+          <span class="kpi-label">Р Р°СЃС…РѕРґС‹</span>
+          <span class="kpi-value num"><span id="kpiCost">вЂ”</span><span class="u">в‚Ѕ</span></span>
+          <span class="kpi-sub" id="kpiCostSub">вЂ”</span>
         </div>
         <div class="panel kpi">
-          <span class="kpi-label">Цена километра</span>
-          <span class="kpi-value num"><span id="kpiPerKm">—</span><span class="u">₽/км</span></span>
-          <span class="kpi-sub" id="kpiPriceSub">—</span>
+          <span class="kpi-label">Р¦РµРЅР° РєРёР»РѕРјРµС‚СЂР°</span>
+          <span class="kpi-value num"><span id="kpiPerKm">вЂ”</span><span class="u">в‚Ѕ/РєРј</span></span>
+          <span class="kpi-sub" id="kpiPriceSub">вЂ”</span>
         </div>
       </div>
 
       <section class="panel">
         <div class="panel-head">
-          <h2>Динамика</h2>
-          <div class="seg" role="group" aria-label="Что показывать на графике">
-            <button type="button" data-mode="consumption" aria-pressed="true">Расход</button>
-            <button type="button" data-mode="price" aria-pressed="false">Цена</button>
-            <button type="button" data-mode="check" aria-pressed="false">Чек</button>
+          <h2>Р”РёРЅР°РјРёРєР°</h2>
+          <div class="seg" role="group" aria-label="Р§С‚Рѕ РїРѕРєР°Р·С‹РІР°С‚СЊ РЅР° РіСЂР°С„РёРєРµ">
+            <button type="button" data-mode="consumption" aria-pressed="true">Р Р°СЃС…РѕРґ</button>
+            <button type="button" data-mode="price" aria-pressed="false">Р¦РµРЅР°</button>
+            <button type="button" data-mode="check" aria-pressed="false">Р§РµРє</button>
           </div>
         </div>
         <div class="chart" id="chartMain"></div>
@@ -404,107 +490,142 @@ tbody tr:last-child td{border-bottom:0}
 
       <div class="split">
         <section class="panel">
-          <div class="panel-head"><h2>Расходы по месяцам</h2></div>
+          <div class="panel-head"><h2>Р Р°СЃС…РѕРґС‹ РїРѕ РјРµСЃСЏС†Р°Рј</h2></div>
           <div class="chart small" id="chartMonths"></div>
         </section>
         <section class="panel">
-          <div class="panel-head"><h2>По видам топлива</h2></div>
+          <div class="panel-head"><h2>РџРѕ РІРёРґР°Рј С‚РѕРїР»РёРІР°</h2></div>
           <div class="breakdown" id="fuelBreakdown"></div>
         </section>
       </div>
 
       <section class="panel">
         <div class="panel-head">
-          <h2>Заправки</h2>
+          <h2>Р—Р°РїСЂР°РІРєРё</h2>
           <span class="aside-note" id="tableNote"></span>
         </div>
         <div class="table-wrap" id="tableWrap">
           <table>
             <thead>
               <tr>
-                <th scope="col">Дата</th>
-                <th scope="col" class="ta-r">Пробег</th>
-                <th scope="col" class="ta-r">Δ км</th>
-                <th scope="col" class="ta-r">Литры</th>
-                <th scope="col">Топливо</th>
-                <th scope="col">Бак</th>
-                <th scope="col" class="ta-r">₽/л</th>
-                <th scope="col" class="ta-r">Сумма</th>
-                <th scope="col" class="ta-r">Расход</th>
-                <th scope="col" aria-label="Действия"></th>
+                <th scope="col">Р”Р°С‚Р°</th>
+                <th scope="col" class="ta-r">РџСЂРѕР±РµРі</th>
+                <th scope="col" class="ta-r">О” РєРј</th>
+                <th scope="col" class="ta-r">Р›РёС‚СЂС‹</th>
+                <th scope="col">РўРѕРїР»РёРІРѕ</th>
+                <th scope="col">Р‘Р°Рє</th>
+                <th scope="col" class="ta-r">в‚Ѕ/Р»</th>
+                <th scope="col" class="ta-r">РЎСѓРјРјР°</th>
+                <th scope="col" class="ta-r">Р Р°СЃС…РѕРґ</th>
+                <th scope="col" aria-label="Р”РµР№СЃС‚РІРёСЏ"></th>
               </tr>
             </thead>
             <tbody id="tableBody"></tbody>
           </table>
         </div>
         <div class="empty-state" id="emptyState" hidden>
-          <b>Записей пока нет</b>
-          Напишите в журнал первую заправку — например «пробег 46 430, 43,7 л АИ-95, полный бак, 3 200 ₽».
+          <b>Р—Р°РїРёСЃРµР№ РїРѕРєР° РЅРµС‚</b>
+          РќР°Р¶РјРёС‚Рµ В«+В» РІ РїСЂР°РІРѕРј РЅРёР¶РЅРµРј СѓРіР»Сѓ Рё РІРІРµРґРёС‚Рµ РїСЂРѕР±РµРі, Р»РёС‚СЂС‹, С‚РѕРїР»РёРІРѕ Рё С†РµРЅСѓ.
         </div>
       </section>
     </div>
 
-    <aside class="panel chat" id="chat" aria-label="Журнал ввода заправок">
-      <div class="chat-head">
-        <div class="chat-title">Журнал<span>напишите или продиктуйте заправку</span></div>
-        <span class="live"><i></i>сохранено локально</span>
-      </div>
-      <button type="button" class="chat-peek" id="chatPeek">Открыть журнал</button>
-      <div class="chat-log" id="chatLog" aria-live="polite"></div>
-      <div class="chips" id="chips"></div>
-      <div class="voice-status" id="voiceStatus" hidden role="status" aria-live="polite"></div>
-      <form class="chat-form" id="chatForm">
-        <button class="mic" id="micBtn" type="button" aria-pressed="false" aria-label="Голосовой ввод">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8 21h8"/></svg>
-        </button>
-        <textarea id="chatInput" rows="1" placeholder="Пробег, литры, топливо, цена за литр" aria-label="Новая заправка"></textarea>
-        <button class="send" id="chatSend" type="button" aria-label="Добавить заправку">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 14-7-4.5 14-3-5.5z"/></svg>
-        </button>
-      </form>
-      <div class="chat-hint">Enter — добавить · микрофон — продиктовать · «отмени» — убрать последнюю</div>
-    </aside>
+  </div>
+</div>
+
+<button class="fab" id="fab" type="button" aria-label="Р”РѕР±Р°РІРёС‚СЊ Р·Р°РїСЂР°РІРєСѓ, СѓРґРµСЂР¶Р°РЅРёРµ вЂ” РіРѕР»РѕСЃ">+</button>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <h2 id="sheetTitle">РќРѕРІР°СЏ Р·Р°РїСЂР°РІРєР°</h2>
+      <button class="icon-btn" type="button" id="sheetClose" aria-label="Р—Р°РєСЂС‹С‚СЊ">вњ•</button>
+    </div>
+    <div class="wiz-dots" id="wizDots"></div>
+    <div class="wiz-body" id="wizBody"></div>
+    <div class="wiz-foot">
+      <button class="ghost" type="button" id="wizBack">РќР°Р·Р°Рґ</button>
+      <button class="primary" type="button" id="wizNext">Р”Р°Р»РµРµ</button>
+    </div>
+  </div>
+</div>
+
+<div class="rec" id="rec" hidden>
+  <div class="rec-card">
+    <span class="rec-dot"></span>
+    <div class="rec-title">Р“РѕРІРѕСЂРёС‚РµвЂ¦</div>
+    <div class="rec-text" id="recText"></div>
+    <div class="rec-hint">РћС‚РїСѓСЃС‚РёС‚Рµ В«+В», С‡С‚РѕР±С‹ Р·Р°РєРѕРЅС‡РёС‚СЊ</div>
+  </div>
+</div>
+
+<div class="screen" id="settingsScreen" hidden>
+  <div class="screen-head">
+    <button class="icon-btn" type="button" id="settingsBack" aria-label="РќР°Р·Р°Рґ">в†ђ</button>
+    <h2>РќР°СЃС‚СЂРѕР№РєРё</h2>
+  </div>
+  <div class="screen-body">
+    <section class="set-block">
+      <h3>РџСЂРёР»РѕР¶РµРЅРёРµ</h3>
+      <div class="set-row"><span>Р’РµСЂСЃРёСЏ</span><b id="appVersion">1.3</b></div>
+      <button class="primary wide" type="button" id="btnUpdate">РћР±РЅРѕРІРёС‚СЊ</button>
+      <p class="set-note">РћС‚РєСЂРѕРµС‚СЃСЏ СЃС‚СЂР°РЅРёС†Р° СЃР±РѕСЂРєРё РЅР° GitHub: РІС‹Р±РµСЂРёС‚Рµ РїРѕСЃР»РµРґРЅРёР№ APK РІ СЂР°Р·РґРµР»Рµ Artifacts Рё СѓСЃС‚Р°РЅРѕРІРёС‚Рµ РїРѕРІРµСЂС….</p>
+    </section>
+    <section class="set-block">
+      <h3>Р§С‚Рѕ РЅРѕРІРѕРіРѕ</h3>
+      <ul class="changelog" id="changelog"></ul>
+    </section>
+    <section class="set-block">
+      <h3>Р”Р°РЅРЅС‹Рµ</h3>
+      <button class="ghost wide" type="button" id="btnImport">РРјРїРѕСЂС‚ JSON</button>
+      <input type="file" id="fileImport" accept=".json,application/json" aria-label="Р¤Р°Р№Р» JSON РґР»СЏ РёРјРїРѕСЂС‚Р°" hidden>
+      <button class="ghost wide" type="button" id="btnCsv">Р­РєСЃРїРѕСЂС‚ CSV</button>
+      <button class="ghost wide" type="button" id="btnUndo">РћС‚РјРµРЅРёС‚СЊ РїРѕСЃР»РµРґРЅСЋСЋ Р·Р°РїРёСЃСЊ</button>
+      <button class="ghost wide danger" type="button" id="btnReset">РЎР±СЂРѕСЃРёС‚СЊ РІСЃС‘</button>
+    </section>
   </div>
 </div>
 
 <dialog class="dialog" id="editDialog" aria-labelledby="editTitle">
   <form method="dialog" id="editForm">
-    <h3 id="editTitle">Изменить заправку</h3>
-    <label>Дата<input type="date" name="date" required></label>
+    <h3 id="editTitle">РР·РјРµРЅРёС‚СЊ Р·Р°РїСЂР°РІРєСѓ</h3>
+    <label>Р”Р°С‚Р°<input type="date" name="date" required></label>
     <div class="two">
-      <label>Пробег, км<input type="number" name="odo" step="1" min="0" inputmode="numeric"></label>
-      <label>Литры<input type="number" name="vol" step="0.01" min="0.1" required></label>
+      <label>РџСЂРѕР±РµРі, РєРј<input type="number" name="odo" step="1" min="0" inputmode="numeric"></label>
+      <label>Р›РёС‚СЂС‹<input type="number" name="vol" step="0.01" min="0.1" required></label>
     </div>
     <div class="two">
-      <label>Топливо
+      <label>РўРѕРїР»РёРІРѕ
         <select name="fuel">
-          <option>АИ-92</option><option>АИ-95</option><option>АИ-98</option>
-          <option>АИ-100</option><option>ДТ</option><option>Газ</option>
+          <option>РђР-92</option><option>РђР-95</option><option>РђР-98</option>
+          <option>РђР-100</option><option>Р”Рў</option><option>Р“Р°Р·</option>
         </select>
       </label>
-      <label>Сумма, ₽<input type="number" name="cost" step="0.01" min="0"></label>
+      <label>РЎСѓРјРјР°, в‚Ѕ<input type="number" name="cost" step="0.01" min="0"></label>
     </div>
-    <label class="check"><input type="checkbox" name="full"> Полный бак</label>
+    <label class="check"><input type="checkbox" name="full"> РџРѕР»РЅС‹Р№ Р±Р°Рє</label>
     <div class="dialog-actions">
-      <button type="button" class="ghost" id="editCancel">Отмена</button>
-      <button type="submit" class="primary">Сохранить</button>
+      <button type="button" class="ghost" id="editCancel">РћС‚РјРµРЅР°</button>
+      <button type="submit" class="primary">РЎРѕС…СЂР°РЅРёС‚СЊ</button>
     </div>
   </form>
 </dialog>
 
 <dialog class="dialog" id="vehicleDialog" aria-labelledby="vehicleTitle">
   <form method="dialog" id="vehicleForm">
-    <h3 id="vehicleTitle">Автомобиль</h3>
-    <label>Название<input type="text" name="name" maxlength="40" placeholder="Юрец"></label>
-    <label>Модель<input type="text" name="model" maxlength="60" placeholder="Geely Okavango"></label>
+    <h3 id="vehicleTitle">РђРІС‚РѕРјРѕР±РёР»СЊ</h3>
+    <label>РќР°Р·РІР°РЅРёРµ<input type="text" name="name" maxlength="40" placeholder="Р®СЂРµС†"></label>
+    <label>РњРѕРґРµР»СЊ<input type="text" name="model" maxlength="60" placeholder="Geely Okavango"></label>
     <div class="two">
-      <label>Бак по паспорту, л<input type="number" name="tank" min="10" max="300" step="0.5"></label>
-      <label>После отсечки, л<input type="number" name="extra" min="0" max="60" step="0.5"></label>
+      <label>Р‘Р°Рє РїРѕ РїР°СЃРїРѕСЂС‚Сѓ, Р»<input type="number" name="tank" min="10" max="300" step="0.5"></label>
+      <label>РџРѕСЃР»Рµ РѕС‚СЃРµС‡РєРё, Р»<input type="number" name="extra" min="0" max="60" step="0.5"></label>
     </div>
-    <p class="dialog-note" id="vehicleNote">Максимум под пробку: 68 л</p>
+    <p class="dialog-note" id="vehicleNote">РњР°РєСЃРёРјСѓРј РїРѕРґ РїСЂРѕР±РєСѓ: 68 Р»</p>
     <div class="dialog-actions">
-      <button type="button" class="ghost" id="vehicleCancel">Отмена</button>
-      <button type="submit" class="primary">Сохранить</button>
+      <button type="button" class="ghost" id="vehicleCancel">РћС‚РјРµРЅР°</button>
+      <button type="submit" class="primary">РЎРѕС…СЂР°РЅРёС‚СЊ</button>
     </div>
   </form>
 </dialog>
@@ -515,18 +636,18 @@ tbody tr:last-child td{border-bottom:0}
 
 var LS_KEY = "fuel-log.v2";
 var FUELS = [
-  {label:"АИ-100", color:"#5b3fbf", re:/(?:аи[\s-]?100|(?<![\d])100(?![\d]))/},
-  {label:"АИ-98",  color:"#1e6fb8", re:/(?:аи[\s-]?98|(?<![\d])98(?![\d]))/},
-  {label:"АИ-95",  color:"#146c4a", re:/(?:аи[\s-]?95|(?<![\d])95(?![\d]))/},
-  {label:"АИ-92",  color:"#8a6f18", re:/(?:аи[\s-]?92|(?<![\d])92(?![\d]))/},
-  {label:"ДТ",     color:"#3b4a3f", re:/(?:дт|д\/т|дизел|солярк|соляра)/},
-  {label:"Газ",    color:"#a3512b", re:/(?:гбо|метан|пропан|газ(?![а-я]))/}
+  {label:"РђР-100", color:"#5b3fbf", re:/(?:Р°Рё[\s-]?100|(?<![\d])100(?![\d]))/},
+  {label:"РђР-98",  color:"#1e6fb8", re:/(?:Р°Рё[\s-]?98|(?<![\d])98(?![\d]))/},
+  {label:"РђР-95",  color:"#146c4a", re:/(?:Р°Рё[\s-]?95|(?<![\d])95(?![\d]))/},
+  {label:"РђР-92",  color:"#8a6f18", re:/(?:Р°Рё[\s-]?92|(?<![\d])92(?![\d]))/},
+  {label:"Р”Рў",     color:"#3b4a3f", re:/(?:РґС‚|Рґ\/С‚|РґРёР·РµР»|СЃРѕР»СЏСЂРє|СЃРѕР»СЏСЂР°)/},
+  {label:"Р“Р°Р·",    color:"#a3512b", re:/(?:РіР±Рѕ|РјРµС‚Р°РЅ|РїСЂРѕРїР°РЅ|РіР°Р·(?![Р°-СЏ]))/}
 ];
 var FUEL_COLORS = {};
 FUELS.forEach(function(f){ FUEL_COLORS[f.label] = f.color; });
 
 var entries = [];
-var vehicle = {name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+var vehicle = {name:"Р®СЂРµС†", model:"Geely Okavango", tank:60, extra:8};
 var chartMode = "consumption";
 var editingId = null;
 var storageOk = true;
@@ -535,7 +656,7 @@ var lastMsgText = "";
 var el = function(id){ return document.getElementById(id); };
 var nfCache = {};
 function fmt(v, d){
-  if(v === null || v === undefined || !isFinite(v)) return "—";
+  if(v === null || v === undefined || !isFinite(v)) return "вЂ”";
   d = d || 0;
   if(!nfCache[d]) nfCache[d] = new Intl.NumberFormat("ru-RU", {minimumFractionDigits:d, maximumFractionDigits:d});
   return nfCache[d].format(v);
@@ -587,7 +708,7 @@ function normalizeEntry(e){
     date: typeof e.date === "string" && e.date ? e.date : isoLocal(new Date()),
     odo: num(e.odo),
     vol: vol,
-    fuel: FUEL_COLORS[e.fuel] ? e.fuel : "АИ-95",
+    fuel: FUEL_COLORS[e.fuel] ? e.fuel : "РђР-95",
     full: !!e.full,
     cost: num(e.cost)
   };
@@ -600,22 +721,22 @@ function saveState(){
     localStorage.setItem(LS_KEY, JSON.stringify({entries: entries, vehicle: vehicle}));
   }catch(err){
     storageOk = false;
-    pushMsg("bot", "Браузер не даёт сохранить данные в этом окне. Записи останутся до перезагрузки — выгрузите их кнопкой JSON.");
+    pushMsg("bot", "Р‘СЂР°СѓР·РµСЂ РЅРµ РґР°С‘С‚ СЃРѕС…СЂР°РЅРёС‚СЊ РґР°РЅРЅС‹Рµ РІ СЌС‚РѕРј РѕРєРЅРµ. Р—Р°РїРёСЃРё РѕСЃС‚Р°РЅСѓС‚СЃСЏ РґРѕ РїРµСЂРµР·Р°РіСЂСѓР·РєРё вЂ” РІС‹РіСЂСѓР·РёС‚Рµ РёС… РєРЅРѕРїРєРѕР№ JSON.");
   }
 }
 function seedDemo(){
   var spec = [
-    [78, 41200, 43.2, "АИ-95",  true,  62.40],
-    [71, 41710, 41.8, "АИ-95",  true,  62.40],
-    [64, 42240, 44.6, "АИ-95",  true,  63.10],
-    [57, 42790, 45.9, "АИ-100", true,  68.90],
-    [50, 43260, 38.0, "АИ-95",  false, 63.50],
-    [44, 43730, 37.5, "АИ-95",  true,  63.50],
-    [37, 44250, 43.0, "АИ-95",  true,  64.20],
-    [29, 44810, 44.8, "АИ-95",  true,  64.20],
-    [21, 45340, 42.1, "АИ-100", true,  70.10],
-    [13, 45890, 45.3, "АИ-95",  true,  65.00],
-    [5,  46430, 43.7, "АИ-95",  true,  65.00]
+    [78, 41200, 43.2, "РђР-95",  true,  62.40],
+    [71, 41710, 41.8, "РђР-95",  true,  62.40],
+    [64, 42240, 44.6, "РђР-95",  true,  63.10],
+    [57, 42790, 45.9, "РђР-100", true,  68.90],
+    [50, 43260, 38.0, "РђР-95",  false, 63.50],
+    [44, 43730, 37.5, "РђР-95",  true,  63.50],
+    [37, 44250, 43.0, "РђР-95",  true,  64.20],
+    [29, 44810, 44.8, "РђР-95",  true,  64.20],
+    [21, 45340, 42.1, "РђР-100", true,  70.10],
+    [13, 45890, 45.3, "РђР-95",  true,  65.00],
+    [5,  46430, 43.7, "РђР-95",  true,  65.00]
   ];
   var base = new Date();
   base.setHours(9, 20, 0, 0);
@@ -636,18 +757,18 @@ function seedDemo(){
 }
 
 function normalizeText(t){
-  return String(t).toLowerCase().replace(/ё/g, "е").replace(/\u00a0/g, " ");
+  return String(t).toLowerCase().replace(/С‘/g, "Рµ").replace(/\u00a0/g, " ");
 }
 var NUM_WORDS = {
-  "ноль":0,"нуль":0,"один":1,"одна":1,"одно":1,"два":2,"две":2,"три":3,"четыре":4,"пять":5,"шесть":6,"семь":7,"восемь":8,"девять":9,
-  "десять":10,"одиннадцать":11,"двенадцать":12,"тринадцать":13,"четырнадцать":14,"пятнадцать":15,"шестнадцать":16,"семнадцать":17,"восемнадцать":18,"девятнадцать":19,
-  "двадцать":20,"тридцать":30,"сорок":40,"пятьдесят":50,"шестьдесят":60,"семьдесят":70,"восемьдесят":80,"девяносто":90,
-  "сто":100,"двести":200,"триста":300,"четыреста":400,"пятьсот":500,"шестьсот":600,"семьсот":700,"восемьсот":800,"девятьсот":900
+  "РЅРѕР»СЊ":0,"РЅСѓР»СЊ":0,"РѕРґРёРЅ":1,"РѕРґРЅР°":1,"РѕРґРЅРѕ":1,"РґРІР°":2,"РґРІРµ":2,"С‚СЂРё":3,"С‡РµС‚С‹СЂРµ":4,"РїСЏС‚СЊ":5,"С€РµСЃС‚СЊ":6,"СЃРµРјСЊ":7,"РІРѕСЃРµРјСЊ":8,"РґРµРІСЏС‚СЊ":9,
+  "РґРµСЃСЏС‚СЊ":10,"РѕРґРёРЅРЅР°РґС†Р°С‚СЊ":11,"РґРІРµРЅР°РґС†Р°С‚СЊ":12,"С‚СЂРёРЅР°РґС†Р°С‚СЊ":13,"С‡РµС‚С‹СЂРЅР°РґС†Р°С‚СЊ":14,"РїСЏС‚РЅР°РґС†Р°С‚СЊ":15,"С€РµСЃС‚РЅР°РґС†Р°С‚СЊ":16,"СЃРµРјРЅР°РґС†Р°С‚СЊ":17,"РІРѕСЃРµРјРЅР°РґС†Р°С‚СЊ":18,"РґРµРІСЏС‚РЅР°РґС†Р°С‚СЊ":19,
+  "РґРІР°РґС†Р°С‚СЊ":20,"С‚СЂРёРґС†Р°С‚СЊ":30,"СЃРѕСЂРѕРє":40,"РїСЏС‚СЊРґРµСЃСЏС‚":50,"С€РµСЃС‚СЊРґРµСЃСЏС‚":60,"СЃРµРјСЊРґРµСЃСЏС‚":70,"РІРѕСЃРµРјСЊРґРµСЃСЏС‚":80,"РґРµРІСЏРЅРѕСЃС‚Рѕ":90,
+  "СЃС‚Рѕ":100,"РґРІРµСЃС‚Рё":200,"С‚СЂРёСЃС‚Р°":300,"С‡РµС‚С‹СЂРµСЃС‚Р°":400,"РїСЏС‚СЊСЃРѕС‚":500,"С€РµСЃС‚СЊСЃРѕС‚":600,"СЃРµРјСЊСЃРѕС‚":700,"РІРѕСЃРµРјСЊСЃРѕС‚":800,"РґРµРІСЏС‚СЊСЃРѕС‚":900
 };
-var THOUSANDS = {"тысяча":1,"тысячи":1,"тысяч":1,"тысячу":1};
+var THOUSANDS = {"С‚С‹СЃСЏС‡Р°":1,"С‚С‹СЃСЏС‡Рё":1,"С‚С‹СЃСЏС‡":1,"С‚С‹СЃСЏС‡Сѓ":1};
 function isNumWord(w){
-  var clean = w.replace(/[.,;:!?()«»"]/g, "");
-  return NUM_WORDS[clean] !== undefined || THOUSANDS[clean] !== undefined || clean === "запятая";
+  var clean = w.replace(/[.,;:!?()В«В»"]/g, "");
+  return NUM_WORDS[clean] !== undefined || THOUSANDS[clean] !== undefined || clean === "Р·Р°РїСЏС‚Р°СЏ";
 }
 function intFromWords(words){
   var total = 0, cur = 0;
@@ -658,7 +779,7 @@ function intFromWords(words){
   return total + cur;
 }
 function wordsToNumber(words){
-  var idx = words.indexOf("запятая");
+  var idx = words.indexOf("Р·Р°РїСЏС‚Р°СЏ");
   if(idx > 0 && idx < words.length - 1){
     return intFromWords(words.slice(0, idx)) + "." + intFromWords(words.slice(idx + 1));
   }
@@ -674,7 +795,7 @@ function convertNumbers(text){
       while(j < tokens.length){
         if(/^\s+$/.test(tokens[j])){ j++; continue; }
         if(!isNumWord(tokens[j])) break;
-        var clean = tokens[j].replace(/[«»"()]/g, "");
+        var clean = tokens[j].replace(/[В«В»"()]/g, "");
         words.push(clean.replace(/[.,;:!?]/g, ""));
         end = j;
         var terminated = /[,;.!?]$/.test(clean);
@@ -699,10 +820,10 @@ function mergeThousands(t){
 }
 function parseDateText(text, now){
   var d;
-  if(/позавчера/.test(text)){
+  if(/РїРѕР·Р°РІС‡РµСЂР°/.test(text)){
     d = new Date(now.getTime()); d.setDate(d.getDate() - 2); return d;
   }
-  if(/вчера/.test(text)){
+  if(/РІС‡РµСЂР°/.test(text)){
     d = new Date(now.getTime()); d.setDate(d.getDate() - 1); return d;
   }
   var m = text.match(/(?<!\d)(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?(?!\d)/);
@@ -720,10 +841,10 @@ function parseDateText(text, now){
 
 function speakFuelNames(t){
   return t
-    .replace(/девяносто[\s-]*(пят\w*|пять)\b/g, "аи-95")
-    .replace(/девяносто[\s-]*(восьм\w*)\b/g, "аи-98")
-    .replace(/девяносто[\s-]*(втор\w*)\b/g, "аи-92")
-    .replace(/(\bаи[\s-]*)?сот\w*\b/g, "аи-100");
+    .replace(/РґРµРІСЏРЅРѕСЃС‚Рѕ[\s-]*(РїСЏС‚\w*|РїСЏС‚СЊ)\b/g, "Р°Рё-95")
+    .replace(/РґРµРІСЏРЅРѕСЃС‚Рѕ[\s-]*(РІРѕСЃСЊРј\w*)\b/g, "Р°Рё-98")
+    .replace(/РґРµРІСЏРЅРѕСЃС‚Рѕ[\s-]*(РІС‚РѕСЂ\w*)\b/g, "Р°Рё-92")
+    .replace(/(\bР°Рё[\s-]*)?СЃРѕС‚\w*\b/g, "Р°Рё-100");
 }
 function parseFill(raw){
   var text = mergeThousands(convertNumbers(speakFuelNames(normalizeText(raw))));
@@ -738,8 +859,8 @@ function parseFill(raw){
       break;
     }
   }
-  if(/(не\s*полн|неполн|частичн|пол\s*бака|полбака|не\s*до\s*полн)/.test(text)) res.full = false;
-  else if(/(полн|до\s*полн|под\s*пробку|полный\s*бак)/.test(text)) res.full = true;
+  if(/(РЅРµ\s*РїРѕР»РЅ|РЅРµРїРѕР»РЅ|С‡Р°СЃС‚РёС‡РЅ|РїРѕР»\s*Р±Р°РєР°|РїРѕР»Р±Р°РєР°|РЅРµ\s*РґРѕ\s*РїРѕР»РЅ)/.test(text)) res.full = false;
+  else if(/(РїРѕР»РЅ|РґРѕ\s*РїРѕР»РЅ|РїРѕРґ\s*РїСЂРѕР±РєСѓ|РїРѕР»РЅС‹Р№\s*Р±Р°Рє)/.test(text)) res.full = true;
 
   var numRe = /(\d+(?:[.,]\d+)?)/g, m, nums = [];
   while((m = numRe.exec(text))){
@@ -749,13 +870,13 @@ function parseFill(raw){
     var after = text.slice(m.index + m[0].length, m.index + m[0].length + 18).replace(/^\s+/, "");
     var before = text.slice(Math.max(0, m.index - 18), m.index);
     var role = null;
-    if(/^за\s+литр|^₽\s*\/\s*л|^р\s*\/\s*л|^\/\s*л/.test(after)) role = "ppl";
-    else if(/^(л|литр|литра|литров|л\.)(?![а-я])/.test(after)) role = "vol";
-    else if(/^(р|руб|руб\.|рублей|рубля|₽)(?![а-я])/.test(after)) role = "money";
-    else if(/^(км|km)(?![а-я])/.test(after)) role = "odo";
-    else if(/(пробег|одометр|спидометр|показани[ея]|общий|пробегу)\s*[:\-]?\s*$/.test(before)) role = "odo";
-    else if(/(по|цена|стоимость\s*литра)\s*$/.test(before)) role = "ppl";
-    else if(/(на|за|итого|сумма|заплатил|отдал|стоило)\s*$/.test(before)) role = "cost";
+    if(/^Р·Р°\s+Р»РёС‚СЂ|^в‚Ѕ\s*\/\s*Р»|^СЂ\s*\/\s*Р»|^\/\s*Р»/.test(after)) role = "ppl";
+    else if(/^(Р»|Р»РёС‚СЂ|Р»РёС‚СЂР°|Р»РёС‚СЂРѕРІ|Р»\.)(?![Р°-СЏ])/.test(after)) role = "vol";
+    else if(/^(СЂ|СЂСѓР±|СЂСѓР±\.|СЂСѓР±Р»РµР№|СЂСѓР±Р»СЏ|в‚Ѕ)(?![Р°-СЏ])/.test(after)) role = "money";
+    else if(/^(РєРј|km)(?![Р°-СЏ])/.test(after)) role = "odo";
+    else if(/(РїСЂРѕР±РµРі|РѕРґРѕРјРµС‚СЂ|СЃРїРёРґРѕРјРµС‚СЂ|РїРѕРєР°Р·Р°РЅРё[РµСЏ]|РѕР±С‰РёР№|РїСЂРѕР±РµРіСѓ)\s*[:\-]?\s*$/.test(before)) role = "odo";
+    else if(/(РїРѕ|С†РµРЅР°|СЃС‚РѕРёРјРѕСЃС‚СЊ\s*Р»РёС‚СЂР°)\s*$/.test(before)) role = "ppl";
+    else if(/(РЅР°|Р·Р°|РёС‚РѕРіРѕ|СЃСѓРјРјР°|Р·Р°РїР»Р°С‚РёР»|РѕС‚РґР°Р»|СЃС‚РѕРёР»Рѕ)\s*$/.test(before)) role = "cost";
     nums.push({val: val, role: role, idx: m.index});
   }
 
@@ -778,11 +899,11 @@ function parseFill(raw){
     }
   });
 
-  var km = text.match(/(?:залил|залито|заправил\w*|вошло|объем|объём|количество)\D{0,12}(\d+(?:[.,]\d+)?)/);
+  var km = text.match(/(?:Р·Р°Р»РёР»|Р·Р°Р»РёС‚Рѕ|Р·Р°РїСЂР°РІРёР»\w*|РІРѕС€Р»Рѕ|РѕР±СЉРµРј|РѕР±СЉС‘Рј|РєРѕР»РёС‡РµСЃС‚РІРѕ)\D{0,12}(\d+(?:[.,]\d+)?)/);
   if(res.vol === null && km) res.vol = parseFloat(km[1].replace(",", "."));
-  var kmo = text.match(/(?:пробег|одометр|спидометр)\D{0,12}(\d+(?:[.,]\d+)?)/);
+  var kmo = text.match(/(?:РїСЂРѕР±РµРі|РѕРґРѕРјРµС‚СЂ|СЃРїРёРґРѕРјРµС‚СЂ)\D{0,12}(\d+(?:[.,]\d+)?)/);
   if(res.odo === null && kmo) res.odo = parseFloat(kmo[1].replace(",", "."));
-  var kmc = text.match(/(?:на|за|заплатил|отдал|стоимость|сумма|итого|чек)\D{0,12}(\d+(?:[.,]\d+)?)/);
+  var kmc = text.match(/(?:РЅР°|Р·Р°|Р·Р°РїР»Р°С‚РёР»|РѕС‚РґР°Р»|СЃС‚РѕРёРјРѕСЃС‚СЊ|СЃСѓРјРјР°|РёС‚РѕРіРѕ|С‡РµРє)\D{0,12}(\d+(?:[.,]\d+)?)/);
   if(res.cost === null && kmc) res.cost = parseFloat(kmc[1].replace(",", "."));
 
   var maxOdo = null;
@@ -812,7 +933,7 @@ function parseFill(raw){
 }
 
 function normalizeVehicle(v){
-  var base = {name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+  var base = {name:"Р®СЂРµС†", model:"Geely Okavango", tank:60, extra:8};
   if(!v || typeof v !== "object") return base;
   var tank = num(v.tank), extra = num(v.extra);
   return {
@@ -825,7 +946,7 @@ function normalizeVehicle(v){
 function maxTank(){ return (num(vehicle.tank) || 60) + (num(vehicle.extra) || 0); }
 function renderVehicle(){
   var parts = [vehicle.name, vehicle.model].filter(function(x){ return x && x.trim(); });
-  el("brandSub").textContent = parts.length ? parts.join(" · ") : "журнал заправок и расхода";
+  el("brandSub").textContent = parts.length ? parts.join(" В· ") : "Р¶СѓСЂРЅР°Р» Р·Р°РїСЂР°РІРѕРє Рё СЂР°СЃС…РѕРґР°";
 }
 function tankEstimate(a){
   if(!entries.length) return null;
@@ -838,9 +959,9 @@ function tankEstimate(a){
   var last = list[list.length - 1];
   var dist = 0;
   if(last.odo !== null){
-    var prevOdo = null;
-    for(var i = 0; i < list.length - 1; i++){ if(list[i].odo !== null) prevOdo = list[i].odo; }
-    if(prevOdo !== null) dist = Math.max(0, last.odo - prevOdo);
+    var top = last.odo;
+    for(var i = 0; i < list.length; i++){ if(list[i].odo !== null && list[i].odo > top) top = list[i].odo; }
+    dist = Math.max(0, top - last.odo);
   }
   var perKm = a.avg !== null ? a.avg / 100 : null;
   var now = perKm !== null ? Math.max(0, level - dist * perKm) : level;
@@ -856,15 +977,15 @@ function renderTank(a){
   var line = el("tankLine");
   if(!est){ line.hidden = true; return; }
   line.hidden = false;
-  el("tankNow").innerHTML = "В баке ≈ <b>" + fmt(est.level, 1) + " л</b>";
+  el("tankNow").innerHTML = "Р’ Р±Р°РєРµ в‰€ <b>" + fmt(est.level, 1) + " Р»</b>";
   if(est.range !== null && est.level > 1){
-    el("tankRange").textContent = "хватит на ~" + fmt(Math.round(est.range / 10) * 10) + " км";
+    el("tankRange").textContent = "С…РІР°С‚РёС‚ РЅР° ~" + fmt(Math.round(est.range / 10) * 10) + " РєРј";
   }else{
-    el("tankRange").textContent = "пора на заправку";
+    el("tankRange").textContent = "РїРѕСЂР° РЅР° Р·Р°РїСЂР°РІРєСѓ";
   }
   el("tankFill").style.width = Math.max(1.5, Math.min(100, est.pct)).toFixed(1) + "%";
   el("tankMark").style.left = Math.min(98, Math.max(2, vehicle.tank / est.cap * 100)).toFixed(1) + "%";
-  el("tankLine").title = "Бак " + fmt(vehicle.tank, 0) + " л по паспорту, до " + fmt(est.cap, 0) + " л под пробку. Оценка по последним заправкам.";
+  el("tankLine").title = "Р‘Р°Рє " + fmt(vehicle.tank, 0) + " Р» РїРѕ РїР°СЃРїРѕСЂС‚Сѓ, РґРѕ " + fmt(est.cap, 0) + " Р» РїРѕРґ РїСЂРѕР±РєСѓ. РћС†РµРЅРєР° РїРѕ РїРѕСЃР»РµРґРЅРёРј Р·Р°РїСЂР°РІРєР°Рј.";
 }
 function openVehicle(){
   var f = el("vehicleForm");
@@ -880,7 +1001,7 @@ function updateVehicleNote(){
   var f = el("vehicleForm");
   var tank = num(f.elements.tank.value) || 0;
   var extra = num(f.elements.extra.value) || 0;
-  el("vehicleNote").textContent = "Максимум под пробку: " + fmt(tank + extra, 0) + " л";
+  el("vehicleNote").textContent = "РњР°РєСЃРёРјСѓРј РїРѕРґ РїСЂРѕР±РєСѓ: " + fmt(tank + extra, 0) + " Р»";
 }
 
 function analyze(){
@@ -991,7 +1112,7 @@ function renderLine(host, pts, o){
   var w = Math.max(host.clientWidth || 640, 240);
   var h = o.height || 264;
   if(!pts.length){
-    host.innerHTML = '<div class="chart-empty">' + (o.empty || "Пока нет данных для графика") + "</div>";
+    host.innerHTML = '<div class="chart-empty">' + (o.empty || "РџРѕРєР° РЅРµС‚ РґР°РЅРЅС‹С… РґР»СЏ РіСЂР°С„РёРєР°") + "</div>";
     return;
   }
   var pad = {l:46, r:18, t:18, b:32};
@@ -1017,7 +1138,7 @@ function renderLine(host, pts, o){
   var area = d + " L" + r1(xy[xy.length-1][0]) + " " + base + " L" + r1(xy[0][0]) + " " + base + " Z";
   var gid = "grad" + (host.id || "c") + Math.round(w);
 
-  var s = '<svg viewBox="0 0 ' + w + " " + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + esc(o.label || "График") + '">';
+  var s = '<svg viewBox="0 0 ' + w + " " + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + esc(o.label || "Р“СЂР°С„РёРє") + '">';
   s += '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1">';
   s += '<stop offset="0%" stop-color="' + (o.color || "#146c4a") + '" stop-opacity=".26"/>';
   s += '<stop offset="100%" stop-color="' + (o.color || "#146c4a") + '" stop-opacity="0"/>';
@@ -1029,7 +1150,7 @@ function renderLine(host, pts, o){
   if(o.avg !== null && o.avg !== undefined && isFinite(o.avg)){
     var ay = r1(Y(o.avg));
     s += '<line x1="' + pad.l + '" y1="' + ay + '" x2="' + (w - pad.r) + '" y2="' + ay + '" stroke="#b4610f" stroke-width="1.4" stroke-dasharray="5 5" opacity=".75"/>';
-    s += '<text class="val" x="' + (w - pad.r) + '" y="' + (ay - 7) + '" text-anchor="end" fill="#b4610f" stroke="#fcfdf9" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">средний ' + (o.fmtAvg || o.fmtY(o.avg)) + "</text>";
+    s += '<text class="val" x="' + (w - pad.r) + '" y="' + (ay - 7) + '" text-anchor="end" fill="#b4610f" stroke="#fcfdf9" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">СЃСЂРµРґРЅРёР№ ' + (o.fmtAvg || o.fmtY(o.avg)) + "</text>";
   }
 
   var maxLabels = Math.max(2, Math.floor(iw / 62));
@@ -1057,7 +1178,7 @@ function renderBars(host, items, o){
   var w = Math.max(host.clientWidth || 400, 240);
   var h = o.height || 196;
   if(!items.length){
-    host.innerHTML = '<div class="chart-empty">Нет данных</div>';
+    host.innerHTML = '<div class="chart-empty">РќРµС‚ РґР°РЅРЅС‹С…</div>';
     return;
   }
   var pad = {l:46, r:14, t:16, b:30};
@@ -1068,7 +1189,7 @@ function renderBars(host, items, o){
   var Y = function(v){ return pad.t + ih - v / top * ih; };
   var slot = iw / items.length;
   var bw = Math.min(52, slot * 0.56);
-  var s = '<svg viewBox="0 0 ' + w + " " + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + esc(o.label || "Столбчатый график") + '">';
+  var s = '<svg viewBox="0 0 ' + w + " " + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + esc(o.label || "РЎС‚РѕР»Р±С‡Р°С‚С‹Р№ РіСЂР°С„РёРє") + '">';
   ticks.forEach(function(t){
     var y = r1(Y(t));
     if(t > 0) s += '<line class="grid" x1="' + pad.l + '" y1="' + y + '" x2="' + (w - pad.r) + '" y2="' + y + '"/>';
@@ -1103,7 +1224,7 @@ function renderGauge(avg){
     var large = (b - a) > Math.PI ? 1 : 0;
     return "M" + r1(p1[0]) + " " + r1(p1[1]) + " A" + r + " " + r + " 0 " + large + " 1 " + r1(p2[0]) + " " + r1(p2[1]);
   };
-  var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + (avg === null ? "Расход ещё не рассчитан" : "Средний расход " + fmt(avg,1) + " литра на 100 километров") + '">';
+  var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + (avg === null ? "Р Р°СЃС…РѕРґ РµС‰С‘ РЅРµ СЂР°СЃСЃС‡РёС‚Р°РЅ" : "РЎСЂРµРґРЅРёР№ СЂР°СЃС…РѕРґ " + fmt(avg,1) + " Р»РёС‚СЂР° РЅР° 100 РєРёР»РѕРјРµС‚СЂРѕРІ") + '">';
   s += '<path d="' + arc(Math.PI, 2 * Math.PI, R) + '" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="13" stroke-linecap="round"/>';
   if(avg !== null && isFinite(avg)){
     var a = ang(avg);
@@ -1124,34 +1245,34 @@ function renderGauge(avg){
 }
 
 function renderKpis(a){
-  el("kpiConsumption").textContent = a.avg === null ? "—" : fmt(a.avg, 2);
-  el("methodNote").textContent = a.avg === null ? "нужно минимум две заправки с пробегом" : (a.method === "full" ? "по методу полного бака" : "по всем отрезкам (нет двух полных баков)");
+  el("kpiConsumption").textContent = a.avg === null ? "вЂ”" : fmt(a.avg, 2);
+  el("methodNote").textContent = a.avg === null ? "РЅСѓР¶РЅРѕ РјРёРЅРёРјСѓРј РґРІРµ Р·Р°РїСЂР°РІРєРё СЃ РїСЂРѕР±РµРіРѕРј" : (a.method === "full" ? "РїРѕ РјРµС‚РѕРґСѓ РїРѕР»РЅРѕРіРѕ Р±Р°РєР°" : "РїРѕ РІСЃРµРј РѕС‚СЂРµР·РєР°Рј (РЅРµС‚ РґРІСѓС… РїРѕР»РЅС‹С… Р±Р°РєРѕРІ)");
 
   var dEl = el("consumptionDelta");
   dEl.className = "pill";
   if(a.delta === null){
-    dEl.textContent = a.ff.length ? "первый замер" : "нет данных";
+    dEl.textContent = a.ff.length ? "РїРµСЂРІС‹Р№ Р·Р°РјРµСЂ" : "РЅРµС‚ РґР°РЅРЅС‹С…";
   }else if(a.delta <= 0){
     dEl.className = "pill down";
-    dEl.textContent = "▼ " + fmt(Math.abs(a.delta), 2) + " к прошлому отрезку";
+    dEl.textContent = "в–ј " + fmt(Math.abs(a.delta), 2) + " Рє РїСЂРѕС€Р»РѕРјСѓ РѕС‚СЂРµР·РєСѓ";
   }else{
     dEl.className = "pill up";
-    dEl.textContent = "▲ " + fmt(a.delta, 2) + " к прошлому отрезку";
+    dEl.textContent = "в–І " + fmt(a.delta, 2) + " Рє РїСЂРѕС€Р»РѕРјСѓ РѕС‚СЂРµР·РєСѓ";
   }
 
-  el("kpiDistance").textContent = a.totalDist === null || a.totalDist <= 0 ? "—" : fmt(a.totalDist);
+  el("kpiDistance").textContent = a.totalDist === null || a.totalDist <= 0 ? "вЂ”" : fmt(a.totalDist);
   el("kpiDistanceSub").textContent = (a.odoMin !== null && a.odoMax !== null && a.totalDist > 0)
-    ? fmt(a.odoMin) + " → " + fmt(a.odoMax) + " км"
-    : "укажите пробег в записи";
+    ? fmt(a.odoMin) + " в†’ " + fmt(a.odoMax) + " РєРј"
+    : "СѓРєР°Р¶РёС‚Рµ РїСЂРѕР±РµРі РІ Р·Р°РїРёСЃРё";
 
-  el("kpiVolume").textContent = a.fills ? fmt(a.totalVol, 1) : "—";
-  el("kpiFills").textContent = a.fills ? a.fills + " " + plural(a.fills, "заправка", "заправки", "заправок") : "пока пусто";
+  el("kpiVolume").textContent = a.fills ? fmt(a.totalVol, 1) : "вЂ”";
+  el("kpiFills").textContent = a.fills ? a.fills + " " + plural(a.fills, "Р·Р°РїСЂР°РІРєР°", "Р·Р°РїСЂР°РІРєРё", "Р·Р°РїСЂР°РІРѕРє") : "РїРѕРєР° РїСѓСЃС‚Рѕ";
 
-  el("kpiCost").textContent = a.totalCost ? fmt(Math.round(a.totalCost)) : "—";
-  el("kpiCostSub").textContent = a.fills ? "средний чек " + fmt(Math.round(a.totalCost / countCosted()), 0) + " ₽" : "—";
+  el("kpiCost").textContent = a.totalCost ? fmt(Math.round(a.totalCost)) : "вЂ”";
+  el("kpiCostSub").textContent = a.fills ? "СЃСЂРµРґРЅРёР№ С‡РµРє " + fmt(Math.round(a.totalCost / countCosted()), 0) + " в‚Ѕ" : "вЂ”";
 
-  el("kpiPerKm").textContent = a.costPerKm === null ? "—" : fmt(a.costPerKm, 2);
-  el("kpiPriceSub").textContent = a.avgPrice === null ? "—" : "средняя цена " + fmt(a.avgPrice, 2) + " ₽/л";
+  el("kpiPerKm").textContent = a.costPerKm === null ? "вЂ”" : fmt(a.costPerKm, 2);
+  el("kpiPriceSub").textContent = a.avgPrice === null ? "вЂ”" : "СЃСЂРµРґРЅСЏСЏ С†РµРЅР° " + fmt(a.avgPrice, 2) + " в‚Ѕ/Р»";
 
   renderGauge(a.avg);
 }
@@ -1178,26 +1299,26 @@ function renderMainChart(a){
         return {
           y: l100,
           label: s.label,
-          tip: s.label + " · " + fmt(l100, 2) + " л/100 км · " + fmt(s.dist) + " км · " + fmt(s.vol, 1) + " л"
+          tip: s.label + " В· " + fmt(l100, 2) + " Р»/100 РєРј В· " + fmt(s.dist) + " РєРј В· " + fmt(s.vol, 1) + " Р»"
         };
       }
       return {
         y: l100,
         label: dateShort(s.e.date),
-        tip: dateShort(s.e.date) + " · " + fmt(l100, 2) + " л/100 км · " + fmt(s.dist) + " км"
+        tip: dateShort(s.e.date) + " В· " + fmt(l100, 2) + " Р»/100 РєРј В· " + fmt(s.dist) + " РєРј"
       };
     });
     renderLine(host, pts, {
       zero: false, color: "#146c4a", fmtY: function(v){ return fmt(v, 1); }, fmtAvg: fmt(a.avg, 2), avg: a.avg,
-      label: "Динамика расхода топлива",
-      empty: "Добавьте две заправки с пробегом — появится график расхода."
+      label: "Р”РёРЅР°РјРёРєР° СЂР°СЃС…РѕРґР° С‚РѕРїР»РёРІР°",
+      empty: "Р”РѕР±Р°РІСЊС‚Рµ РґРІРµ Р·Р°РїСЂР°РІРєРё СЃ РїСЂРѕР±РµРіРѕРј вЂ” РїРѕСЏРІРёС‚СЃСЏ РіСЂР°С„РёРє СЂР°СЃС…РѕРґР°."
     });
     if(a.ff.length){
-      foot = "<span>" + a.ff.length + " " + plural(a.ff.length, "отрезок", "отрезка", "отрезков") + " полный–полный</span>";
-      if(a.best) foot += "<span>минимум " + fmt(a.best.l100, 2) + " · " + dateShort(a.best.to.date) + "</span>";
-      if(a.worst) foot += "<span>максимум " + fmt(a.worst.l100, 2) + " · " + dateShort(a.worst.to.date) + "</span>";
+      foot = "<span>" + a.ff.length + " " + plural(a.ff.length, "РѕС‚СЂРµР·РѕРє", "РѕС‚СЂРµР·РєР°", "РѕС‚СЂРµР·РєРѕРІ") + " РїРѕР»РЅС‹Р№вЂ“РїРѕР»РЅС‹Р№</span>";
+      if(a.best) foot += "<span>РјРёРЅРёРјСѓРј " + fmt(a.best.l100, 2) + " В· " + dateShort(a.best.to.date) + "</span>";
+      if(a.worst) foot += "<span>РјР°РєСЃРёРјСѓРј " + fmt(a.worst.l100, 2) + " В· " + dateShort(a.worst.to.date) + "</span>";
     }else{
-      foot = "<span>Полных баков пока нет — значения по каждому отрезку приблизительные.</span>";
+      foot = "<span>РџРѕР»РЅС‹С… Р±Р°РєРѕРІ РїРѕРєР° РЅРµС‚ вЂ” Р·РЅР°С‡РµРЅРёСЏ РїРѕ РєР°Р¶РґРѕРјСѓ РѕС‚СЂРµР·РєСѓ РїСЂРёР±Р»РёР·РёС‚РµР»СЊРЅС‹Рµ.</span>";
     }
   }else if(chartMode === "price"){
     var dated = entries.slice().sort(function(x, y){ return timeOf(x) - timeOf(y); });
@@ -1205,31 +1326,31 @@ function renderMainChart(a){
       var ppl = e.cost !== null ? e.cost / e.vol : null;
       return ppl === null ? null : {
         y: ppl, label: dateShort(e.date),
-        tip: dateShort(e.date) + " · " + fmt(ppl, 2) + " ₽/л · " + e.fuel
+        tip: dateShort(e.date) + " В· " + fmt(ppl, 2) + " в‚Ѕ/Р» В· " + e.fuel
       };
     }).filter(Boolean);
     renderLine(host, pts, {
       color: "#b4610f", fmtY: function(v){ return fmt(v, 0); }, fmtAvg: fmt(a.avgPrice, 2), avg: a.avgPrice,
-      label: "Динамика цены за литр",
-      empty: "Укажите стоимость топлива — появится график цены."
+      label: "Р”РёРЅР°РјРёРєР° С†РµРЅС‹ Р·Р° Р»РёС‚СЂ",
+      empty: "РЈРєР°Р¶РёС‚Рµ СЃС‚РѕРёРјРѕСЃС‚СЊ С‚РѕРїР»РёРІР° вЂ” РїРѕСЏРІРёС‚СЃСЏ РіСЂР°С„РёРє С†РµРЅС‹."
     });
-    foot = pts.length ? "<span>последняя " + fmt(pts[pts.length-1].y, 2) + " ₽/л</span><span>первая " + fmt(pts[0].y, 2) + " ₽/л</span>" : "";
+    foot = pts.length ? "<span>РїРѕСЃР»РµРґРЅСЏСЏ " + fmt(pts[pts.length-1].y, 2) + " в‚Ѕ/Р»</span><span>РїРµСЂРІР°СЏ " + fmt(pts[0].y, 2) + " в‚Ѕ/Р»</span>" : "";
   }else{
     var d2 = entries.slice().sort(function(x, y){ return timeOf(x) - timeOf(y); });
     pts = d2.map(function(e){
       return e.cost === null ? null : {
         y: e.cost, label: dateShort(e.date),
-        tip: dateShort(e.date) + " · " + fmt(e.cost) + " ₽ · " + fmt(e.vol, 1) + " л " + e.fuel
+        tip: dateShort(e.date) + " В· " + fmt(e.cost) + " в‚Ѕ В· " + fmt(e.vol, 1) + " Р» " + e.fuel
       };
     }).filter(Boolean);
     renderLine(host, pts, {
       zero: true, color: "#2c5f8a", fmtY: function(v){ return fmt(v, 0); },
-      label: "Динамика суммы чека",
-      empty: "Укажите стоимость — появится график чеков."
+      label: "Р”РёРЅР°РјРёРєР° СЃСѓРјРјС‹ С‡РµРєР°",
+      empty: "РЈРєР°Р¶РёС‚Рµ СЃС‚РѕРёРјРѕСЃС‚СЊ вЂ” РїРѕСЏРІРёС‚СЃСЏ РіСЂР°С„РёРє С‡РµРєРѕРІ."
     });
     if(pts.length){
       var avgCheck = pts.reduce(function(s, p){ return s + p.y; }, 0) / pts.length;
-      foot = "<span>средний чек " + fmt(Math.round(avgCheck)) + " ₽</span><span>максимум " + fmt(Math.round(Math.max.apply(null, pts.map(function(p){ return p.y; })))) + " ₽</span>";
+      foot = "<span>СЃСЂРµРґРЅРёР№ С‡РµРє " + fmt(Math.round(avgCheck)) + " в‚Ѕ</span><span>РјР°РєСЃРёРјСѓРј " + fmt(Math.round(Math.max.apply(null, pts.map(function(p){ return p.y; })))) + " в‚Ѕ</span>";
     }
   }
   el("chartFoot").innerHTML = foot;
@@ -1247,16 +1368,16 @@ function renderMonths(){
   });
   var items = Object.keys(map).sort().map(function(k){
     var it = map[k];
-    return {label: it.label, value: Math.round(it.value), tip: it.label + " · " + fmt(Math.round(it.value)) + " ₽"};
+    return {label: it.label, value: Math.round(it.value), tip: it.label + " В· " + fmt(Math.round(it.value)) + " в‚Ѕ"};
   });
   renderBars(el("chartMonths"), items, {
-    color: "#146c4a", fmtY: function(v){ return v >= 1000 ? Math.round(v/1000) + "к" : fmt(v); },
-    fmtVal: function(v){ return fmt(Math.round(v/1000)) + "к"; },
-    label: "Расходы по месяцам"
+    color: "#146c4a", fmtY: function(v){ return v >= 1000 ? Math.round(v/1000) + "Рє" : fmt(v); },
+    fmtVal: function(v){ return fmt(Math.round(v/1000)) + "Рє"; },
+    label: "Р Р°СЃС…РѕРґС‹ РїРѕ РјРµСЃСЏС†Р°Рј"
   });
 }
 function monthShort(m){
-  return ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"][m];
+  return ["СЏРЅРІ","С„РµРІ","РјР°СЂ","Р°РїСЂ","РјР°Р№","РёСЋРЅ","РёСЋР»","Р°РІРі","СЃРµРЅ","РѕРєС‚","РЅРѕСЏ","РґРµРє"][m];
 }
 
 function renderBreakdown(){
@@ -1270,7 +1391,7 @@ function renderBreakdown(){
   });
   var keys = Object.keys(map).sort(function(a, b){ return map[b].vol - map[a].vol; });
   if(!keys.length){
-    host.innerHTML = '<div class="breakdown-empty">Нет записей.</div>';
+    host.innerHTML = '<div class="breakdown-empty">РќРµС‚ Р·Р°РїРёСЃРµР№.</div>';
     return;
   }
   var total = 0;
@@ -1281,10 +1402,10 @@ function renderBreakdown(){
     var ppl = d.costVol > 0 ? d.cost / d.costVol : null;
     return '<div class="fuel-row">' +
       '<span class="swatch" style="background:' + (FUEL_COLORS[k] || "#146c4a") + '"></span>' +
-      '<span class="fuel-name">' + esc(k) + ' <span class="fuel-meta">· ' + d.fills + " " + plural(d.fills, "заправка", "заправки", "заправок") + '</span></span>' +
+      '<span class="fuel-name">' + esc(k) + ' <span class="fuel-meta">В· ' + d.fills + " " + plural(d.fills, "Р·Р°РїСЂР°РІРєР°", "Р·Р°РїСЂР°РІРєРё", "Р·Р°РїСЂР°РІРѕРє") + '</span></span>' +
       '<span class="fuel-share">' + fmt(share, 0) + "%</span>" +
       '<div class="track"><i style="width:' + Math.max(2, share).toFixed(1) + "%;background:" + (FUEL_COLORS[k] || "#146c4a") + '"></i></div>' +
-      '<span class="fuel-meta">' + fmt(d.vol, 1) + " л · " + (ppl === null ? "—" : fmt(ppl, 2) + " ₽/л") + "</span>" +
+      '<span class="fuel-meta">' + fmt(d.vol, 1) + " Р» В· " + (ppl === null ? "вЂ”" : fmt(ppl, 2) + " в‚Ѕ/Р»") + "</span>" +
       "</div>";
   }).join("");
 }
@@ -1298,23 +1419,23 @@ function renderTable(a){
   var has = rows.length > 0;
   el("emptyState").hidden = has;
   el("tableWrap").style.display = has ? "" : "none";
-  el("tableNote").textContent = has ? rows.length + " " + plural(rows.length, "запись", "записи", "записей") : "";
+  el("tableNote").textContent = has ? rows.length + " " + plural(rows.length, "Р·Р°РїРёСЃСЊ", "Р·Р°РїРёСЃРё", "Р·Р°РїРёСЃРµР№") : "";
   body.innerHTML = rows.map(function(r){
     var e = r.e;
     var ppl = e.cost !== null ? e.cost / e.vol : null;
     return "<tr>" +
       "<td>" + dateShort(e.date) + ' <span class="fuel-meta">' + new Date(e.date).getFullYear() + "</span></td>" +
-      '<td class="ta-r num">' + (e.odo === null ? "—" : fmt(e.odo)) + "</td>" +
-      '<td class="ta-r num" style="color:' + (r.dist ? "var(--ink-2)" : "var(--muted)") + '">' + (r.dist ? "+" + fmt(r.dist) : "—") + "</td>" +
+      '<td class="ta-r num">' + (e.odo === null ? "вЂ”" : fmt(e.odo)) + "</td>" +
+      '<td class="ta-r num" style="color:' + (r.dist ? "var(--ink-2)" : "var(--muted)") + '">' + (r.dist ? "+" + fmt(r.dist) : "вЂ”") + "</td>" +
       '<td class="ta-r num">' + fmt(e.vol, 1) + "</td>" +
       '<td><span class="fuel-tag"><span class="dot" style="background:' + (FUEL_COLORS[e.fuel] || "#146c4a") + '"></span>' + esc(e.fuel) + "</span></td>" +
-      '<td><span class="badge ' + (e.full ? "full" : "part") + '">' + (e.full ? "полный" : "неполный") + "</span></td>" +
-      '<td class="ta-r num">' + (ppl === null ? "—" : fmt(ppl, 2)) + "</td>" +
-      '<td class="ta-r num">' + (e.cost === null ? "—" : fmt(e.cost, 0)) + "</td>" +
-      '<td class="ta-r num">' + (r.l100 === null ? "—" : fmt(r.l100, 2)) + "</td>" +
+      '<td><span class="badge ' + (e.full ? "full" : "part") + '">' + (e.full ? "РїРѕР»РЅС‹Р№" : "РЅРµРїРѕР»РЅС‹Р№") + "</span></td>" +
+      '<td class="ta-r num">' + (ppl === null ? "вЂ”" : fmt(ppl, 2)) + "</td>" +
+      '<td class="ta-r num">' + (e.cost === null ? "вЂ”" : fmt(e.cost, 0)) + "</td>" +
+      '<td class="ta-r num">' + (r.l100 === null ? "вЂ”" : fmt(r.l100, 2)) + "</td>" +
       '<td class="row-actions">' +
-        '<button class="icon-btn" type="button" data-act="edit" data-id="' + e.id + '" aria-label="Изменить запись от ' + dateFull(e.date) + '">' + ICON_EDIT + "</button>" +
-        '<button class="icon-btn" type="button" data-act="del" data-id="' + e.id + '" aria-label="Удалить запись от ' + dateFull(e.date) + '">' + ICON_DEL + "</button>" +
+        '<button class="icon-btn" type="button" data-act="edit" data-id="' + e.id + '" aria-label="РР·РјРµРЅРёС‚СЊ Р·Р°РїРёСЃСЊ РѕС‚ ' + dateFull(e.date) + '">' + ICON_EDIT + "</button>" +
+        '<button class="icon-btn" type="button" data-act="del" data-id="' + e.id + '" aria-label="РЈРґР°Р»РёС‚СЊ Р·Р°РїРёСЃСЊ РѕС‚ ' + dateFull(e.date) + '">' + ICON_DEL + "</button>" +
       "</td></tr>";
   }).join("");
 }
@@ -1335,133 +1456,57 @@ function renderAll(){
   renderDemoBanner();
 }
 
-function pushMsg(role, html){
-  var log = el("chatLog");
-  var div = document.createElement("div");
-  div.className = "msg " + role;
-  div.innerHTML = html;
-  log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
-  lastMsgText = div.textContent.replace(/\s+/g, " ").trim();
-  var peek = el("chatPeek");
-  if(role === "bot") peek.textContent = lastMsgText.slice(0, 90) || "Открыть журнал";
-  else peek.textContent = "Вы: " + lastMsgText.slice(0, 80);
+function toast(text){
+  var host = el("toast");
+  if(!host){ return; }
+  host.textContent = text;
+  host.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(function(){ host.classList.remove("show"); }, 2800);
+}
+function maxOdoValue(){
+  var m = null;
+  entries.forEach(function(e){ if(e.odo !== null && (m === null || e.odo > m)) m = e.odo; });
+  return m;
 }
 
-function receiptHTML(row){
-  var e = row.e;
-  var ppl = e.cost !== null ? e.cost / e.vol : null;
-  var out = '<div>Записано · ' + dateFull(e.date) + "</div>";
-  out += '<div class="receipt">';
-  out += '<div class="r-top"><span class="r-badge ' + (e.full ? "" : "part") + '">' + (e.full ? "полный бак" : "неполный") + "</span>" +
-         '<span class="r-date">' + esc(e.fuel) + "</span></div>";
-  out += '<div class="r-line"><span>Объём</span><b>' + fmt(e.vol, 1) + " л</b></div>";
-  out += '<div class="r-line"><span>Пробег</span><b>' + (e.odo === null ? "не указан" : fmt(e.odo) + " км") + "</b></div>";
-  if(row.dist !== null) out += '<div class="r-line"><span>Пройдено</span><b>+' + fmt(row.dist) + " км</b></div>";
-  if(e.cost !== null){
-    if(ppl !== null) out += '<div class="r-line"><span>Цена</span><b>' + fmt(ppl, 2) + " ₽/л</b></div>";
-    out += '<div class="r-line"><span>Сумма</span><b>' + fmt(e.cost, 0) + " ₽</b></div>";
-  }
-  if(row.l100 !== null) out += '<div class="r-line"><span>Расход на отрезке</span><b>' + fmt(row.l100, 2) + " л/100 км</b></div>";
-  out += "</div>";
-  return out;
+function helpContent(){
+  return '<div class="wiz-body" style="justify-content:flex-start">' +
+    '<div class="wiz-v">РљР°Рє РІРЅРѕСЃРёС‚СЊ Р·Р°РїСЂР°РІРєСѓ</div>' +
+    '<div style="font-size:13.5px;color:var(--ink-2);line-height:1.5">' +
+    'РќР°Р¶РјРёС‚Рµ <b>В«+В»</b> вЂ” РѕС‚РєСЂРѕРµС‚СЃСЏ РїРѕС€Р°РіРѕРІС‹Р№ РІРІРѕРґ: РїСЂРѕР±РµРі, Р»РёС‚СЂС‹, С‚РѕРїР»РёРІРѕ, С†РµРЅР° Р·Р° Р»РёС‚СЂ, РїРѕР»РЅС‹Р№ Р±Р°Рє РёР»Рё РЅРµС‚. РЎСѓРјРјР° СЃС‡РёС‚Р°РµС‚СЃСЏ СЃР°РјР°.' +
+    '<br><br>РЈРґРµСЂР¶РёРІР°Р№С‚Рµ <b>В«+В»</b> Рё РіРѕРІРѕСЂРёС‚Рµ РѕРґРЅРѕР№ С„СЂР°Р·РѕР№: В«РїСЂРѕР±РµРі СЃРѕСЂРѕРє С‚С‹СЃСЏС‡ РїСЏС‚СЊСЃРѕС‚ РїСЏС‚РЅР°РґС†Р°С‚СЊ, СЃРѕСЂРѕРє РѕРґРёРЅ Р»РёС‚СЂ РґРµРІСЏРЅРѕСЃС‚Рѕ РїСЏС‚РѕРіРѕ, РїРѕР»РЅС‹Р№, СЃРµРјСЊРґРµСЃСЏС‚ РІРѕСЃРµРјСЊ СЂСѓР±Р»РµР№В». Р§РёСЃР»Р° РјРѕР¶РЅРѕ СЃР»РѕРІР°РјРё.' +
+    '<br><br>Р•СЃР»Рё С‡С‚Рѕ-С‚Рѕ РЅРµ СЂР°СЃРїРѕР·РЅР°Р»РѕСЃСЊ, РѕС‚РєСЂРѕРµС‚СЃСЏ С‚РѕС‚ Р¶Рµ РїРѕС€Р°РіРѕРІС‹Р№ РІРІРѕРґ СЃ РїРѕРґСЃС‚Р°РІР»РµРЅРЅС‹РјРё Р·РЅР°С‡РµРЅРёСЏРјРё вЂ” РїРѕРїСЂР°РІСЊС‚Рµ Рё СЃРѕС…СЂР°РЅРёС‚Рµ.' +
+    '</div></div>';
 }
 
-function summaryHTML(){
-  var a = analyze();
-  if(!a.fills){
-    return "Пока нет ни одной заправки. Напишите, например: <em>пробег 46 430, 43,7 л АИ-95, полный бак, 3 200 ₽</em>.";
-  }
-  return "<b>Сводка по " + a.fills + " " + plural(a.fills, "заправке", "заправкам", "заправкам") + "</b>" +
-    '<div class="receipt">' +
-    '<div class="r-line"><span>Средний расход</span><b>' + (a.avg === null ? "—" : fmt(a.avg, 2) + " л/100 км") + "</b></div>" +
-    '<div class="r-line"><span>Пробег</span><b>' + (a.totalDist ? fmt(a.totalDist) + " км" : "—") + "</b></div>" +
-    '<div class="r-line"><span>Залито</span><b>' + fmt(a.totalVol, 1) + " л</b></div>" +
-    '<div class="r-line"><span>Потрачено</span><b>' + fmt(Math.round(a.totalCost)) + " ₽</b></div>" +
-    '<div class="r-line"><span>Цена километра</span><b>' + (a.costPerKm === null ? "—" : fmt(a.costPerKm, 2) + " ₽") + "</b></div>" +
-    "</div>";
-}
-
-function helpHTML(){
-  return "<b>Как писать</b><br>В одном сообщении укажите пробег, литры, вид топлива, полный бак или нет и <b>цену за литр</b> — сумму посчитаю сам. Порядок и формулировки любые:" +
-    '<div class="receipt">' +
-    '<div class="r-line"><span>кратко</span><b>46 430, 43,7 л АИ-95, полный, 68,50</b></div>' +
-    '<div class="r-line"><span>словами</span><b>пробег 46430 залил 43,7 литра 95-го полный бак по 68,50</b></div>' +
-    '<div class="r-line"><span>суммой</span><b>40 л ДТ, полный, 2 900 руб</b></div>' +
-    "</div>" +
-    "Число без пометки — это цена за литр. Если знаете только сумму, допишите «руб» — посчитаю цену. Ещё: <em>сводка</em>, <em>отмени</em> — убрать последнюю запись.";
-}
-
-function setInputState(ok){
-  var inp = el("chatInput");
-  inp.setAttribute("aria-invalid", ok ? "false" : "true");
-}
-function addFromText(text){
-  var p = parseFill(text);
-  if(p.vol === null){
-    setInputState(false);
-    pushMsg("bot", "Не нашёл объём топлива. Добавьте литры: <em>«пробег 46 430, 43,7 л АИ-95, полный бак, 3 200 ₽»</em>.");
-    return;
-  }
-  if(p.odo !== null){
-    var maxOdo = null;
-    entries.forEach(function(e){ if(e.odo !== null && (maxOdo === null || e.odo > maxOdo)) maxOdo = e.odo; });
-    if(maxOdo !== null && p.odo < maxOdo){
-      setInputState(false);
-      pushMsg("bot", "Пробег " + fmt(p.odo) + " км меньше предыдущей записи (" + fmt(maxOdo) + " км). Похоже на опечатку — проверьте цифры или удалите лишнюю запись.");
-      return;
-    }
-  }
-  setInputState(true);
-  var entry = {
-    id: uid(),
-    date: isoLocal(p.date),
-    odo: p.odo,
-    vol: p.vol,
-    fuel: p.fuel || lastFuel() || "АИ-95",
-    full: p.full === null ? true : p.full,
-    cost: p.cost === null ? null : Math.round(p.cost * 100) / 100
-  };
-  entries.push(entry);
-  saveState();
-  renderAll();
-
-  var a = analyze();
-  var row = null;
-  for(var i = 0; i < a.rows.length; i++) if(a.rows[i].e.id === entry.id) row = a.rows[i];
-  var html = receiptHTML(row);
-  if(p.full === null) html += '<div style="margin-top:6px;font-size:12px;color:#6d776e">Бак считаю полным. Если нет — добавьте слово «неполный».</div>';
-  if(p.odo === null) html += '<div style="margin-top:6px;font-size:12px;color:#6d776e">Без пробега расход не посчитать — в следующий раз добавьте километры.</div>';
-  pushMsg("bot", html);
-  if(p.vol > maxTank() + 0.5){
-    pushMsg("bot", "Объём " + fmt(p.vol, 1) + " л больше бака — " + fmt(vehicle.tank, 0) + " л по паспорту и до " + fmt(maxTank(), 0) + " л под пробку. Проверьте цифры или поправьте бак в кнопке «Авто».");
-  }
-}
 function lastFuel(){
   var list = entries.slice().sort(function(a, b){ return timeOf(b) - timeOf(a); });
   for(var i = 0; i < list.length; i++) if(!list[i].demo) return list[i].fuel;
   return list.length ? list[0].fuel : null;
 }
+function saveEntry(entry){
+  entries.push(entry);
+  saveState();
+  renderAll();
+  var a = analyze();
+  var row = null;
+  for(var i = 0; i < a.rows.length; i++) if(a.rows[i].e.id === entry.id) row = a.rows[i];
+  var parts = [fmt(entry.vol, 1) + " Р» " + entry.fuel];
+  if(row && row.l100 !== null) parts.push(fmt(row.l100, 2) + " Р»/100 РєРј");
+  toast("Р—Р°РїРёСЃР°РЅРѕ В· " + parts.join(" В· "));
+  if(entry.vol > maxTank() + 0.5){
+    setTimeout(function(){ toast("РћР±СЉС‘Рј Р±РѕР»СЊС€Рµ Р±Р°РєР° (" + fmt(maxTank(), 0) + " Р») вЂ” РїСЂРѕРІРµСЂСЊС‚Рµ С†РёС„СЂС‹"); }, 2900);
+  }
+}
 function undoLast(){
-  if(!entries.length){ pushMsg("bot", "Записывать пока нечего."); return; }
+  if(!entries.length){ toast("Р—Р°РїРёСЃС‹РІР°С‚СЊ РїРѕРєР° РЅРµС‡РµРіРѕ"); return; }
   var list = entries.slice().sort(function(a, b){ return timeOf(b) - timeOf(a); });
   var victim = list[0];
   entries = entries.filter(function(e){ return e.id !== victim.id; });
   saveState();
   renderAll();
-  pushMsg("bot", "Удалил: " + dateShort(victim.date) + " · " + fmt(victim.vol, 1) + " л " + victim.fuel + ".");
-}
-
-function handleText(raw){
-  var text = String(raw).trim();
-  if(!text) return;
-  pushMsg("user", esc(text));
-  var low = normalizeText(text);
-  if(/^(помощь|help|справка|\?|что ты умеешь)/.test(low)){ setInputState(true); pushMsg("bot", helpHTML()); return; }
-  if(/^(отмена|отмени|удали последн|удали последнюю|стереть последнюю|undo|назад)/.test(low)){ setInputState(true); undoLast(); return; }
-  if(/^(сводка|статистика|отчет|отчёт|итоги)/.test(low)){ setInputState(true); pushMsg("bot", summaryHTML()); return; }
-  if(/^(экспорт)/.test(low)){ setInputState(true); exportJSON(); pushMsg("bot", "Файл с записями сохраняется."); return; }
-  addFromText(text);
+  toast("РЈРґР°Р»РµРЅРѕ: " + dateShort(victim.date) + " В· " + fmt(victim.vol, 1) + " Р» " + victim.fuel);
 }
 
 function toBase64(str){
@@ -1487,7 +1532,7 @@ function download(name, content, type){
     document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 0);
   }catch(err){
-    pushMsg("bot", "Браузер заблокировал скачивание. Откройте файл в обычном окне и повторите.");
+    pushMsg("bot", "Р‘СЂР°СѓР·РµСЂ Р·Р°Р±Р»РѕРєРёСЂРѕРІР°Р» СЃРєР°С‡РёРІР°РЅРёРµ. РћС‚РєСЂРѕР№С‚Рµ С„Р°Р№Р» РІ РѕР±С‹С‡РЅРѕРј РѕРєРЅРµ Рё РїРѕРІС‚РѕСЂРёС‚Рµ.");
   }
 }
 function exportJSON(){
@@ -1496,14 +1541,14 @@ function exportJSON(){
 function exportCSV(){
   var a = analyze();
   var rows = a.rows.slice();
-  var head = ["Дата","Пробег, км","Литры","Топливо","Полный бак","Цена, ₽/л","Сумма, ₽","Расход, л/100 км"];
+  var head = ["Р”Р°С‚Р°","РџСЂРѕР±РµРі, РєРј","Р›РёС‚СЂС‹","РўРѕРїР»РёРІРѕ","РџРѕР»РЅС‹Р№ Р±Р°Рє","Р¦РµРЅР°, в‚Ѕ/Р»","РЎСѓРјРјР°, в‚Ѕ","Р Р°СЃС…РѕРґ, Р»/100 РєРј"];
   var lines = [head.join(";")];
   rows.forEach(function(r){
     var e = r.e;
     var ppl = e.cost !== null ? e.cost / e.vol : null;
     lines.push([
       dateFull(e.date), e.odo === null ? "" : e.odo, String(e.vol).replace(".", ","), e.fuel,
-      e.full ? "да" : "нет",
+      e.full ? "РґР°" : "РЅРµС‚",
       ppl === null ? "" : String(r1(ppl)).replace(".", ","),
       e.cost === null ? "" : String(r1(e.cost)).replace(".", ","),
       r.l100 === null ? "" : String(r1(r.l100)).replace(".", ",")
@@ -1533,87 +1578,29 @@ function deleteEntry(id){
   renderAll();
 }
 
-var rec = null, listening = false, voiceBase = "", voiceFinal = "";
+var rec = null, listening = false, voiceFinal = "", finishing = false;
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 var nativeVoice = (typeof window.AndroidVoice !== "undefined" && window.AndroidVoice) ? window.AndroidVoice : null;
 var VOICE_ERRORS = {
-  "1": "Распознаванию нужен интернет — проверьте связь.",
-  "2": "Сеть не отвечает, попробуйте ещё раз.",
-  "3": "Микрофон занят другим приложением.",
-  "7": "Не расслышал — попробуйте ещё раз.",
-  "8": "Долго молчали — нажмите микрофон и говорите.",
-  "9": "Нет доступа к микрофону — разрешите его в настройках приложения.",
-  "13": "Русский язык не поддерживается распознавателем на этом телефоне."
+  "1": "Р Р°СЃРїРѕР·РЅР°РІР°РЅРёСЋ РЅСѓР¶РµРЅ РёРЅС‚РµСЂРЅРµС‚ вЂ” РїСЂРѕРІРµСЂСЊС‚Рµ СЃРІСЏР·СЊ.",
+  "2": "РЎРµС‚СЊ РЅРµ РѕС‚РІРµС‡Р°РµС‚, РїРѕРїСЂРѕР±СѓР№С‚Рµ РµС‰С‘ СЂР°Р·.",
+  "3": "РњРёРєСЂРѕС„РѕРЅ Р·Р°РЅСЏС‚ РґСЂСѓРіРёРј РїСЂРёР»РѕР¶РµРЅРёРµРј.",
+  "7": "РќРµ СЂР°СЃСЃР»С‹С€Р°Р» вЂ” РїРѕРїСЂРѕР±СѓР№С‚Рµ РµС‰С‘ СЂР°Р·.",
+  "8": "Р”РѕР»РіРѕ РјРѕР»С‡Р°Р»Рё вЂ” СѓРґРµСЂР¶РёРІР°Р№С‚Рµ В«+В» Рё РіРѕРІРѕСЂРёС‚Рµ.",
+  "9": "РќРµС‚ РґРѕСЃС‚СѓРїР° Рє РјРёРєСЂРѕС„РѕРЅСѓ вЂ” СЂР°Р·СЂРµС€РёС‚Рµ РµРіРѕ РІ РЅР°СЃС‚СЂРѕР№РєР°С… РїСЂРёР»РѕР¶РµРЅРёСЏ.",
+  "13": "Р СѓСЃСЃРєРёР№ СЏР·С‹Рє РЅРµ РїРѕРґРґРµСЂР¶РёРІР°РµС‚СЃСЏ СЂР°СЃРїРѕР·РЅР°РІР°С‚РµР»РµРј РЅР° СЌС‚РѕРј С‚РµР»РµС„РѕРЅРµ."
 };
 
-function setVoiceStatus(text, isErr){
-  var s = el("voiceStatus");
-  if(!text){ s.hidden = true; s.textContent = ""; return; }
-  s.hidden = false;
-  s.textContent = text;
-  s.className = "voice-status" + (isErr ? " err" : "");
-}
-function setInputValue(v){
-  var input = el("chatInput");
-  input.value = v;
-  input.style.height = "auto";
-  input.style.height = Math.min(input.scrollHeight, 120) + "px";
-}
-function voiceUnavailable(){
-  setVoiceStatus("Этот браузер не умеет распознавать речь. В Windows нажмите Win+H — текст попадёт в поле ввода.", true);
-  pushMsg("bot", "Микрофон в приложении работает через распознавание речи браузера, а здесь оно недоступно. Надиктуйте через системную диктовку Windows (Win+H) прямо в поле — потом нажмите стрелку.");
-  el("chatInput").focus();
-}
-function finishVoice(){
-  listening = false;
-  el("micBtn").setAttribute("aria-pressed", "false");
-  var text = el("chatInput").value.trim();
-  if(!text){ return; }
-  var p = parseFill(text);
-  if(p.vol !== null && (p.odo !== null || p.cost !== null)){
-    setVoiceStatus("Распознал — записываю.");
-    submitChat();
-    setVoiceStatus("");
-  }else{
-    el("chatInput").focus();
-    setVoiceStatus("Проверьте текст и отправьте — не хватает объёма или пробега.");
-  }
-}
-window.__voiceOnStart = function(){
-  listening = true;
-  el("micBtn").setAttribute("aria-pressed", "true");
-  setVoiceStatus("Слушаю… говорите");
-};
-window.__voiceOnResult = function(text, isFinal){
-  text = text || "";
-  if(isFinal) voiceFinal += text + " ";
-  setInputValue((voiceBase ? voiceBase + " " : "") + voiceFinal + (isFinal ? "" : text));
-  if(!isFinal && text) setVoiceStatus("Слушаю: " + text);
-};
-window.__voiceOnEnd = function(){ finishVoice(); };
-window.__voiceOnError = function(code){
-  listening = false;
-  el("micBtn").setAttribute("aria-pressed", "false");
-  var msg = VOICE_ERRORS[String(code)];
-  if(code === "unavailable") msg = "На телефоне не установлен распознаватель речи — поставьте «Речь» от Google.";
-  if(code === "start") msg = "Не удалось включить микрофон. Попробуйте ещё раз.";
-  setVoiceStatus(msg || "Распознавание не сработало, попробуйте ещё раз.", true);
-};
+function showRec(show){ el("rec").hidden = !show; }
+function setRecText(t){ el("recText").textContent = t || ""; }
+function fabState(on){ el("fab").classList.toggle("rec-on", !!on); }
 
-function initVoice(){
-  if(nativeVoice) return;
-  if(!SR) return;
+function initWebVoice(){
   rec = new SR();
   rec.lang = "ru-RU";
-  rec.continuous = false;
+  rec.continuous = true;
   rec.interimResults = true;
   rec.maxAlternatives = 1;
-
-  rec.onstart = function(){
-    listening = true;
-    el("micBtn").setAttribute("aria-pressed", "true");
-    setVoiceStatus("Слушаю… говорите");
-  };
   rec.onresult = function(ev){
     var interim = "";
     for(var i = ev.resultIndex; i < ev.results.length; i++){
@@ -1622,94 +1609,235 @@ function initVoice(){
       if(r.isFinal) voiceFinal += chunk + " ";
       else interim += chunk;
     }
-    setInputValue((voiceBase ? voiceBase + " " : "") + voiceFinal + interim);
-    if(interim) setVoiceStatus("Слушаю: " + interim);
+    setRecText((voiceFinal + interim).trim());
   };
   rec.onerror = function(ev){
-    listening = false;
-    el("micBtn").setAttribute("aria-pressed", "false");
-    var known = {
-      "not-allowed": "Нет доступа к микрофону — разрешите его в настройках доступа или в системе.",
-      "service-not-allowed": "Браузер запретил сервис распознавания речи.",
-      "audio-capture": "Микрофон не найден — проверьте, что он подключён.",
-      "no-speech": "Ничего не расслышал, попробуйте ещё раз.",
-      "network": "Сервису распознавания нужна сеть. Надиктуйте через Win+H — текст попадёт в поле."
-    };
-    if(ev.error === "aborted"){ setVoiceStatus(""); return; }
-    setVoiceStatus(known[ev.error] || ("Распознавание не сработало: " + ev.error), true);
+    if(ev.error === "aborted" || ev.error === "no-speech") return;
+    stopVoice(VOICE_ERRORS[ev.error] || "Р Р°СЃРїРѕР·РЅР°РІР°РЅРёРµ РЅРµ СЃСЂР°Р±РѕС‚Р°Р»Рѕ");
   };
   rec.onend = function(){
-    listening = false;
-    el("micBtn").setAttribute("aria-pressed", "false");
-    var text = el("chatInput").value.trim();
-    if(!text){ return; }
-    var p = parseFill(text);
-    if(p.vol !== null && (p.odo !== null || p.cost !== null)){
-      setVoiceStatus("Распознал — записываю.");
-      submitChat();
-      setVoiceStatus("");
-    }else{
-      el("chatInput").focus();
-      setVoiceStatus("Проверьте текст и отправьте — не хватает объёма или пробега.");
-    }
+    if(listening){ try{ rec.start(); }catch(e){} }
   };
 }
-function toggleVoice(){
+function startVoice(){
+  voiceFinal = "";
+  finishing = false;
+  setRecText("");
+  showRec(true);
+  fabState(true);
+  listening = true;
   if(nativeVoice){
-    if(listening){
-      try{ nativeVoice.stop(); }catch(e){}
-      return;
-    }
-    voiceBase = el("chatInput").value.trim();
-    voiceFinal = "";
-    try{
-      nativeVoice.start();
-      setVoiceStatus("Включаю микрофон…");
-    }catch(e){
-      setVoiceStatus("Микрофон недоступен в этом приложении.", true);
-    }
+    try{ nativeVoice.start(); }catch(e){ stopVoice("РњРёРєСЂРѕС„РѕРЅ РЅРµРґРѕСЃС‚СѓРїРµРЅ"); }
     return;
   }
-  if(!SR){ voiceUnavailable(); return; }
-  if(!rec) initVoice();
-  if(listening){ try{ rec.stop(); }catch(e){} return; }
-  voiceBase = el("chatInput").value.trim();
-  voiceFinal = "";
-  try{
-    rec.start();
-  }catch(e){
-    setVoiceStatus("Не удалось включить микрофон. Попробуйте ещё раз.", true);
+  if(!SR){ stopVoice("Р’ СЌС‚РѕРј Р±СЂР°СѓР·РµСЂРµ РЅРµС‚ СЂР°СЃРїРѕР·РЅР°РІР°РЅРёСЏ СЂРµС‡Рё"); return; }
+  if(!rec) initWebVoice();
+  try{ rec.start(); }catch(e){ stopVoice("РќРµ СѓРґР°Р»РѕСЃСЊ РІРєР»СЋС‡РёС‚СЊ РјРёРєСЂРѕС„РѕРЅ"); }
+}
+function stopVoice(err){
+  if(finishing){ return; }
+  finishing = true;
+  listening = false;
+  showRec(false);
+  fabState(false);
+  if(nativeVoice){ try{ nativeVoice.stop(); }catch(e){} }
+  else if(rec){ try{ rec.stop(); }catch(e){} }
+  setTimeout(function(){ finishing = false; }, 300);
+  if(err){ toast(err); return; }
+  var text = voiceFinal.trim();
+  if(!text){ toast("РќРёС‡РµРіРѕ РЅРµ СЂР°СЃСЃР»С‹С€Р°Р»"); return; }
+  applyVoice(text);
+}
+function applyVoice(text){
+  var p = parseFill(text);
+  if(p.vol !== null){
+    var odo = p.odo;
+    if(odo !== null && maxOdoValue() !== null && odo < maxOdoValue()) odo = null;
+    openWizard({
+      odo: odo,
+      vol: p.vol,
+      fuel: p.fuel || lastFuel() || "РђР-95",
+      ppl: p.ppl !== null ? p.ppl : (p.cost !== null ? p.cost / p.vol : null),
+      full: p.full === null ? true : p.full
+    });
+    toast("РџСЂРѕРІРµСЂСЊС‚Рµ РґР°РЅРЅС‹Рµ Рё РЅР°Р¶РјРёС‚Рµ В«РЎРѕС…СЂР°РЅРёС‚СЊВ»");
+  }else{
+    openWizard({});
+    toast("РќРµ СЂР°Р·РѕР±СЂР°Р» С„СЂР°Р·Сѓ вЂ” Р·Р°РїРѕР»РЅРёС‚Рµ РІСЂСѓС‡РЅСѓСЋ");
   }
 }
+window.__voiceOnStart = function(){ listening = true; };
+window.__voiceOnResult = function(text, isFinal){
+  text = text || "";
+  if(isFinal) voiceFinal += text + " ";
+  setRecText((voiceFinal + (isFinal ? "" : text)).trim());
+};
+window.__voiceOnEnd = function(){ stopVoice(); };
+window.__voiceOnError = function(code){
+  if(code === "6" || code === "7" || code === "8"){ return; }
+  stopVoice(VOICE_ERRORS[String(code)] || "Р Р°СЃРїРѕР·РЅР°РІР°РЅРёРµ РЅРµ СЃСЂР°Р±РѕС‚Р°Р»Рѕ");
+};
 
-function submitChat(){
-  var input = el("chatInput");
-  var v = input.value;
-  input.value = "";
-  input.style.height = "";
-  handleText(v);
+var FUEL_LIST = ["РђР-92", "РђР-95", "РђР-Рџ95", "РђР-98", "РђР-100"];
+var wiz = {step: 0, data: {odo: null, vol: null, fuel: "РђР-95", ppl: null, full: true}};
+
+function openWizard(prefill){
+  wiz.data = {odo: null, vol: null, fuel: lastFuel() || "РђР-95", ppl: null, full: true};
+  if(prefill){
+    for(var k in prefill){ if(prefill[k] !== null && prefill[k] !== undefined) wiz.data[k] = prefill[k]; }
+  }
+  if(FUEL_LIST.indexOf(wiz.data.fuel) < 0 && wiz.data.fuel !== "Р”Рў" && wiz.data.fuel !== "Р“Р°Р·"){
+    wiz.data.fuel = "РђР-95";
+  }
+  wiz.step = 0;
+  if(wiz.data.odo !== null) wiz.step = 1;
+  if(wiz.step === 1 && wiz.data.vol !== null) wiz.step = 2;
+  if(wiz.step === 2 && wiz.data.ppl !== null) wiz.step = 4;
+  el("sheetWrap").hidden = false;
+  renderWizard();
+}
+function closeWizard(){ el("sheetWrap").hidden = true; }
+
+function renderWizard(){
+  var d = wiz.data, s = wiz.step, html = "";
+  var dots = "";
+  for(var i = 0; i < 5; i++) dots += '<i class="' + (i <= s ? "on" : "") + '"></i>';
+  el("wizDots").innerHTML = dots;
+
+  if(s === 0){
+    html = '<div class="wiz-q">РџСЂРѕР±РµРі СЃРµР№С‡Р°СЃ</div>' +
+      '<label class="field"><input id="wizInput" type="number" inputmode="numeric" step="1" value="' + (d.odo !== null ? d.odo : "") + '"><span class="unit">РєРј</span></label>' +
+      (maxOdoValue() !== null ? '<div class="wiz-hint">РІ РїСЂРѕС€Р»С‹Р№ СЂР°Р·: ' + fmt(maxOdoValue()) + ' РєРј</div>' : "");
+  }else if(s === 1){
+    html = '<div class="wiz-q">РЎРєРѕР»СЊРєРѕ Р·Р°Р»РёС‚Рѕ</div>' +
+      '<label class="field"><input id="wizInput" type="number" inputmode="decimal" step="0.01" value="' + (d.vol !== null ? d.vol : "") + '"><span class="unit">Р»</span></label>';
+  }else if(s === 2){
+    html = '<div class="wiz-q">РўРѕРїР»РёРІРѕ</div><div class="fuel-grid">' + FUEL_LIST.map(function(f){
+      return '<button type="button" class="fuel-opt ' + (d.fuel === f ? "on" : "") + '" data-fuel="' + f + '">' + f + "</button>";
+    }).join("") + "</div>";
+  }else if(s === 3){
+    var sum = (d.ppl !== null && d.vol) ? d.ppl * d.vol : null;
+    html = '<div class="wiz-q">Р¦РµРЅР° Р·Р° Р»РёС‚СЂ</div>' +
+      '<label class="field"><input id="wizInput" type="number" inputmode="decimal" step="0.01" value="' + (d.ppl !== null ? d.ppl : "") + '"><span class="unit">в‚Ѕ/Р»</span></label>' +
+      (sum ? '<div class="wiz-hint">СЃСѓРјРјР° в‰€ ' + fmt(Math.round(sum)) + " в‚Ѕ</div>" : "");
+  }else{
+    html = '<div class="wiz-q">Р‘Р°Рє</div><div class="two-big">' +
+      '<button type="button" class="' + (d.full ? "on" : "") + '" data-full="1">РџРѕР»РЅС‹Р№</button>' +
+      '<button type="button" class="' + (!d.full ? "on" : "") + '" data-full="0">РќРµРїРѕР»РЅС‹Р№</button></div>';
+  }
+  el("wizBody").innerHTML = html;
+  el("wizBack").style.visibility = s === 0 ? "hidden" : "visible";
+  el("wizNext").textContent = s === 4 ? "РЎРѕС…СЂР°РЅРёС‚СЊ" : "Р”Р°Р»РµРµ";
+  var inp = el("wizInput");
+  if(inp){ setTimeout(function(){ inp.focus(); }, 80); }
+}
+
+function wizNext(){
+  var d = wiz.data, s = wiz.step;
+  if(s === 0){
+    var v = parseFloat((el("wizInput") || {}).value);
+    if(!isFinite(v) || v <= 0){ toast("Р’РІРµРґРёС‚Рµ РїСЂРѕР±РµРі"); return; }
+    if(maxOdoValue() !== null && v < maxOdoValue()){ toast("РџСЂРѕР±РµРі РјРµРЅСЊС€Рµ РїСЂРѕС€Р»РѕРіРѕ (" + fmt(maxOdoValue()) + " РєРј)"); return; }
+    d.odo = v;
+  }else if(s === 1){
+    var vol = parseFloat((el("wizInput") || {}).value);
+    if(!isFinite(vol) || vol <= 0){ toast("Р’РІРµРґРёС‚Рµ Р»РёС‚СЂС‹"); return; }
+    d.vol = vol;
+  }else if(s === 3){
+    var ppl = parseFloat((el("wizInput") || {}).value);
+    if(!isFinite(ppl) || ppl <= 0){ toast("Р’РІРµРґРёС‚Рµ С†РµРЅСѓ Р·Р° Р»РёС‚СЂ"); return; }
+    d.ppl = ppl;
+  }
+  if(s < 4){ wiz.step++; renderWizard(); return; }
+  saveEntry({
+    id: uid(),
+    date: isoLocal(new Date()),
+    odo: d.odo,
+    vol: d.vol,
+    fuel: d.fuel,
+    full: d.full,
+    cost: Math.round(d.ppl * d.vol * 100) / 100
+  });
+  closeWizard();
+}
+
+var APP_VERSION = "1.3";
+var CHANGELOG = [
+  "Р–СѓСЂРЅР°Р» СѓР±СЂР°РЅ: РІРІРѕРґ РїРѕ РєРЅРѕРїРєРµ В«+В» РІ РїСЂР°РІРѕРј РЅРёР¶РЅРµРј СѓРіР»Сѓ",
+  "РџРѕС€Р°РіРѕРІС‹Р№ РІРІРѕРґ: РїСЂРѕР±РµРі, Р»РёС‚СЂС‹, С‚РѕРїР»РёРІРѕ, С†РµРЅР°, РїРѕР»РЅС‹Р№ Р±Р°Рє",
+  "Р”РѕР»РіРѕРµ РЅР°Р¶Р°С‚РёРµ В«+В» вЂ” РіРѕР»РѕСЃРѕРІРѕР№ РІРІРѕРґ РѕРґРЅРѕР№ С„СЂР°Р·РѕР№",
+  "РќР°СЃС‚СЂРѕР№РєРё СЃ РІРµСЂСЃРёРµР№, РёСЃС‚РѕСЂРёРµР№ РёР·РјРµРЅРµРЅРёР№ Рё РѕР±РЅРѕРІР»РµРЅРёРµРј",
+  "РўС‘РјРЅР°СЏ С‚РµРјР° Рё Р°РґР°РїС‚Р°С†РёСЏ РїРѕРґ С‚РµР»РµС„РѕРЅ",
+  "РСЃРїСЂР°РІР»РµРЅ РѕСЃС‚Р°С‚РѕРє РІ Р±Р°РєРµ РїРѕСЃР»Рµ Р·Р°РїСЂР°РІРєРё"
+];
+function openSettings(){
+  el("appVersion").textContent = APP_VERSION;
+  el("changelog").innerHTML = CHANGELOG.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("");
+  el("settingsScreen").hidden = false;
+}
+function closeSettings(){ el("settingsScreen").hidden = true; }
+function openUpdatePage(){
+  var url = "https://github.com/nurvad/fuel-log-apk/actions";
+  if(window.AndroidFiles && window.AndroidFiles.openUrl){
+    try{ window.AndroidFiles.openUrl(url); return; }catch(e){}
+  }
+  try{ window.open(url, "_blank"); }catch(e){ toast("РћС‚РєСЂРѕР№С‚Рµ " + url); }
 }
 
 function bindEvents(){
-  el("chatSend").addEventListener("click", function(ev){ ev.preventDefault(); submitChat(); });
-  el("micBtn").addEventListener("click", toggleVoice);
-  el("chatForm").addEventListener("submit", function(ev){ ev.preventDefault(); submitChat(); });
-  el("chatInput").addEventListener("keydown", function(ev){
-    if(ev.key === "Enter" && !ev.shiftKey){ ev.preventDefault(); submitChat(); }
+  var fab = el("fab"), fabTimer = null, pressing = false, recording = false;
+  fab.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    pressing = true;
+    fabTimer = setTimeout(function(){
+      if(!pressing) return;
+      recording = true;
+      startVoice();
+    }, 520);
   });
-  el("chatInput").addEventListener("input", function(){
-    var t = this;
-    t.style.height = "auto";
-    t.style.height = Math.min(t.scrollHeight, 120) + "px";
+  function release(){
+    pressing = false;
+    clearTimeout(fabTimer);
+    if(recording){ recording = false; stopVoice(); return; }
+    openWizard({});
+  }
+  fab.addEventListener("pointerup", release);
+  fab.addEventListener("pointercancel", function(){
+    pressing = false; clearTimeout(fabTimer);
+    if(recording){ recording = false; stopVoice(); }
+  });
+  fab.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+  el("sheetClose").addEventListener("click", closeWizard);
+  el("wizBack").addEventListener("click", function(){
+    if(wiz.step > 0){ wiz.step--; renderWizard(); }
+  });
+  el("wizNext").addEventListener("click", wizNext);
+  el("wizBody").addEventListener("click", function(ev){
+    var f = ev.target.closest("[data-fuel]");
+    if(f){ wiz.data.fuel = f.dataset.fuel; renderWizard(); return; }
+    var b = ev.target.closest("[data-full]");
+    if(b){ wiz.data.full = b.dataset.full === "1"; renderWizard(); }
+  });
+  el("wizBody").addEventListener("keydown", function(ev){
+    if(ev.key === "Enter"){ ev.preventDefault(); wizNext(); }
+  });
+  el("sheetWrap").addEventListener("click", function(ev){
+    if(ev.target === el("sheetWrap")) closeWizard();
   });
 
-  el("chips").addEventListener("click", function(ev){
-    var btn = ev.target.closest(".chip");
-    if(!btn) return;
-    if(btn.dataset.cmd){ handleText(btn.dataset.cmd); return; }
-    var input = el("chatInput");
-    input.value = btn.dataset.example || "";
-    input.focus();
+  el("btnSettings").addEventListener("click", openSettings);
+  el("settingsBack").addEventListener("click", closeSettings);
+  el("btnUpdate").addEventListener("click", openUpdatePage);
+  el("btnHelp").addEventListener("click", function(){
+    el("sheetTitle").textContent = "РљР°Рє РїРёСЃР°С‚СЊ";
+    el("wizDots").innerHTML = "";
+    el("wizBody").innerHTML = helpContent();
+    el("wizBack").style.visibility = "hidden";
+    el("wizNext").textContent = "РџРѕРЅСЏС‚РЅРѕ";
+    el("sheetWrap").hidden = false;
+    var btn = el("wizNext");
+    btn.onclick = function(){ closeWizard(); btn.onclick = null; el("wizNext").addEventListener("click", wizNext); };
   });
 
   document.querySelectorAll(".seg button").forEach(function(b){
@@ -1748,7 +1876,7 @@ function bindEvents(){
     saveState();
     renderAll();
     el("vehicleDialog").close();
-    pushMsg("bot", "Записал: <b>" + (vehicle.name || "авто") + "</b>" + (vehicle.model ? " — " + vehicle.model : "") + ", бак " + fmt(vehicle.tank, 0) + " л" + (vehicle.extra ? " (+" + fmt(vehicle.extra, 0) + " л под пробку)" : "") + ".");
+    toast("РђРІС‚Рѕ: " + (vehicle.name || "Р±РµР· РёРјРµРЅРё") + ", Р±Р°Рє " + fmt(vehicle.tank, 0) + " Р»");
   });
   el("editForm").addEventListener("submit", function(ev){
     ev.preventDefault();
@@ -1761,7 +1889,7 @@ function bindEvents(){
       var odo = num(f.elements.odo.value);
       target.odo = odo === null ? null : odo;
       target.vol = Math.max(0.1, num(f.elements.vol.value) || target.vol);
-      target.fuel = FUEL_COLORS[f.elements.fuel.value] ? f.elements.fuel.value : "АИ-95";
+      target.fuel = FUEL_COLORS[f.elements.fuel.value] ? f.elements.fuel.value : "РђР-95";
       var cost = num(f.elements.cost.value);
       target.cost = cost === null ? null : cost;
       target.full = !!f.elements.full.checked;
@@ -1774,20 +1902,23 @@ function bindEvents(){
 
   el("btnExport").addEventListener("click", exportJSON);
   el("btnCsv").addEventListener("click", exportCSV);
+  el("btnUndo").addEventListener("click", function(){ undoLast(); closeSettings(); });
+  el("btnImport").addEventListener("click", function(){ el("fileImport").click(); });
   el("btnReset").addEventListener("click", function(){
     if(!entries.length) return;
-    if(confirm("Удалить все " + entries.length + " записей? Действие необратимо.")){
+    if(confirm("РЈРґР°Р»РёС‚СЊ РІСЃРµ " + entries.length + " Р·Р°РїРёСЃРµР№? Р”РµР№СЃС‚РІРёРµ РЅРµРѕР±СЂР°С‚РёРјРѕ.")){
       entries = [];
       saveState();
       renderAll();
-      pushMsg("bot", "Журнал очищен. Напишите первую заправку.");
+      closeSettings();
+      toast("Р’СЃРµ Р·Р°РїРёСЃРё СѓРґР°Р»РµРЅС‹");
     }
   });
   el("btnClearDemo").addEventListener("click", function(){
     entries = entries.filter(function(e){ return !e.demo; });
     saveState();
     renderAll();
-    pushMsg("bot", "Демонстрационные записи удалены. Теперь журнал только ваш.");
+    toast("Р”РµРјРѕРЅСЃС‚СЂР°С†РёРѕРЅРЅС‹Рµ Р·Р°РїРёСЃРё СѓРґР°Р»РµРЅС‹");
   });
   el("fileImport").addEventListener("change", function(ev){
     var file = ev.target.files && ev.target.files[0];
@@ -1812,20 +1943,13 @@ function bindEvents(){
         });
         saveState();
         renderAll();
-        pushMsg("bot", "Импорт: добавлено " + added + ", пропущено " + skipped + ".");
+        toast("РРјРїРѕСЂС‚: РґРѕР±Р°РІР»РµРЅРѕ " + added + ", РїСЂРѕРїСѓС‰РµРЅРѕ " + skipped);
       }catch(err){
-        pushMsg("bot", "Не получилось прочитать файл. Нужен JSON, выгруженный этим приложением.");
+        toast("РќРµ РїРѕР»СѓС‡РёР»РѕСЃСЊ РїСЂРѕС‡РёС‚Р°С‚СЊ С„Р°Р№Р» вЂ” РЅСѓР¶РµРЅ JSON РёР· СЌС‚РѕРіРѕ РїСЂРёР»РѕР¶РµРЅРёСЏ");
       }
       ev.target.value = "";
     };
     reader.readAsText(file, "utf-8");
-  });
-
-  var peek = el("chatPeek");
-  peek.addEventListener("click", function(){
-    var chat = el("chat");
-    var open = chat.classList.toggle("open");
-    peek.textContent = open ? "Свернуть журнал" : (lastMsgText.slice(0, 90) || "Открыть журнал");
   });
 
   var resizeTimer = null, lastW = 0;
@@ -1845,30 +1969,11 @@ function bindEvents(){
   }
 }
 
-function renderChips(){
-  var examples = [
-    "пробег 46 430, 43,7 л АИ-95, полный, 68,50",
-    "пробег 47 500, 40 л ДТ, полный, 72,90",
-    "35,5 л АИ-100 неполный, пробег 88 120, 79,50"
-  ];
-  var html = examples.map(function(x){
-    return '<button class="chip" type="button" data-example="' + esc(x) + '">' + esc(x) + "</button>";
-  }).join("");
-  html += '<button class="chip" type="button" data-cmd="сводка">Сводка</button>';
-  html += '<button class="chip" type="button" data-cmd="помощь">Как писать</button>';
-  html += '<button class="chip" type="button" data-cmd="отмени">Отменить</button>';
-  el("chips").innerHTML = html;
-}
-
 function init(){
   loadState();
   bindEvents();
-  initVoice();
-  renderChips();
   renderAll();
-  pushMsg("bot", "Пишите заправку одним сообщением: пробег, литры, топливо, полный бак или нет и цена за литр. Сумму считаю сам: <em>«пробег 46 430, 43,7 л АИ-95, полный, 68,50»</em>. Можно нажать микрофон и продиктовать голосом.");
-  if(!SR) pushMsg("bot", "Голосовой ввод здесь недоступен — браузер не поддерживает распознавание речи. В Windows нажмите Win+H и диктуйте прямо в поле ввода.");
-  if(!storageOk) pushMsg("bot", "Локальное хранилище недоступно: данные не сохранятся после перезагрузки. Можно выгрузить их кнопкой JSON.");
+  if(!storageOk) toast("Р”Р°РЅРЅС‹Рµ РЅРµ СЃРѕС…СЂР°РЅСЏС‚СЃСЏ РїРѕСЃР»Рµ РїРµСЂРµР·Р°РіСЂСѓР·РєРё");
 }
 
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
