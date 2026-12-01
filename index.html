@@ -252,6 +252,16 @@ tbody tr:last-child td{border-bottom:0}
 .dialog .check input{width:auto;margin:0;display:inline-block}
 .dialog-note{margin:-2px 0 0;font-size:12px;color:var(--muted)}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.dialog-body{padding:20px}
+.garage-list{display:grid;gap:8px;margin-bottom:10px}
+.garage-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:12px;cursor:pointer;font:inherit}
+.garage-item.on{border-color:var(--accent);background:var(--accent-soft)}
+.garage-item .gv-body{flex:1;min-width:0}
+.garage-item .gv-name{display:block;font-size:14px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.garage-item .gv-meta{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.garage-item .gv-count{font-size:12px;color:var(--muted);white-space:nowrap}
+.garage-item .gv-check{color:var(--accent);font-weight:700}
+.garage-note{font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.4}
 .primary{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:13.5px;font-weight:600;cursor:pointer}
 .primary:hover{background:var(--accent-2)}
 
@@ -631,6 +641,20 @@ tbody tr:last-child td{border-bottom:0}
   </form>
 </dialog>
 
+<dialog class="dialog" id="garageDialog" aria-labelledby="garageTitle">
+  <div class="dialog-body">
+    <h3 id="garageTitle">Мои авто</h3>
+    <p class="garage-note">Нажмите на авто, чтобы переключиться. Записи, графики и бак считаются по выбранной машине.</p>
+    <div class="garage-list" id="garageList"></div>
+    <button class="ghost wide" type="button" id="garageAdd">+ Добавить авто</button>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="garageEdit">Изменить</button>
+      <button type="button" class="ghost danger" id="garageDelete">Удалить</button>
+      <button type="button" class="primary" id="garageDone">Готово</button>
+    </div>
+  </div>
+</dialog>
+
 <script>
 (function(){
 "use strict";
@@ -649,7 +673,10 @@ var FUEL_COLORS = {};
 FUELS.forEach(function(f){ FUEL_COLORS[f.label] = f.color; });
 
 var entries = [];
-var vehicle = {name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+var vehicles = [];
+var activeVehicleId = DEFAULT_VEHICLE_ID;
+var vehicle = {id:DEFAULT_VEHICLE_ID, name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+var editingVehicleId = null;
 var chartMode = "consumption";
 var editingId = null;
 var storageOk = true;
@@ -760,20 +787,36 @@ function loadState(){
     var data = stored || readLegacy();
     if(data && Array.isArray(data.entries)){
       entries = data.entries.map(normalizeEntry).filter(Boolean);
-      vehicle = normalizeVehicle(data.vehicle);
+      applyVehicles(data);
       if(!stored) saveState();
       return;
     }
     entries = seedDemo();
+    vehicles = [defaultVehicle()];
+    activeVehicleId = DEFAULT_VEHICLE_ID;
+    syncVehicle();
     saveState();
   }).catch(function(){
     var legacy = readLegacy();
     if(legacy){
       entries = legacy.entries.map(normalizeEntry).filter(Boolean);
-      vehicle = normalizeVehicle(legacy.vehicle);
+      applyVehicles(legacy);
     }else{
       entries = seedDemo();
+      vehicles = [defaultVehicle()];
+      activeVehicleId = DEFAULT_VEHICLE_ID;
+      syncVehicle();
     }
+  });
+}
+function applyVehicles(data){
+  vehicles = normalizeVehicles(data && data.vehicles ? data.vehicles : (data && data.vehicle ? [data.vehicle] : []));
+  activeVehicleId = (data && typeof data.activeVehicleId === "string" && getVehicleById(data.activeVehicleId))
+    ? data.activeVehicleId
+    : vehicles[0].id;
+  syncVehicle();
+  entries.forEach(function(e){
+    if(!getVehicleById(e.vehicleId)) e.vehicleId = activeVehicleId;
   });
 }
 function normalizeEntry(e){
@@ -794,7 +837,7 @@ function normalizeEntry(e){
   return out;
 }
 function saveState(){
-  var data = {entries: entries, vehicle: vehicle};
+  var data = {entries: entries, vehicles: vehicles, activeVehicleId: activeVehicleId, vehicle: vehicle};
   if(storageOk){
     try{ localStorage.setItem(LS_KEY, JSON.stringify(data)); }
     catch(err){ storageOk = false; }
@@ -986,7 +1029,7 @@ function parseFill(raw){
   if(res.cost === null && kmc) res.cost = parseFloat(kmc[1].replace(",", "."));
 
   var maxOdo = null;
-  entries.forEach(function(e){ if(e.odo !== null && (maxOdo === null || e.odo > maxOdo)) maxOdo = e.odo; });
+  activeList().forEach(function(e){ if(e.odo !== null && (maxOdo === null || e.odo > maxOdo)) maxOdo = e.odo; });
 
   var rest = nums.filter(function(n){ return !n.role; }).sort(function(a, b){ return b.val - a.val; });
   rest.forEach(function(n){
@@ -1011,8 +1054,11 @@ function parseFill(raw){
   return res;
 }
 
+function defaultVehicle(){
+  return {id:DEFAULT_VEHICLE_ID, name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+}
 function normalizeVehicle(v){
-  var base = {id:DEFAULT_VEHICLE_ID, name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+  var base = defaultVehicle();
   if(!v || typeof v !== "object") return base;
   var tank = num(v.tank), extra = num(v.extra);
   return {
@@ -1023,15 +1069,45 @@ function normalizeVehicle(v){
     extra: extra !== null && extra >= 0 ? extra : base.extra
   };
 }
+function normalizeVehicles(list){
+  var seen = {};
+  var out = (Array.isArray(list) ? list : []).map(normalizeVehicle).filter(function(v){
+    if(seen[v.id]) return false;
+    seen[v.id] = true;
+    return true;
+  });
+  if(!out.some(function(v){ return v.id === DEFAULT_VEHICLE_ID; })) out.unshift(defaultVehicle());
+  return out;
+}
+function getVehicleById(id){
+  for(var i = 0; i < vehicles.length; i++) if(vehicles[i].id === id) return vehicles[i];
+  return null;
+}
+function syncVehicle(){
+  vehicle = getVehicleById(activeVehicleId) || vehicles[0] || defaultVehicle();
+  activeVehicleId = vehicle.id;
+  return vehicle;
+}
+function activeList(){
+  return entries.filter(function(e){ return e.vehicleId === activeVehicleId; });
+}
+function vehicleEntriesCount(id){
+  return entries.filter(function(e){ return e.vehicleId === id; }).length;
+}
+function vehicleLabel(v){
+  var parts = [v.name, v.model].filter(function(x){ return x && x.trim(); });
+  return parts.length ? parts.join(" · ") : "без названия";
+}
 function maxTank(){ return (num(vehicle.tank) || 60) + (num(vehicle.extra) || 0); }
 function renderVehicle(){
   var parts = [vehicle.name, vehicle.model].filter(function(x){ return x && x.trim(); });
   el("brandSub").textContent = parts.length ? parts.join(" · ") : "журнал заправок и расхода";
 }
 function tankEstimate(a){
-  if(!entries.length) return null;
+  var src = activeList();
+  if(!src.length) return null;
   var cap = maxTank();
-  var list = entries.slice().sort(function(x, y){ return (timeOf(x) - timeOf(y)) || ((x.odo || 0) - (y.odo || 0)); });
+  var list = src.slice().sort(function(x, y){ return (timeOf(x) - timeOf(y)) || ((x.odo || 0) - (y.odo || 0)); });
   var level = 0;
   list.forEach(function(e){
     level = e.full ? Math.min(cap, Math.max(e.vol, vehicle.tank)) : Math.min(cap, level + e.vol);
@@ -1067,12 +1143,47 @@ function renderTank(a){
   el("tankMark").style.left = Math.min(98, Math.max(2, vehicle.tank / est.cap * 100)).toFixed(1) + "%";
   el("tankLine").title = "Бак " + fmt(vehicle.tank, 0) + " л по паспорту, до " + fmt(est.cap, 0) + " л под пробку. Оценка по последним заправкам.";
 }
-function openVehicle(){
+function renderGarage(){
+  var host = el("garageList");
+  host.innerHTML = vehicles.map(function(v){
+    var on = v.id === activeVehicleId;
+    var cnt = vehicleEntriesCount(v.id);
+    return '<button type="button" class="garage-item ' + (on ? "on" : "") + '" data-veh="' + esc(v.id) + '" aria-pressed="' + on + '">' +
+      '<span class="gv-body"><span class="gv-name">' + esc(v.name || "Без названия") + '</span>' +
+      '<span class="gv-meta">' + esc(v.model || "модель не указана") + " · бак " + fmt((num(v.tank) || 0) + (num(v.extra) || 0), 0) + ' л</span></span>' +
+      '<span class="gv-count">' + cnt + " " + plural(cnt, "запись", "записи", "записей") + "</span>" +
+      (on ? '<span class="gv-check">✓</span>' : "") +
+      "</button>";
+  }).join("");
+  el("garageDelete").disabled = vehicles.length <= 1;
+}
+function openGarage(){
+  renderGarage();
+  var d = el("garageDialog");
+  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+}
+function closeGarage(){
+  var d = el("garageDialog");
+  if(d.close) d.close(); else d.removeAttribute("open");
+}
+function setActiveVehicle(id){
+  if(!getVehicleById(id) || id === activeVehicleId) return;
+  activeVehicleId = id;
+  syncVehicle();
+  saveState();
+  renderAll();
+  renderGarage();
+  toast("Авто: " + vehicleLabel(vehicle));
+}
+function openVehicle(id){
+  editingVehicleId = id && getVehicleById(id) ? id : null;
+  var v = editingVehicleId ? getVehicleById(editingVehicleId) : {name:"", model:"", tank:60, extra:8};
   var f = el("vehicleForm");
-  f.elements.name.value = vehicle.name;
-  f.elements.model.value = vehicle.model;
-  f.elements.tank.value = vehicle.tank;
-  f.elements.extra.value = vehicle.extra;
+  el("vehicleTitle").textContent = editingVehicleId ? "Изменить авто" : "Новое авто";
+  f.elements.name.value = v.name || "";
+  f.elements.model.value = v.model || "";
+  f.elements.tank.value = v.tank;
+  f.elements.extra.value = v.extra;
   updateVehicleNote();
   var d = el("vehicleDialog");
   if(d.showModal) d.showModal(); else d.setAttribute("open", "");
@@ -1085,7 +1196,7 @@ function updateVehicleNote(){
 }
 
 function analyze(){
-  var list = entries.slice().sort(function(a, b){
+  var list = activeList().sort(function(a, b){
     return (timeOf(a) - timeOf(b)) || ((a.odo || 0) - (b.odo || 0));
   });
   var rows = [], prev = null;
@@ -1131,7 +1242,7 @@ function analyze(){
   var avg = sumDist > 0 ? sumVol / sumDist * 100 : null;
 
   var totalVol = 0, totalCost = 0, costVol = 0, odoMin = null, odoMax = null;
-  entries.forEach(function(e){
+  activeList().forEach(function(e){
     totalVol += e.vol;
     if(e.cost !== null){ totalCost += e.cost; costVol += e.vol; }
     if(e.odo !== null){
@@ -1155,7 +1266,7 @@ function analyze(){
     rows: rows, ff: ff, avg: avg, method: ff.length ? "full" : "segment",
     totalVol: totalVol, totalCost: totalCost, avgPrice: avgPrice,
     totalDist: totalDist, odoMin: odoMin, odoMax: odoMax,
-    costPerKm: costPerKm, fills: entries.length,
+    costPerKm: costPerKm, fills: activeList().length,
     best: best, worst: worst, delta: delta
   };
 }
@@ -1358,7 +1469,7 @@ function renderKpis(a){
 }
 function countCosted(){
   var n = 0;
-  entries.forEach(function(e){ if(e.cost !== null) n++; });
+  activeList().forEach(function(e){ if(e.cost !== null) n++; });
   return n || 1;
 }
 function plural(n, one, few, many){
@@ -1401,7 +1512,7 @@ function renderMainChart(a){
       foot = "<span>Полных баков пока нет — значения по каждому отрезку приблизительные.</span>";
     }
   }else if(chartMode === "price"){
-    var dated = entries.slice().sort(function(x, y){ return timeOf(x) - timeOf(y); });
+    var dated = activeList().sort(function(x, y){ return timeOf(x) - timeOf(y); });
     pts = dated.map(function(e){
       var ppl = e.cost !== null ? e.cost / e.vol : null;
       return ppl === null ? null : {
@@ -1416,7 +1527,7 @@ function renderMainChart(a){
     });
     foot = pts.length ? "<span>последняя " + fmt(pts[pts.length-1].y, 2) + " ₽/л</span><span>первая " + fmt(pts[0].y, 2) + " ₽/л</span>" : "";
   }else if(chartMode === "odo"){
-    var d3 = entries.filter(function(e){ return e.odo !== null && e.odo > 0; })
+    var d3 = activeList().filter(function(e){ return e.odo !== null && e.odo > 0; })
       .sort(function(x, y){ return timeOf(x) - timeOf(y); });
     pts = d3.map(function(e){
       return {
@@ -1436,7 +1547,7 @@ function renderMainChart(a){
       foot = "<span>одна точка — " + fmt(pts[0].y) + " км</span>";
     }
   }else{
-    var d2 = entries.slice().sort(function(x, y){ return timeOf(x) - timeOf(y); });
+    var d2 = activeList().sort(function(x, y){ return timeOf(x) - timeOf(y); });
     pts = d2.map(function(e){
       return e.cost === null ? null : {
         y: e.cost, label: dateShort(e.date),
@@ -1458,7 +1569,7 @@ function renderMainChart(a){
 
 function renderMonths(){
   var map = {};
-  entries.forEach(function(e){
+  activeList().forEach(function(e){
     if(e.cost === null) return;
     var d = new Date(e.date);
     if(isNaN(d.getTime())) return;
@@ -1483,7 +1594,7 @@ function monthShort(m){
 function renderBreakdown(){
   var host = el("fuelBreakdown");
   var map = {};
-  entries.forEach(function(e){
+  activeList().forEach(function(e){
     if(!map[e.fuel]) map[e.fuel] = {vol:0, cost:0, costVol:0, fills:0};
     map[e.fuel].vol += e.vol;
     map[e.fuel].fills++;
@@ -1541,7 +1652,7 @@ function renderTable(a){
 }
 
 function renderDemoBanner(){
-  var hasDemo = entries.some(function(e){ return e.demo; });
+  var hasDemo = activeList().some(function(e){ return e.demo; });
   el("demoBanner").hidden = !hasDemo;
 }
 function renderAll(){
@@ -1566,7 +1677,7 @@ function toast(text){
 }
 function maxOdoValue(){
   var m = null;
-  entries.forEach(function(e){ if(e.odo !== null && (m === null || e.odo > m)) m = e.odo; });
+  activeList().forEach(function(e){ if(e.odo !== null && (m === null || e.odo > m)) m = e.odo; });
   return m;
 }
 
@@ -1581,12 +1692,12 @@ function helpContent(){
 }
 
 function lastFuel(){
-  var list = entries.slice().sort(function(a, b){ return timeOf(b) - timeOf(a); });
+  var list = activeList().sort(function(a, b){ return timeOf(b) - timeOf(a); });
   for(var i = 0; i < list.length; i++) if(!list[i].demo) return list[i].fuel;
   return list.length ? list[0].fuel : null;
 }
 function lastPpl(){
-  var list = entries.slice().sort(function(a, b){ return timeOf(b) - timeOf(a); });
+  var list = activeList().sort(function(a, b){ return timeOf(b) - timeOf(a); });
   for(var i = 0; i < list.length; i++){
     var e = list[i];
     if(!e.demo && e.cost && e.vol) return Math.round((e.cost / e.vol) * 100) / 100;
@@ -1609,8 +1720,9 @@ function saveEntry(entry){
   }
 }
 function undoLast(){
-  if(!entries.length){ toast("Записывать пока нечего"); return; }
-  var list = entries.slice().sort(function(a, b){ return timeOf(b) - timeOf(a); });
+  var scoped = activeList();
+  if(!scoped.length){ toast("Записывать пока нечего"); return; }
+  var list = scoped.slice().sort(function(a, b){ return timeOf(b) - timeOf(a); });
   var victim = list[0];
   entries = entries.filter(function(e){ return e.id !== victim.id; });
   saveState();
@@ -1645,18 +1757,18 @@ function download(name, content, type){
   }
 }
 function exportJSON(){
-  download("fuel-log.json", JSON.stringify({exported:new Date().toISOString(), entries: entries}, null, 2));
+  download("fuel-log.json", JSON.stringify({exported:new Date().toISOString(), vehicles: vehicles, activeVehicleId: activeVehicleId, entries: entries}, null, 2));
 }
 function exportCSV(){
   var a = analyze();
   var rows = a.rows.slice();
-  var head = ["Дата","Пробег, км","Литры","Топливо","Полный бак","Цена, ₽/л","Сумма, ₽","Расход, л/100 км"];
+  var head = ["Дата","Авто","Пробег, км","Литры","Топливо","Полный бак","Цена, ₽/л","Сумма, ₽","Расход, л/100 км"];
   var lines = [head.join(";")];
   rows.forEach(function(r){
     var e = r.e;
     var ppl = e.cost !== null ? e.cost / e.vol : null;
     lines.push([
-      dateFull(e.date), e.odo === null ? "" : e.odo, String(e.vol).replace(".", ","), e.fuel,
+      dateFull(e.date), vehicleLabel(vehicle), e.odo === null ? "" : e.odo, String(e.vol).replace(".", ","), e.fuel,
       e.full ? "да" : "нет",
       ppl === null ? "" : String(r1(ppl)).replace(".", ","),
       e.cost === null ? "" : String(r1(e.cost)).replace(".", ","),
@@ -1880,8 +1992,13 @@ function wizNext(){
   closeWizard();
 }
 
-var APP_VERSION = "1.4";
+var APP_VERSION = "1.5";
 var CHANGELOG = [
+  "Несколько авто: кнопка «Авто» открывает список машин и переключает профиль",
+  "У каждой машины свои записи, графики, расход и остаток в баке",
+  "Добавление, переименование и удаление авто вместе с его записями",
+  "Экспорт JSON сохраняет список авто, в CSV появилась колонка «Авто»",
+  "Импорт JSON возвращает авто вместе с записями",
   "График пробега: сколько пройдено и когда",
   "Записи хранятся во встроенной базе IndexedDB, старые данные переносятся сами",
   "Автоматические снимки состояния: последние 10 шагов на случай сбоя",
@@ -1980,7 +2097,29 @@ function bindEvents(){
   });
 
   el("editCancel").addEventListener("click", function(){ el("editDialog").close(); });
-  el("btnVehicle").addEventListener("click", openVehicle);
+  el("btnVehicle").addEventListener("click", openGarage);
+  el("garageDone").addEventListener("click", closeGarage);
+  el("garageList").addEventListener("click", function(ev){
+    var btn = ev.target.closest("[data-veh]");
+    if(btn) setActiveVehicle(btn.dataset.veh);
+  });
+  el("garageAdd").addEventListener("click", function(){ openVehicle(null); });
+  el("garageEdit").addEventListener("click", function(){ openVehicle(activeVehicleId); });
+  el("garageDelete").addEventListener("click", function(){
+    if(vehicles.length <= 1){ toast("Единственное авто удалить нельзя"); return; }
+    var cnt = vehicleEntriesCount(activeVehicleId);
+    var msg = "Удалить «" + vehicleLabel(vehicle) + "»" + (cnt ? " и " + cnt + " " + plural(cnt, "запись", "записи", "записей") : "") + "? Действие необратимо.";
+    if(!confirm(msg)) return;
+    var gone = activeVehicleId;
+    vehicles = vehicles.filter(function(v){ return v.id !== gone; });
+    entries = entries.filter(function(e){ return e.vehicleId !== gone; });
+    activeVehicleId = vehicles[0].id;
+    syncVehicle();
+    saveState();
+    renderAll();
+    renderGarage();
+    toast("Авто удалено");
+  });
   el("vehicleCancel").addEventListener("click", function(){ el("vehicleDialog").close(); });
   el("vehicleForm").addEventListener("input", updateVehicleNote);
   el("vehicleForm").addEventListener("submit", function(ev){
@@ -1988,16 +2127,30 @@ function bindEvents(){
     var f = ev.target;
     var tank = num(f.elements.tank.value);
     var extra = num(f.elements.extra.value);
-    vehicle = {
+    var data = {
       name: f.elements.name.value.trim().slice(0, 40),
       model: f.elements.model.value.trim().slice(0, 60),
       tank: tank !== null && tank > 0 ? tank : 60,
       extra: extra !== null && extra >= 0 ? extra : 0
     };
+    if(editingVehicleId && getVehicleById(editingVehicleId)){
+      var v = getVehicleById(editingVehicleId);
+      v.name = data.name;
+      v.model = data.model;
+      v.tank = data.tank;
+      v.extra = data.extra;
+    }else{
+      var nv = normalizeVehicle({id:"v" + Date.now().toString(36) + Math.random().toString(36).slice(2,4), name:data.name, model:data.model, tank:data.tank, extra:data.extra});
+      vehicles.push(nv);
+      activeVehicleId = nv.id;
+    }
+    editingVehicleId = null;
+    syncVehicle();
     saveState();
     renderAll();
+    renderGarage();
     el("vehicleDialog").close();
-    toast("Авто: " + (vehicle.name || "без имени") + ", бак " + fmt(vehicle.tank, 0) + " л");
+    toast("Авто: " + vehicleLabel(vehicle) + ", бак " + fmt(vehicle.tank, 0) + " л");
   });
   el("editForm").addEventListener("submit", function(ev){
     ev.preventDefault();
@@ -2050,12 +2203,21 @@ function bindEvents(){
         var data = JSON.parse(String(reader.result));
         var arr = Array.isArray(data) ? data : data.entries;
         if(!Array.isArray(arr)) throw new Error("bad");
+        if(Array.isArray(data.vehicles) && data.vehicles.length){
+          data.vehicles.forEach(function(raw){
+            var v = normalizeVehicle(raw);
+            if(!getVehicleById(v.id)) vehicles.push(v);
+          });
+          if(typeof data.activeVehicleId === "string" && getVehicleById(data.activeVehicleId)) activeVehicleId = data.activeVehicleId;
+          syncVehicle();
+        }
         var added = 0, skipped = 0;
         arr.forEach(function(raw){
           var e = normalizeEntry(raw);
           if(!e){ skipped++; return; }
+          if(!getVehicleById(e.vehicleId)) e.vehicleId = activeVehicleId;
           var dup = entries.some(function(x){
-            return x.vol === e.vol && x.date === e.date && x.odo === e.odo;
+            return x.vehicleId === e.vehicleId && x.vol === e.vol && x.date === e.date && x.odo === e.odo;
           });
           if(dup){ skipped++; return; }
           delete e.demo;
@@ -2064,6 +2226,7 @@ function bindEvents(){
         });
         saveState();
         renderAll();
+        renderGarage();
         toast("Импорт: добавлено " + added + ", пропущено " + skipped);
       }catch(err){
         toast("Не получилось прочитать файл — нужен JSON из этого приложения");
