@@ -685,20 +685,95 @@ function dateFull(iso){
 function timeOf(e){ return new Date(e.date).getTime() || 0; }
 function num(v){ var n = parseFloat(v); return isFinite(n) ? n : null; }
 
-function loadState(){
+var DB_NAME = "fuel-log", DB_VERSION = 1, DB_SNAPSHOTS = 10, dbPromise = null;
+function dbOpen(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise(function(resolve){
+    if(!window.indexedDB){ resolve(null); return; }
+    var req;
+    try{ req = indexedDB.open(DB_NAME, DB_VERSION); }catch(err){ resolve(null); return; }
+    req.onupgradeneeded = function(){
+      var db = req.result;
+      if(!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+      if(!db.objectStoreNames.contains("snap")) db.createObjectStore("snap", {keyPath: "ts"});
+    };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ resolve(null); };
+    req.onblocked = function(){ resolve(null); };
+  });
+  return dbPromise;
+}
+function dbGet(key){
+  return dbOpen().then(function(db){
+    if(!db) return null;
+    return new Promise(function(resolve){
+      try{
+        var r = db.transaction("kv", "readonly").objectStore("kv").get(key);
+        r.onsuccess = function(){ resolve(r.result || null); };
+        r.onerror = function(){ resolve(null); };
+      }catch(err){ resolve(null); }
+    });
+  });
+}
+function dbPut(key, value){
+  return dbOpen().then(function(db){
+    if(!db) return false;
+    return new Promise(function(resolve){
+      try{
+        var tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(value, key);
+        tx.oncomplete = function(){ resolve(true); };
+        tx.onerror = function(){ resolve(false); };
+      }catch(err){ resolve(false); }
+    });
+  });
+}
+function dbSnapshot(data){
+  return dbOpen().then(function(db){
+    if(!db) return;
+    return new Promise(function(resolve){
+      try{
+        var tx = db.transaction("snap", "readwrite");
+        var store = tx.objectStore("snap");
+        store.put({ts: Date.now(), state: data});
+        store.getAllKeys().onsuccess = function(ev){
+          var keys = ev.target.result.slice().sort(function(a, b){ return a - b; });
+          while(keys.length > DB_SNAPSHOTS){ store.delete(keys.shift()); }
+        };
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(){ resolve(); };
+      }catch(err){ resolve(); }
+    });
+  });
+}
+function readLegacy(){
   try{
     var raw = localStorage.getItem(LS_KEY);
-    if(raw){
-      var data = JSON.parse(raw);
-      if(data && Array.isArray(data.entries)){
-        entries = data.entries.map(normalizeEntry).filter(Boolean);
-        vehicle = normalizeVehicle(data.vehicle);
-        return;
-      }
+    if(!raw) return null;
+    var data = JSON.parse(raw);
+    return (data && Array.isArray(data.entries)) ? data : null;
+  }catch(err){ return null; }
+}
+function loadState(){
+  return dbGet("state").then(function(stored){
+    var data = stored || readLegacy();
+    if(data && Array.isArray(data.entries)){
+      entries = data.entries.map(normalizeEntry).filter(Boolean);
+      vehicle = normalizeVehicle(data.vehicle);
+      if(!stored) saveState();
+      return;
     }
-  }catch(err){ storageOk = false; }
-  entries = seedDemo();
-  saveState();
+    entries = seedDemo();
+    saveState();
+  }).catch(function(){
+    var legacy = readLegacy();
+    if(legacy){
+      entries = legacy.entries.map(normalizeEntry).filter(Boolean);
+      vehicle = normalizeVehicle(legacy.vehicle);
+    }else{
+      entries = seedDemo();
+    }
+  });
 }
 function normalizeEntry(e){
   if(!e || typeof e !== "object") return null;
@@ -718,13 +793,13 @@ function normalizeEntry(e){
   return out;
 }
 function saveState(){
-  if(!storageOk) return;
-  try{
-    localStorage.setItem(LS_KEY, JSON.stringify({entries: entries, vehicle: vehicle}));
-  }catch(err){
-    storageOk = false;
-    pushMsg("bot", "Браузер не даёт сохранить данные в этом окне. Записи останутся до перезагрузки — выгрузите их кнопкой JSON.");
+  var data = {entries: entries, vehicle: vehicle};
+  if(storageOk){
+    try{ localStorage.setItem(LS_KEY, JSON.stringify(data)); }
+    catch(err){ storageOk = false; }
   }
+  dbPut("state", data);
+  dbSnapshot(data);
 }
 function seedDemo(){
   var spec = [
@@ -1784,8 +1859,10 @@ function wizNext(){
   closeWizard();
 }
 
-var APP_VERSION = "1.3.1";
+var APP_VERSION = "1.3.2";
 var CHANGELOG = [
+  "Записи хранятся во встроенной базе IndexedDB, старые данные переносятся сами",
+  "Автоматические снимки состояния: последние 10 шагов на случай сбоя",
   "Пробег и цена за литр подставляются из прошлой заправки",
   "Предупреждение, если с прошлой заправки прошло больше 3000 км",
   "Микрофон спрашивается только при нажатии «+», а не при запуске",
@@ -1992,10 +2069,10 @@ function bindEvents(){
 }
 
 function init(){
-  loadState();
   bindEvents();
-  renderAll();
-  if(!storageOk) toast("Данные не сохранятся после перезагрузки");
+  loadState().then(function(){
+    renderAll();
+  });
 }
 
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
