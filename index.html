@@ -635,6 +635,7 @@ tbody tr:last-child td{border-bottom:0}
 "use strict";
 
 var LS_KEY = "fuel-log.v2";
+var DEFAULT_VEHICLE_ID = "v1";
 var FUELS = [
   {label:"АИ-100", color:"#5b3fbf", re:/(?:аи[\s-]?100|(?<![\d])100(?![\d]))/},
   {label:"АИ-98",  color:"#1e6fb8", re:/(?:аи[\s-]?98|(?<![\d])98(?![\d]))/},
@@ -705,6 +706,7 @@ function normalizeEntry(e){
   if(vol === null || vol <= 0) return null;
   var out = {
     id: e.id || uid(),
+    vehicleId: typeof e.vehicleId === "string" && e.vehicleId ? e.vehicleId : DEFAULT_VEHICLE_ID,
     date: typeof e.date === "string" && e.date ? e.date : isoLocal(new Date()),
     odo: num(e.odo),
     vol: vol,
@@ -745,6 +747,7 @@ function seedDemo(){
     d.setDate(d.getDate() - s[0]);
     return {
       id: uid(),
+      vehicleId: DEFAULT_VEHICLE_ID,
       date: isoLocal(d),
       odo: s[1],
       vol: s[2],
@@ -933,10 +936,11 @@ function parseFill(raw){
 }
 
 function normalizeVehicle(v){
-  var base = {name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+  var base = {id:DEFAULT_VEHICLE_ID, name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
   if(!v || typeof v !== "object") return base;
   var tank = num(v.tank), extra = num(v.extra);
   return {
+    id: typeof v.id === "string" && v.id ? v.id : base.id,
     name: typeof v.name === "string" ? v.name.slice(0, 40) : base.name,
     model: typeof v.model === "string" ? v.model.slice(0, 60) : base.model,
     tank: tank !== null && tank > 0 ? tank : base.tank,
@@ -1485,7 +1489,16 @@ function lastFuel(){
   for(var i = 0; i < list.length; i++) if(!list[i].demo) return list[i].fuel;
   return list.length ? list[0].fuel : null;
 }
+function lastPpl(){
+  var list = entries.slice().sort(function(a, b){ return timeOf(b) - timeOf(a); });
+  for(var i = 0; i < list.length; i++){
+    var e = list[i];
+    if(!e.demo && e.cost && e.vol) return Math.round((e.cost / e.vol) * 100) / 100;
+  }
+  return null;
+}
 function saveEntry(entry){
+  if(!entry.vehicleId) entry.vehicleId = vehicle.id || DEFAULT_VEHICLE_ID;
   entries.push(entry);
   saveState();
   renderAll();
@@ -1705,8 +1718,9 @@ function renderWizard(){
   el("wizDots").innerHTML = dots;
 
   if(s === 0){
+    var odoPrefill = d.odo !== null ? d.odo : maxOdoValue();
     html = '<div class="wiz-q">Пробег сейчас</div>' +
-      '<label class="field"><input id="wizInput" type="number" inputmode="numeric" step="1" value="' + (d.odo !== null ? d.odo : "") + '"><span class="unit">км</span></label>' +
+      '<label class="field"><input id="wizInput" type="number" inputmode="numeric" step="1" value="' + (odoPrefill !== null ? odoPrefill : "") + '"><span class="unit">км</span></label>' +
       (maxOdoValue() !== null ? '<div class="wiz-hint">в прошлый раз: ' + fmt(maxOdoValue()) + ' км</div>' : "");
   }else if(s === 1){
     html = '<div class="wiz-q">Сколько залито</div>' +
@@ -1717,8 +1731,10 @@ function renderWizard(){
     }).join("") + "</div>";
   }else if(s === 3){
     var sum = (d.ppl !== null && d.vol) ? d.ppl * d.vol : null;
+    var pplPrefill = d.ppl !== null ? d.ppl : lastPpl();
     html = '<div class="wiz-q">Цена за литр</div>' +
-      '<label class="field"><input id="wizInput" type="number" inputmode="decimal" step="0.01" value="' + (d.ppl !== null ? d.ppl : "") + '"><span class="unit">₽/л</span></label>' +
+      '<label class="field"><input id="wizInput" type="number" inputmode="decimal" step="0.01" value="' + (pplPrefill !== null ? pplPrefill : "") + '"><span class="unit">₽/л</span></label>' +
+      (d.ppl === null && lastPpl() !== null ? '<div class="wiz-hint">в прошлый раз: ' + fmt(lastPpl(), 2) + ' ₽/л</div>' : "") +
       (sum ? '<div class="wiz-hint">сумма ≈ ' + fmt(Math.round(sum)) + " ₽</div>" : "");
   }else{
     html = '<div class="wiz-q">Бак</div><div class="two-big">' +
@@ -1738,6 +1754,13 @@ function wizNext(){
     var v = parseFloat((el("wizInput") || {}).value);
     if(!isFinite(v) || v <= 0){ toast("Введите пробег"); return; }
     if(maxOdoValue() !== null && v < maxOdoValue()){ toast("Пробег меньше прошлого (" + fmt(maxOdoValue()) + " км)"); return; }
+    var jump = maxOdoValue() !== null ? v - maxOdoValue() : 0;
+    if(jump > 3000 && !wiz.odoOk){
+      wiz.odoOk = true;
+      toast("С прошлой заправки " + fmt(jump) + " км — нажмите «Далее» ещё раз, если так и есть");
+      return;
+    }
+    wiz.odoOk = false;
     d.odo = v;
   }else if(s === 1){
     var vol = parseFloat((el("wizInput") || {}).value);
@@ -1761,8 +1784,11 @@ function wizNext(){
   closeWizard();
 }
 
-var APP_VERSION = "1.3";
+var APP_VERSION = "1.3.1";
 var CHANGELOG = [
+  "Пробег и цена за литр подставляются из прошлой заправки",
+  "Предупреждение, если с прошлой заправки прошло больше 3000 км",
+  "Микрофон спрашивается только при нажатии «+», а не при запуске",
   "Журнал убран: ввод по кнопке «+» в правом нижнем углу",
   "Пошаговый ввод: пробег, литры, топливо, цена, полный бак",
   "Долгое нажатие «+» — голосовой ввод одной фразой",
