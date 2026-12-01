@@ -1926,10 +1926,11 @@ function renderWizard(){
   el("wizDots").innerHTML = dots;
 
   if(s === 0){
-    var odoPrefill = d.odo !== null ? d.odo : maxOdoValue();
+    var lastOdo = maxOdoValue();
+    var odoVal = d.odo !== null ? d.odo : (lastOdo !== null ? lastOdo : "");
     html = '<div class="wiz-q">Пробег сейчас</div>' +
-      '<label class="field"><input id="wizInput" type="number" inputmode="numeric" step="1" value="' + (odoPrefill !== null ? odoPrefill : "") + '"><span class="unit">км</span></label>' +
-      (maxOdoValue() !== null ? '<div class="wiz-hint">в прошлый раз: ' + fmt(maxOdoValue()) + ' км</div>' : "");
+      '<label class="field"><input id="wizInput" type="number" inputmode="numeric" step="1" value="' + odoVal + '"><span class="unit">км</span></label>' +
+      (lastOdo !== null ? '<div class="wiz-hint">в прошлый раз: ' + fmt(lastOdo) + ' км — поправьте, если больше</div>' : "");
   }else if(s === 1){
     html = '<div class="wiz-q">Сколько залито</div>' +
       '<label class="field"><input id="wizInput" type="number" inputmode="decimal" step="0.01" value="' + (d.vol !== null ? d.vol : "") + '"><span class="unit">л</span></label>';
@@ -1953,7 +1954,7 @@ function renderWizard(){
   el("wizBack").style.visibility = s === 0 ? "hidden" : "visible";
   el("wizNext").textContent = s === 4 ? "Сохранить" : "Далее";
   var inp = el("wizInput");
-  if(inp){ setTimeout(function(){ inp.focus(); }, 80); }
+  if(inp){ setTimeout(function(){ inp.focus(); if(s === 0){ try{ inp.select(); }catch(err){} } }, 80); }
 }
 
 function wizNext(){
@@ -1992,8 +1993,9 @@ function wizNext(){
   closeWizard();
 }
 
-var APP_VERSION = "1.5";
+var APP_VERSION = "1.5.1";
 var CHANGELOG = [
+  "Ввод заправки всегда начинается с «Пробег сейчас»: прошлый пробег подставлен и выделен — можно сразу ввести новый",
   "Несколько авто: кнопка «Авто» открывает список машин и переключает профиль",
   "У каждой машины свои записи, графики, расход и остаток в баке",
   "Добавление, переименование и удаление авто вместе с его записями",
@@ -2037,7 +2039,7 @@ function bindEvents(){
     pressing = false;
     clearTimeout(fabTimer);
     if(recording){ recording = false; stopVoice(); return; }
-    openWizard({});
+    openWizard(null);
   }
   fab.addEventListener("pointerup", release);
   fab.addEventListener("pointercancel", function(){
