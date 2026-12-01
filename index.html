@@ -481,6 +481,7 @@ tbody tr:last-child td{border-bottom:0}
           <div class="seg" role="group" aria-label="Что показывать на графике">
             <button type="button" data-mode="consumption" aria-pressed="true">Расход</button>
             <button type="button" data-mode="price" aria-pressed="false">Цена</button>
+            <button type="button" data-mode="odo" aria-pressed="false">Пробег</button>
             <button type="button" data-mode="check" aria-pressed="false">Чек</button>
           </div>
         </div>
@@ -1414,6 +1415,26 @@ function renderMainChart(a){
       empty: "Укажите стоимость топлива — появится график цены."
     });
     foot = pts.length ? "<span>последняя " + fmt(pts[pts.length-1].y, 2) + " ₽/л</span><span>первая " + fmt(pts[0].y, 2) + " ₽/л</span>" : "";
+  }else if(chartMode === "odo"){
+    var d3 = entries.filter(function(e){ return e.odo !== null && e.odo > 0; })
+      .sort(function(x, y){ return timeOf(x) - timeOf(y); });
+    pts = d3.map(function(e){
+      return {
+        y: e.odo, label: dateShort(e.date),
+        tip: dateShort(e.date) + " · " + fmt(e.odo) + " км"
+      };
+    });
+    renderLine(host, pts, {
+      color: "#2c5f8a", fmtY: function(v){ return fmt(v, 0); },
+      label: "Накопленный пробег",
+      empty: "Внесите заправку с пробегом — появится график пробега."
+    });
+    if(pts.length >= 2){
+      var first = pts[0].y, last = pts[pts.length-1].y;
+      foot = "<span>сейчас " + fmt(last) + " км</span><span>пройдено " + fmt(last - first) + " км</span><span>за " + pts.length + " " + plural(pts.length, "запись", "записи", "записей") + "</span>";
+    }else if(pts.length === 1){
+      foot = "<span>одна точка — " + fmt(pts[0].y) + " км</span>";
+    }
   }else{
     var d2 = entries.slice().sort(function(x, y){ return timeOf(x) - timeOf(y); });
     pts = d2.map(function(e){
@@ -1859,8 +1880,9 @@ function wizNext(){
   closeWizard();
 }
 
-var APP_VERSION = "1.3.2";
+var APP_VERSION = "1.4";
 var CHANGELOG = [
+  "График пробега: сколько пройдено и когда",
   "Записи хранятся во встроенной базе IndexedDB, старые данные переносятся сами",
   "Автоматические снимки состояния: последние 10 шагов на случай сбоя",
   "Пробег и цена за литр подставляются из прошлой заправки",
