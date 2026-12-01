@@ -103,8 +103,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName '1.2'
+    versionCode 4
+    versionName '1.3'
     }
 """ + signing_block + """
     buildTypes {
@@ -135,7 +135,7 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
     </queries>
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
