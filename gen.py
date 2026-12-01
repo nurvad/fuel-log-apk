@@ -103,8 +103,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-        versionCode 9
-        versionName '1.5.1'
+        versionCode 10
+        versionName '1.5.2'
     }
 """ + signing_block + """
     buildTypes {
@@ -237,6 +237,7 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportZoom(false);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -262,7 +263,8 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(voice, "AndroidVoice");
         web.addJavascriptInterface(new FilesBridge(this), "AndroidFiles");
 
-        web.loadUrl("file:///android_asset/index.html");
+        web.clearCache(true);
+        web.loadUrl("file:///android_asset/index.html?build=" + System.currentTimeMillis());
         setContentView(web);
     }
 
