@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -218,8 +218,14 @@
       <p class="set-note">Приложение проверит последнюю версию и предложит скачать APK, если она новее.</p>
     </section>
     <section class="set-block">
-      <h3>Что нового</h3>
-      <ul class="changelog" id="changelog"></ul>
+      <div class="changelog-root" id="changelogRoot">
+        <button type="button" class="changelog-root-title" id="changelogRootBtn" aria-expanded="true">
+          <span class="changelog-toggle">−</span> Что нового
+        </button>
+        <div class="changelog-root-body" id="changelogRootBody">
+          <ul class="changelog" id="changelog"></ul>
+        </div>
+      </div>
     </section>
     <section class="set-block">
       <h3>Отчёт</h3>
@@ -406,6 +412,16 @@
     <div class="dialog-actions">
       <button type="button" class="ghost" id="updateCancel">Позже</button>
       <button type="button" class="primary" id="updateInstall">Скачать и установить</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="logDialog" aria-labelledby="logTitle">
+  <div class="dialog-body">
+    <h3 id="logTitle">Лог телефона</h3>
+    <pre class="log-view" id="logText"></pre>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="logClose">Закрыть</button>
     </div>
   </div>
 </dialog>
