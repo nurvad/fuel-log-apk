@@ -104,8 +104,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-        versionCode 11
-        versionName '1.5.3'
+        versionCode 12
+        versionName '1.6.0'
     }
 """ + signing_block + """
     buildTypes {
@@ -855,9 +855,26 @@ for path, text in files.items():
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
 
-src = root / "index.html"
-if src.exists():
-    shutil.copyfile(src, main / "assets" / "index.html")
-    print("index.html -> app/src/main/assets/index.html")
+assets_dir = main / "assets"
+assets_dir.mkdir(parents=True, exist_ok=True)
+
+copied = 0
+web_sources = [
+    ("index.html", assets_dir / "index.html"),
+    ("styles.css", assets_dir / "styles.css"),
+]
+for src_rel, dst in web_sources:
+    s = root / src_rel
+    if s.exists():
+        shutil.copyfile(s, dst)
+        copied += 1
+
+js_dst = assets_dir / "js"
+for s in sorted((root / "js").glob("*.js")) if (root / "js").exists() else []:
+    js_dst.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(s, js_dst / s.name)
+    copied += 1
+
+print("web assets copied:", copied)
 
 print("project generated:", len(files) + 1, "files; signed:", signed)
