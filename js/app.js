@@ -555,6 +555,11 @@ function maybeOnboard(){
     if(d.showModal) d.showModal(); else d.setAttribute("open", "");
   }catch(err){}
 }
+function authHeaders(){
+  var h = {cache: "no-store"};
+  if(FL.UPDATE_TOKEN) h.Authorization = "Bearer " + FL.UPDATE_TOKEN;
+  return h;
+}
 function checkUpdate(){
   var btn = FL.el("btnUpdate");
   if(btn) btn.disabled = true;
@@ -562,7 +567,7 @@ function checkUpdate(){
   if(!window.fetch){ done("Проверка обновлений недоступна"); return; }
   var ctrl = window.AbortController ? new AbortController() : null;
   var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 8000);
-  var opts = {cache: "no-store"};
+  var opts = authHeaders();
   if(ctrl) opts.signal = ctrl.signal;
   fetch(FL.UPDATE_INFO_URL + "?t=" + Date.now(), opts)
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.text(); })
@@ -586,7 +591,7 @@ function installUpdate(){
   if(!url){ FL.toast("Ссылка на APK не найдена"); return; }
   if(window.AndroidFiles && typeof window.AndroidFiles.downloadAndInstall === "function"){
     try{
-      window.AndroidFiles.downloadAndInstall(url, "app-release.apk");
+      window.AndroidFiles.downloadAndInstall(url, "app-release.apk", FL.UPDATE_TOKEN || "");
       FL.el("updateDialog").close();
       FL.toast("Скачиваю обновление…");
       return;
