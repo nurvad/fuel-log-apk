@@ -395,6 +395,8 @@ tbody tr:last-child td{border-bottom:0}
   .hero{border-color:#000;background:linear-gradient(160deg,#11180f 0%,#0a0f0a 62%,#101a12 100%)}
 }
 
+.thumb{width:34px;height:34px;object-fit:cover;border-radius:6px;cursor:pointer;vertical-align:middle;margin-right:6px;border:1px solid var(--line)}
+.photo-view{max-width:100%;max-height:80vh;border-radius:12px;display:block;margin:0 auto}
 </style>
 </head>
 <body>
@@ -419,6 +421,14 @@ tbody tr:last-child td{border-bottom:0}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-3l2-5h12l2 5v3"/><path d="M4 16h16"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/><path d="M6 8h12"/></svg>
         Авто
       </button>
+      <button class="ghost" id="btnExpenses" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg>
+        Расходы
+      </button>
+      <button class="ghost" id="btnReminders" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        Сроки
+      </button>
       <button class="ghost" id="btnHelp" type="button">Как писать</button>
       <button class="ghost" id="btnExport" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
@@ -434,6 +444,8 @@ tbody tr:last-child td{border-bottom:0}
     <span>Показаны демонстрационные заправки — чтобы дашборд не был пустым. Свои данные добавляйте кнопкой «+».</span>
     <button type="button" id="btnClearDemo">Удалить примеры</button>
   </div>
+
+  <div class="banner" id="reminderBanner" hidden></div>
 
   <div class="grid">
     <div class="col-main">
@@ -487,6 +499,18 @@ tbody tr:last-child td{border-bottom:0}
 
       <section class="panel">
         <div class="panel-head">
+          <h2>Стоимость владения</h2>
+          <button class="ghost" type="button" id="btnAddExpense">+ Расход</button>
+        </div>
+        <div class="set-row"><span>Всего за период</span><b id="ownTotal">—</b></div>
+        <div class="set-row"><span>На километр</span><b id="ownPerKm">—</b></div>
+        <div class="set-row"><span>В месяц</span><b id="ownPerMonth">—</b></div>
+        <div class="set-row"><span>Кроме топлива</span><b id="ownOther">—</b></div>
+        <div class="breakdown" id="ownBreakdown"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
           <h2>Динамика</h2>
           <div class="seg" role="group" aria-label="Что показывать на графике">
             <button type="button" data-mode="consumption" aria-pressed="true">Расход</button>
@@ -515,6 +539,7 @@ tbody tr:last-child td{border-bottom:0}
           <h2>Заправки</h2>
           <span class="aside-note" id="tableNote"></span>
         </div>
+        <input type="search" id="tableSearch" placeholder="Поиск: дата, топливо, сумма, пробег" style="width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);color:var(--ink);font:inherit;margin-bottom:8px">
         <div class="table-wrap" id="tableWrap">
           <table>
             <thead>
@@ -581,15 +606,30 @@ tbody tr:last-child td{border-bottom:0}
     <section class="set-block">
       <h3>Приложение</h3>
       <div class="set-row"><span>Версия</span><b id="appVersion">1.3</b></div>
-      <button class="primary wide" type="button" id="btnUpdate">Обновить</button>
-      <p class="set-note">Откроется страница сборки на GitHub: выберите последний APK в разделе Artifacts и установите поверх.</p>
+      <button class="primary wide" type="button" id="btnUpdate">Проверить обновление</button>
+      <p class="set-note">Приложение проверит последнюю версию и предложит скачать APK, если она новее.</p>
     </section>
     <section class="set-block">
       <h3>Что нового</h3>
       <ul class="changelog" id="changelog"></ul>
     </section>
     <section class="set-block">
+      <h3>Отчёт</h3>
+      <div class="set-row"><span>Период</span>
+        <select id="reportPeriod">
+          <option value="month">Текущий месяц</option>
+          <option value="year">Текущий год</option>
+          <option value="all">Всё время</option>
+        </select>
+      </div>
+      <button class="primary wide" type="button" id="btnPdf">PDF-отчёт</button>
+      <p class="set-note">Откроется системный диалог печати — выберите «Сохранить как PDF».</p>
+    </section>
+    <section class="set-block">
       <h3>Данные</h3>
+      <label class="check"><input type="checkbox" id="autoBackupToggle" checked> Автокопия в Downloads раз в день</label>
+      <p class="set-note">Файл <b>fuel-log-ГГГГ-ММ-ДД.json</b> сохраняется в папку Downloads/Топливо при первом изменении за день.</p>
+      <button class="ghost wide" type="button" id="btnBackupNow">Сохранить копию сейчас</button>
       <button class="ghost wide" type="button" id="btnImport">Импорт JSON</button>
       <input type="file" id="fileImport" accept=".json,application/json" aria-label="Файл JSON для импорта" hidden>
       <button class="ghost wide" type="button" id="btnCsv">Экспорт CSV</button>
@@ -655,6 +695,132 @@ tbody tr:last-child td{border-bottom:0}
   </div>
 </dialog>
 
+<dialog class="dialog" id="reminderDialog" aria-labelledby="reminderTitle">
+  <form method="dialog" id="reminderForm">
+    <h3 id="reminderTitle">Новое напоминание</h3>
+    <label>Название<input type="text" name="title" maxlength="80" placeholder="Замена масла" required></label>
+    <div class="two">
+      <label>Тип<select name="type"></select></label>
+      <label>Срок, дата<input type="date" name="dueDate"></label>
+    </div>
+    <div class="two">
+      <label>Пробег, км<input type="number" name="dueOdo" step="1" min="0" inputmode="numeric"></label>
+      <label>Повтор, мес<input type="number" name="everyMonths" step="1" min="0" inputmode="numeric"></label>
+    </div>
+    <label>Повтор, км<input type="number" name="everyKm" step="1" min="0" inputmode="numeric"></label>
+    <label>Заметка<input type="text" name="note" maxlength="200"></label>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="reminderCancel">Отмена</button>
+      <button type="submit" class="primary">Сохранить</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="screen" id="remindersScreen" hidden>
+  <div class="screen-head">
+    <button class="icon-btn" type="button" id="remindersBack" aria-label="Назад">←</button>
+    <h2>Сроки и напоминания</h2>
+  </div>
+  <div class="screen-body">
+    <section class="set-block">
+      <h3>Ближайшее</h3>
+      <div id="remindersList"></div>
+      <button class="primary wide" type="button" id="reminderAdd">+ Добавить напоминание</button>
+    </section>
+    <section class="set-block">
+      <h3>Как это работает</h3>
+      <p class="set-note">Укажите дату и/или пробег. Приложение предупредит на главной, когда срок подойдёт. Кнопка «Готово» сдвигает срок по периодичности.</p>
+    </section>
+  </div>
+</div>
+
+<div class="screen" id="expensesScreen" hidden>
+  <div class="screen-head">
+    <button class="icon-btn" type="button" id="expensesBack" aria-label="Назад">←</button>
+    <h2>Расходы</h2>
+  </div>
+  <div class="screen-body">
+    <section class="set-block">
+      <h3>Итого</h3>
+      <div class="set-row"><span>Всего кроме топлива</span><b id="expTotal">—</b></div>
+      <div class="set-row"><span>Записей</span><b id="expCount">0</b></div>
+      <button class="primary wide" type="button" id="expAdd">+ Добавить расход</button>
+    </section>
+    <section class="set-block">
+      <h3>По категориям</h3>
+      <div class="breakdown" id="expBreakdown"></div>
+    </section>
+    <section class="set-block">
+      <h3>Записи</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Дата</th><th>Категория</th><th class="ta-r">Сумма</th><th aria-label="Действия"></th></tr></thead>
+          <tbody id="expTableBody"></tbody>
+        </table>
+      </div>
+      <div class="empty-state" id="expEmpty" hidden><b>Расходов пока нет</b>Добавьте ТО, ремонт, страховку и другие траты.</div>
+    </section>
+  </div>
+</div>
+
+<dialog class="dialog" id="expenseDialog" aria-labelledby="expenseTitle">
+  <form method="dialog" id="expenseForm">
+    <h3 id="expenseTitle">Новый расход</h3>
+    <label>Дата<input type="date" name="date" required></label>
+    <div class="two">
+      <label>Категория<select name="category"></select></label>
+      <label>Сумма, ₽<input type="number" name="amount" step="0.01" min="0.01" required inputmode="decimal"></label>
+    </div>
+    <label>Пробег, км (необязательно)<input type="number" name="odo" step="1" min="0" inputmode="numeric"></label>
+    <label>Заметка<input type="text" name="note" maxlength="200" placeholder="Например: масло, фильтр"></label>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="expenseCancel">Отмена</button>
+      <button type="submit" class="primary">Сохранить</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialog" id="voiceAnswerDialog" aria-labelledby="voiceAnswerTitle">
+  <div class="dialog-body">
+    <h3 id="voiceAnswerTitle">Ответ</h3>
+    <p class="dialog-note" id="voiceAnswerText"></p>
+    <div class="dialog-actions">
+      <button type="button" class="primary" id="voiceAnswerClose">Понятно</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="updateDialog" aria-labelledby="updateTitle">
+  <div class="dialog-body">
+    <h3 id="updateTitle">Обновление</h3>
+    <p class="dialog-note" id="updateText"></p>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="updateCancel">Позже</button>
+      <button type="button" class="primary" id="updateInstall">Скачать и установить</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="photoDialog" aria-labelledby="photoTitle">
+  <div class="dialog-body">
+    <h3 id="photoTitle">Фото чека</h3>
+    <img class="photo-view" id="photoImage" alt="Фото чека">
+    <div class="dialog-actions">
+      <button type="button" class="primary" id="photoClose">Закрыть</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="onboardingDialog" aria-labelledby="onboardingTitle">
+  <div class="dialog-body">
+    <h3 id="onboardingTitle">Добро пожаловать в «Топливо»</h3>
+    <p class="garage-note">Это журнал заправок. Данные хранятся только на телефоне. Если вы перешли с другого устройства или переустанавливали приложение — восстановите журнал из файла резервной копии.</p>
+    <button class="primary wide" type="button" id="onboardRestore">Восстановить из файла</button>
+    <button class="ghost wide" type="button" id="onboardStart">Начать с нуля</button>
+    <p class="set-note">Копия создаётся автоматически в Downloads/Топливо при первом изменении за день.</p>
+  </div>
+</dialog>
+
 <script>
 (function(){
 "use strict";
@@ -672,12 +838,42 @@ var FUELS = [
 var FUEL_COLORS = {};
 FUELS.forEach(function(f){ FUEL_COLORS[f.label] = f.color; });
 
+var EXPENSE_CATEGORIES = [
+  {id:"to", label:"ТО", color:"#1e6fb8"},
+  {id:"repair", label:"Ремонт", color:"#b4610f"},
+  {id:"parts", label:"Запчасти", color:"#8a6f18"},
+  {id:"wash", label:"Мойка", color:"#146c4a"},
+  {id:"tires", label:"Шины", color:"#3b4a3f"},
+  {id:"insurance", label:"Страховка", color:"#5b3fbf"},
+  {id:"tax", label:"Налог", color:"#a3512b"},
+  {id:"fine", label:"Штраф", color:"#c0392b"},
+  {id:"parking", label:"Парковка", color:"#7f8c8d"},
+  {id:"credit", label:"Кредит", color:"#2c3e50"},
+  {id:"other", label:"Прочее", color:"#6d776e"}
+];
+var EXPENSE_BY_ID = {};
+EXPENSE_CATEGORIES.forEach(function(c){ EXPENSE_BY_ID[c.id] = c; });
+function expenseLabel(id){ return EXPENSE_BY_ID[id] ? EXPENSE_BY_ID[id].label : "Прочее"; }
+function expenseColor(id){ return EXPENSE_BY_ID[id] ? EXPENSE_BY_ID[id].color : "#6d776e"; }
+
+var REMINDER_TYPES = [
+  {id:"to", label:"ТО", color:"#1e6fb8"},
+  {id:"insurance", label:"Страховка", color:"#5b3fbf"},
+  {id:"tax", label:"Налог", color:"#a3512b"},
+  {id:"other", label:"Другое", color:"#6d776e"}
+];
+var REMINDER_BY_ID = {};
+REMINDER_TYPES.forEach(function(r){ REMINDER_BY_ID[r.id] = r; });
+
 var entries = [];
+var expenses = [];
+var reminders = [];
 var vehicles = [];
 var activeVehicleId = DEFAULT_VEHICLE_ID;
 var vehicle = {id:DEFAULT_VEHICLE_ID, name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
 var editingVehicleId = null;
 var chartMode = "consumption";
+var tableQuery = "";
 var editingId = null;
 var storageOk = true;
 var lastMsgText = "";
@@ -787,11 +983,15 @@ function loadState(){
     var data = stored || readLegacy();
     if(data && Array.isArray(data.entries)){
       entries = data.entries.map(normalizeEntry).filter(Boolean);
+      expenses = Array.isArray(data.expenses) ? data.expenses.map(normalizeExpense).filter(Boolean) : [];
+      reminders = Array.isArray(data.reminders) ? data.reminders.map(normalizeReminder).filter(Boolean) : [];
       applyVehicles(data);
       if(!stored) saveState();
       return;
     }
     entries = seedDemo();
+    expenses = [];
+    reminders = [];
     vehicles = [defaultVehicle()];
     activeVehicleId = DEFAULT_VEHICLE_ID;
     syncVehicle();
@@ -800,9 +1000,13 @@ function loadState(){
     var legacy = readLegacy();
     if(legacy){
       entries = legacy.entries.map(normalizeEntry).filter(Boolean);
+      expenses = Array.isArray(legacy.expenses) ? legacy.expenses.map(normalizeExpense).filter(Boolean) : [];
+      reminders = Array.isArray(legacy.reminders) ? legacy.reminders.map(normalizeReminder).filter(Boolean) : [];
       applyVehicles(legacy);
     }else{
       entries = seedDemo();
+      expenses = [];
+      reminders = [];
       vehicles = [defaultVehicle()];
       activeVehicleId = DEFAULT_VEHICLE_ID;
       syncVehicle();
@@ -818,6 +1022,12 @@ function applyVehicles(data){
   entries.forEach(function(e){
     if(!getVehicleById(e.vehicleId)) e.vehicleId = activeVehicleId;
   });
+  expenses.forEach(function(x){
+    if(!getVehicleById(x.vehicleId)) x.vehicleId = activeVehicleId;
+  });
+  reminders.forEach(function(r){
+    if(!getVehicleById(r.vehicleId)) r.vehicleId = activeVehicleId;
+  });
 }
 function normalizeEntry(e){
   if(!e || typeof e !== "object") return null;
@@ -831,13 +1041,46 @@ function normalizeEntry(e){
     vol: vol,
     fuel: FUEL_COLORS[e.fuel] ? e.fuel : "АИ-95",
     full: !!e.full,
-    cost: num(e.cost)
+    cost: num(e.cost),
+    photo: sanitizePhoto(e.photo)
   };
   if(e.demo) out.demo = true;
   return out;
 }
+function normalizeReminder(r){
+  if(!r || typeof r !== "object") return null;
+  var title = typeof r.title === "string" ? r.title.trim().slice(0, 80) : "";
+  if(!title) return null;
+  return {
+    id: r.id || uid(),
+    vehicleId: typeof r.vehicleId === "string" && r.vehicleId ? r.vehicleId : DEFAULT_VEHICLE_ID,
+    type: REMINDER_BY_ID[r.type] ? r.type : "other",
+    title: title,
+    dueDate: typeof r.dueDate === "string" ? r.dueDate : "",
+    dueOdo: num(r.dueOdo),
+    everyKm: num(r.everyKm),
+    everyMonths: num(r.everyMonths),
+    note: typeof r.note === "string" ? r.note.slice(0, 200) : "",
+    doneDate: typeof r.doneDate === "string" ? r.doneDate : ""
+  };
+}
+function normalizeExpense(e){
+  if(!e || typeof e !== "object") return null;
+  var amount = num(e.amount);
+  if(amount === null || amount <= 0) return null;
+  return {
+    id: e.id || uid(),
+    vehicleId: typeof e.vehicleId === "string" && e.vehicleId ? e.vehicleId : DEFAULT_VEHICLE_ID,
+    date: typeof e.date === "string" && e.date ? e.date : isoLocal(new Date()),
+    category: EXPENSE_BY_ID[e.category] ? e.category : "other",
+    amount: amount,
+    odo: num(e.odo),
+    note: typeof e.note === "string" ? e.note.slice(0, 200) : "",
+    photo: typeof e.photo === "string" ? e.photo : ""
+  };
+}
 function saveState(){
-  var data = {entries: entries, vehicles: vehicles, activeVehicleId: activeVehicleId, vehicle: vehicle};
+  var data = {entries: entries, expenses: expenses, reminders: reminders, vehicles: vehicles, activeVehicleId: activeVehicleId, vehicle: vehicle};
   if(storageOk){
     try{ localStorage.setItem(LS_KEY, JSON.stringify(data)); }
     catch(err){ storageOk = false; }
@@ -1621,12 +1864,266 @@ function renderBreakdown(){
   }).join("");
 }
 
+function activeExpenses(){
+  return expenses.filter(function(x){ return x.vehicleId === activeVehicleId; });
+}
+function monthSpan(){
+  var ds = [];
+  activeList().forEach(function(e){ ds.push(new Date(e.date).getTime()); });
+  activeExpenses().forEach(function(x){ ds.push(new Date(x.date).getTime()); });
+  if(!ds.length) return 1;
+  var min = Math.min.apply(null, ds), max = Math.max.apply(null, ds);
+  var a = new Date(min), b = new Date(max);
+  var months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + 1;
+  return Math.max(1, months);
+}
+function ownershipStats(){
+  var a = analyze();
+  var other = 0;
+  activeExpenses().forEach(function(x){ other += x.amount; });
+  var fuel = a.totalCost || 0;
+  var total = fuel + other;
+  var months = monthSpan();
+  return {
+    fuel: fuel, other: other, total: total, dist: a.totalDist,
+    perKm: (a.totalDist && a.totalDist > 0) ? total / a.totalDist : null,
+    perMonth: total / months, months: months,
+    count: activeExpenses().length
+  };
+}
+function renderOwnership(){
+  var s = ownershipStats();
+  el("ownTotal").textContent = fmt(s.total, 0) + " ₽";
+  el("ownPerKm").textContent = s.perKm === null ? "—" : fmt(s.perKm, 2) + " ₽/км";
+  el("ownPerMonth").textContent = fmt(s.perMonth, 0) + " ₽/мес";
+  el("ownOther").textContent = fmt(s.other, 0) + " ₽";
+  var map = {};
+  if(s.fuel > 0) map["__fuel"] = {label:"Топливо", color:"#146c4a", amount:s.fuel, count:activeList().length};
+  activeExpenses().forEach(function(x){
+    if(!map[x.category]) map[x.category] = {label:expenseLabel(x.category), color:expenseColor(x.category), amount:0, count:0};
+    map[x.category].amount += x.amount;
+    map[x.category].count++;
+  });
+  var keys = Object.keys(map).sort(function(a, b){ return map[b].amount - map[a].amount; });
+  var host = el("ownBreakdown");
+  if(!keys.length){
+    host.innerHTML = '<div class="breakdown-empty">Пока только заправки — добавьте расходы кнопкой «+ Расход».</div>';
+    return;
+  }
+  var total = 0;
+  keys.forEach(function(k){ total += map[k].amount; });
+  host.innerHTML = keys.map(function(k){
+    var d = map[k];
+    var share = total > 0 ? d.amount / total * 100 : 0;
+    return '<div class="fuel-row">' +
+      '<span class="swatch" style="background:' + d.color + '"></span>' +
+      '<span class="fuel-name">' + esc(d.label) + ' <span class="fuel-meta">· ' + d.count + " " + plural(d.count, "запись", "записи", "записей") + '</span></span>' +
+      '<span class="fuel-share">' + fmt(share, 0) + "%</span>" +
+      '<div class="track"><i style="width:' + Math.max(2, share).toFixed(1) + "%;background:" + d.color + '"></i></div>' +
+      '<span class="fuel-meta">' + fmt(d.amount, 0) + " ₽</span>" +
+      "</div>";
+  }).join("");
+}
+function fillExpenseCategories(){
+  var sel = el("expenseForm").elements.category;
+  if(sel.options.length) return;
+  sel.innerHTML = EXPENSE_CATEGORIES.map(function(c){ return '<option value="' + c.id + '">' + esc(c.label) + "</option>"; }).join("");
+}
+function renderExpensesScreen(){
+  var list = activeExpenses().slice().sort(function(a, b){ return timeOf(b) - timeOf(a); });
+  var total = 0;
+  list.forEach(function(x){ total += x.amount; });
+  el("expTotal").textContent = fmt(total, 0) + " ₽";
+  el("expCount").textContent = String(list.length);
+  el("expEmpty").hidden = list.length > 0;
+  el("expTableBody").innerHTML = list.map(function(x){
+    return "<tr>" +
+      '<td class="num">' + dateShort(x.date) + "</td>" +
+      '<td><span class="badge" style="background:' + expenseColor(x.category) + '22;color:' + expenseColor(x.category) + '">' + esc(expenseLabel(x.category)) + "</span>" +
+      (x.note ? ' <span class="fuel-meta">' + esc(x.note) + "</span>" : "") + "</td>" +
+      '<td class="ta-r num">' + fmt(x.amount, 0) + " ₽</td>" +
+      '<td class="row-actions">' +
+        '<button class="icon-btn" type="button" data-exp-act="edit" data-exp-id="' + x.id + '" aria-label="Изменить расход">' + ICON_EDIT + "</button>" +
+        '<button class="icon-btn" type="button" data-exp-act="del" data-exp-id="' + x.id + '" aria-label="Удалить расход">' + ICON_DEL + "</button>" +
+      "</td></tr>";
+  }).join("");
+  var map = {};
+  list.forEach(function(x){
+    if(!map[x.category]) map[x.category] = {label:expenseLabel(x.category), color:expenseColor(x.category), amount:0, count:0};
+    map[x.category].amount += x.amount;
+    map[x.category].count++;
+  });
+  var keys = Object.keys(map).sort(function(a, b){ return map[b].amount - map[a].amount; });
+  var host = el("expBreakdown");
+  if(!keys.length){ host.innerHTML = '<div class="breakdown-empty">Нет расходов.</div>'; return; }
+  var t = 0;
+  keys.forEach(function(k){ t += map[k].amount; });
+  host.innerHTML = keys.map(function(k){
+    var d = map[k];
+    var share = t > 0 ? d.amount / t * 100 : 0;
+    return '<div class="fuel-row">' +
+      '<span class="swatch" style="background:' + d.color + '"></span>' +
+      '<span class="fuel-name">' + esc(d.label) + ' <span class="fuel-meta">· ' + d.count + " " + plural(d.count, "запись", "записи", "записей") + '</span></span>' +
+      '<span class="fuel-share">' + fmt(share, 0) + "%</span>" +
+      '<div class="track"><i style="width:' + Math.max(2, share).toFixed(1) + "%;background:" + d.color + '"></i></div>' +
+      '<span class="fuel-meta">' + fmt(d.amount, 0) + " ₽</span>" +
+      "</div>";
+  }).join("");
+}
+function openExpenses(){ fillExpenseCategories(); renderExpensesScreen(); el("expensesScreen").hidden = false; }
+function closeExpenses(){ el("expensesScreen").hidden = true; }
+function openExpense(id){
+  fillExpenseCategories();
+  var form = el("expenseForm");
+  var x = null;
+  if(id) expenses.forEach(function(it){ if(it.id === id) x = it; });
+  el("expenseTitle").textContent = x ? "Изменить расход" : "Новый расход";
+  form.dataset.editId = x ? x.id : "";
+  form.elements.date.value = x ? x.date.slice(0, 10) : isoLocal(new Date()).slice(0, 10);
+  form.elements.category.value = x ? x.category : "to";
+  form.elements.amount.value = x ? x.amount : "";
+  form.elements.odo.value = x && x.odo !== null ? x.odo : "";
+  form.elements.note.value = x ? x.note : "";
+  var d = el("expenseDialog");
+  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+}
+function deleteExpense(id){
+  expenses = expenses.filter(function(x){ return x.id !== id; });
+  saveState();
+  renderAll();
+  renderExpensesScreen();
+  autoBackup();
+}
+
+function activeReminders(){
+  return reminders.filter(function(r){ return r.vehicleId === activeVehicleId; });
+}
+function reminderStatus(r, a){
+  var reasons = [], level = 0;
+  if(r.doneDate) return {level: 0, text: ""};
+  if(r.dueDate){
+    var dd = new Date(r.dueDate + "T09:00").getTime();
+    if(isFinite(dd)){
+      var days = Math.ceil((dd - Date.now()) / 86400000);
+      if(days < 0){ reasons.push("просрочено на " + Math.abs(days) + " " + plural(Math.abs(days), "день", "дня", "дней")); level = Math.max(level, 2); }
+      else if(days <= 30){ reasons.push("через " + days + " " + plural(days, "день", "дня", "дней")); level = Math.max(level, 1); }
+    }
+  }
+  if(r.dueOdo !== null && a.odoMax !== null){
+    var left = r.dueOdo - a.odoMax;
+    if(left <= 0){ reasons.push("пробег превышен на " + fmt(Math.abs(left)) + " км"); level = Math.max(level, 2); }
+    else if(left <= 500){ reasons.push("через " + fmt(left) + " км"); level = Math.max(level, 1); }
+  }
+  return {level: level, text: reasons.join(", ")};
+}
+function reminderTarget(r){
+  var parts = [];
+  if(r.dueDate) parts.push("до " + dateShort(r.dueDate + "T09:00"));
+  if(r.dueOdo !== null) parts.push("на " + fmt(r.dueOdo) + " км");
+  return parts.join(" · ");
+}
+function renderReminderBanner(){
+  var a = analyze();
+  var hot = activeReminders().filter(function(r){ return reminderStatus(r, a).level > 0; });
+  var host = el("reminderBanner");
+  if(!hot.length){ host.hidden = true; host.innerHTML = ""; return; }
+  host.hidden = false;
+  host.innerHTML = "<span><b>Сроки:</b> " + hot.map(function(r){
+    return esc(r.title) + " — " + esc(reminderStatus(r, a).text);
+  }).join("; ") + '</span><button type="button" id="btnOpenReminders">Открыть</button>';
+  var b = el("btnOpenReminders");
+  if(b) b.onclick = openReminders;
+}
+function renderRemindersScreen(){
+  var a = analyze();
+  var list = activeReminders().slice().sort(function(x, y){
+    var sx = reminderStatus(x, a).level, sy = reminderStatus(y, a).level;
+    if(sx !== sy) return sy - sx;
+    return (x.dueDate || "9999") < (y.dueDate || "9999") ? -1 : 1;
+  });
+  var host = el("remindersList");
+  if(!list.length){
+    host.innerHTML = '<div class="breakdown-empty">Напоминаний пока нет — добавьте ТО, страховку или налог.</div>';
+    return;
+  }
+  host.innerHTML = list.map(function(r){
+    var s = reminderStatus(r, a);
+    var color = s.level === 2 ? "#c0392b" : s.level === 1 ? "#b4610f" : "#146c4a";
+    return '<div class="fuel-row" style="grid-template-columns:1fr auto">' +
+      '<span class="fuel-name">' + esc(r.title) + ' <span class="fuel-meta">· ' + esc(REMINDER_BY_ID[r.type].label) + '</span><br><span class="fuel-meta">' + esc(reminderTarget(r) || "без срока") + (s.text ? ' · <b style="color:' + color + '">' + esc(s.text) + "</b>" : "") + '</span></span>' +
+      '<span class="row-actions">' +
+        '<button class="ghost" type="button" data-rem-act="done" data-rem-id="' + r.id + '">Готово</button>' +
+        '<button class="icon-btn" type="button" data-rem-act="edit" data-rem-id="' + r.id + '" aria-label="Изменить">' + ICON_EDIT + '</button>' +
+        '<button class="icon-btn" type="button" data-rem-act="del" data-rem-id="' + r.id + '" aria-label="Удалить">' + ICON_DEL + '</button>' +
+      '</span></div>';
+  }).join("");
+}
+function openReminders(){ fillReminderTypes(); renderRemindersScreen(); el("remindersScreen").hidden = false; }
+function closeReminders(){ el("remindersScreen").hidden = true; }
+function fillReminderTypes(){
+  var sel = el("reminderForm").elements.type;
+  if(sel.options.length) return;
+  sel.innerHTML = REMINDER_TYPES.map(function(t){ return '<option value="' + t.id + '">' + esc(t.label) + "</option>"; }).join("");
+}
+function openReminder(id){
+  fillReminderTypes();
+  var f = el("reminderForm");
+  var r = null;
+  if(id) reminders.forEach(function(it){ if(it.id === id) r = it; });
+  el("reminderTitle").textContent = r ? "Изменить напоминание" : "Новое напоминание";
+  f.dataset.editId = r ? r.id : "";
+  f.elements.title.value = r ? r.title : "";
+  f.elements.type.value = r ? r.type : "to";
+  f.elements.dueDate.value = r && r.dueDate ? r.dueDate.slice(0, 10) : "";
+  f.elements.dueOdo.value = r && r.dueOdo !== null ? r.dueOdo : "";
+  f.elements.everyKm.value = r && r.everyKm !== null ? r.everyKm : "";
+  f.elements.everyMonths.value = r && r.everyMonths !== null ? r.everyMonths : "";
+  f.elements.note.value = r ? r.note : "";
+  var d = el("reminderDialog");
+  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+}
+function completeReminder(id){
+  var a = analyze();
+  var today = isoLocal(new Date()).slice(0, 10);
+  reminders.forEach(function(r){
+    if(r.id !== id) return;
+    if(r.everyMonths !== null && r.everyMonths > 0 && r.dueDate){
+      var d = new Date(r.dueDate + "T09:00");
+      d.setMonth(d.getMonth() + r.everyMonths);
+      r.dueDate = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+    }
+    if(r.everyKm !== null && r.everyKm > 0 && r.dueOdo !== null){
+      r.dueOdo = (a.odoMax !== null ? Math.max(a.odoMax, r.dueOdo) : r.dueOdo) + r.everyKm;
+    }
+    if(!(r.everyMonths > 0) && !(r.everyKm > 0)) r.doneDate = today;
+  });
+  saveState();
+  renderAll();
+  renderRemindersScreen();
+  autoBackup();
+  toast("Отмечено готовым");
+}
+function deleteReminder(id){
+  reminders = reminders.filter(function(r){ return r.id !== id; });
+  saveState();
+  renderAll();
+  renderRemindersScreen();
+  autoBackup();
+}
+
 var ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="m14 6 4 4"/></svg>';
 var ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>';
 
+function tableMatches(r, q){
+  var e = r.e;
+  var hay = [dateShort(e.date), dateFull(e.date), e.fuel, e.cost === null ? "" : String(e.cost), e.odo === null ? "" : String(e.odo), e.full ? "полный" : "неполный"].join(" ").toLowerCase();
+  return hay.indexOf(q) >= 0;
+}
 function renderTable(a){
   var body = el("tableBody");
   var rows = a.rows.slice().reverse();
+  var q = (tableQuery || "").trim().toLowerCase();
+  if(q) rows = rows.filter(function(r){ return tableMatches(r, q); });
   var has = rows.length > 0;
   el("emptyState").hidden = has;
   el("tableWrap").style.display = has ? "" : "none";
@@ -1635,7 +2132,7 @@ function renderTable(a){
     var e = r.e;
     var ppl = e.cost !== null ? e.cost / e.vol : null;
     return "<tr>" +
-      "<td>" + dateShort(e.date) + ' <span class="fuel-meta">' + new Date(e.date).getFullYear() + "</span></td>" +
+      "<td>" + (e.photo ? '<img class="thumb" src="' + e.photo + '" alt="Чек" data-photo="' + e.id + '">' : "") + dateShort(e.date) + ' <span class="fuel-meta">' + new Date(e.date).getFullYear() + "</span></td>" +
       '<td class="ta-r num">' + (e.odo === null ? "—" : fmt(e.odo)) + "</td>" +
       '<td class="ta-r num" style="color:' + (r.dist ? "var(--ink-2)" : "var(--muted)") + '">' + (r.dist ? "+" + fmt(r.dist) : "—") + "</td>" +
       '<td class="ta-r num">' + fmt(e.vol, 1) + "</td>" +
@@ -1660,11 +2157,13 @@ function renderAll(){
   renderVehicle();
   renderKpis(a);
   renderTank(a);
+  renderOwnership();
   renderMainChart(a);
   renderMonths();
   renderBreakdown();
   renderTable(a);
   renderDemoBanner();
+  renderReminderBanner();
 }
 
 function toast(text){
@@ -1718,6 +2217,7 @@ function saveEntry(entry){
   if(entry.vol > maxTank() + 0.5){
     setTimeout(function(){ toast("Объём больше бака (" + fmt(maxTank(), 0) + " л) — проверьте цифры"); }, 2900);
   }
+  autoBackup();
 }
 function undoLast(){
   var scoped = activeList();
@@ -1728,6 +2228,7 @@ function undoLast(){
   saveState();
   renderAll();
   toast("Удалено: " + dateShort(victim.date) + " · " + fmt(victim.vol, 1) + " л " + victim.fuel);
+  autoBackup();
 }
 
 function toBase64(str){
@@ -1756,10 +2257,13 @@ function download(name, content, type){
     pushMsg("bot", "Браузер заблокировал скачивание. Откройте файл в обычном окне и повторите.");
   }
 }
-function exportJSON(){
-  download("fuel-log.json", JSON.stringify({exported:new Date().toISOString(), vehicles: vehicles, activeVehicleId: activeVehicleId, entries: entries}, null, 2));
+function backupPayload(){
+  return JSON.stringify({exported:new Date().toISOString(), version: APP_VERSION, vehicles: vehicles, activeVehicleId: activeVehicleId, entries: entries, expenses: expenses, reminders: reminders}, null, 2);
 }
-function exportCSV(){
+function exportJSON(){
+  download("fuel-log.json", backupPayload());
+}
+function csvText(){
   var a = analyze();
   var rows = a.rows.slice();
   var head = ["Дата","Авто","Пробег, км","Литры","Топливо","Полный бак","Цена, ₽/л","Сумма, ₽","Расход, л/100 км"];
@@ -1775,7 +2279,110 @@ function exportCSV(){
       r.l100 === null ? "" : String(r1(r.l100)).replace(".", ",")
     ].join(";"));
   });
-  download("fuel-log.csv", "\ufeff" + lines.join("\r\n"), "text/csv;charset=utf-8");
+  return "\ufeff" + lines.join("\r\n");
+}
+function exportCSV(){
+  download("fuel-log.csv", csvText(), "text/csv;charset=utf-8");
+}
+
+function dateStamp(d){ return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+function canAutoBackup(){
+  return !!(window.AndroidFiles && typeof window.AndroidFiles.saveToDownloads === "function");
+}
+function writeToDownloads(name, content, mime){
+  if(!canAutoBackup()) return false;
+  try{ return window.AndroidFiles.saveToDownloads(name, mime, toBase64(content)) !== false; }
+  catch(err){ return false; }
+}
+function autoBackup(force){
+  try{
+    if(!force && localStorage.getItem("fuel-log.autoBackup") === "0") return;
+    if(!canAutoBackup()) return;
+    var stamp = dateStamp(new Date());
+    if(!force && localStorage.getItem("fuel-log.lastBackup") === stamp) return;
+    var okJson = writeToDownloads("fuel-log-" + stamp + ".json", backupPayload(), "application/json");
+    var okCsv = writeToDownloads("fuel-log-" + stamp + ".csv", csvText(), "text/csv");
+    if(okJson || okCsv){
+      localStorage.setItem("fuel-log.lastBackup", stamp);
+      toast("Копия сохранена в Downloads");
+    }
+  }catch(err){}
+}
+
+function reportRange(period){
+  var now = new Date();
+  if(period === "month") return {from: new Date(now.getFullYear(), now.getMonth(), 1), to: new Date(now.getFullYear(), now.getMonth() + 1, 1)};
+  if(period === "year") return {from: new Date(now.getFullYear(), 0, 1), to: new Date(now.getFullYear() + 1, 0, 1)};
+  return {from: new Date(2000, 0, 1), to: new Date(2100, 0, 1)};
+}
+function buildReportHtml(period){
+  var r = reportRange(period);
+  var inR = function(d){ var t = new Date(d).getTime(); return t >= r.from.getTime() && t < r.to.getTime(); };
+  var list = activeList().filter(function(e){ return inR(e.date); }).sort(function(a, b){ return timeOf(a) - timeOf(b); });
+  var ex = activeExpenses().filter(function(x){ return inR(x.date); }).sort(function(a, b){ return timeOf(a) - timeOf(b); });
+  var fuelCost = 0, vol = 0, odoMin = null, odoMax = null;
+  list.forEach(function(e){
+    if(e.cost !== null) fuelCost += e.cost;
+    vol += e.vol;
+    if(e.odo !== null){
+      if(odoMin === null || e.odo < odoMin) odoMin = e.odo;
+      if(odoMax === null || e.odo > odoMax) odoMax = e.odo;
+    }
+  });
+  var other = 0;
+  ex.forEach(function(x){ other += x.amount; });
+  var dist = (odoMin !== null && odoMax !== null) ? odoMax - odoMin : null;
+  var total = fuelCost + other;
+  var periodLabel = period === "month" ? r.from.toLocaleDateString("ru-RU", {month: "long", year: "numeric"})
+                  : period === "year" ? String(r.from.getFullYear())
+                  : "всё время";
+  var rows = list.map(function(e){
+    var ppl = e.cost !== null ? e.cost / e.vol : null;
+    return "<tr><td>" + dateFull(e.date) + "</td><td>" + (e.odo === null ? "—" : fmt(e.odo)) + "</td><td>" + fmt(e.vol, 1) + "</td><td>" + esc(e.fuel) + "</td><td>" + (e.full ? "полный" : "неполный") + "</td><td>" + (ppl === null ? "—" : fmt(ppl, 2)) + "</td><td>" + (e.cost === null ? "—" : fmt(e.cost, 0)) + "</td></tr>";
+  }).join("");
+  var expRows = ex.map(function(x){
+    return "<tr><td>" + dateFull(x.date) + "</td><td>" + esc(expenseLabel(x.category)) + "</td><td>" + esc(x.note || "") + "</td><td>" + fmt(x.amount, 0) + "</td></tr>";
+  }).join("");
+  return "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Отчёт Топливо</title><style>" +
+    "body{font-family:Arial,Helvetica,sans-serif;color:#1c241d;margin:24px;font-size:12px}" +
+    "h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 8px}" +
+    ".muted{color:#6d776e}.kpis{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}" +
+    ".kpi{border:1px solid #d7ddd7;border-radius:8px;padding:8px 12px;min-width:120px}" +
+    ".kpi b{display:block;font-size:16px}" +
+    "table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border-bottom:1px solid #d7ddd7;padding:4px 6px;text-align:left}th{background:#f2f4f2;font-size:11px}" +
+    "</style></head><body>" +
+    "<h1>Топливо — отчёт</h1>" +
+    "<div class=\"muted\">" + esc(vehicleLabel(vehicle)) + " · " + esc(periodLabel) + " · сформирован " + dateFull(isoLocal(new Date())) + "</div>" +
+    "<div class=\"kpis\">" +
+    "<div class=\"kpi\">Пробег<b>" + (dist === null ? "—" : fmt(dist) + " км") + "</b></div>" +
+    "<div class=\"kpi\">Заправок<b>" + list.length + "</b></div>" +
+    "<div class=\"kpi\">Залито<b>" + fmt(vol, 1) + " л</b></div>" +
+    "<div class=\"kpi\">Топливо<b>" + fmt(fuelCost, 0) + " ₽</b></div>" +
+    "<div class=\"kpi\">Прочие расходы<b>" + fmt(other, 0) + " ₽</b></div>" +
+    "<div class=\"kpi\">Всего<b>" + fmt(total, 0) + " ₽</b></div>" +
+    "</div>" +
+    "<h2>Заправки</h2>" +
+    (list.length ? "<table><thead><tr><th>Дата</th><th>Пробег</th><th>Литры</th><th>Топливо</th><th>Бак</th><th>₽/л</th><th>Сумма</th></tr></thead><tbody>" + rows + "</tbody></table>" : "<div class=\"muted\">Нет заправок за период.</div>") +
+    "<h2>Прочие расходы</h2>" +
+    (ex.length ? "<table><thead><tr><th>Дата</th><th>Категория</th><th>Заметка</th><th>Сумма</th></tr></thead><tbody>" + expRows + "</tbody></table>" : "<div class=\"muted\">Нет расходов за период.</div>") +
+    "</body></html>";
+}
+function printReport(){
+  var period = (el("reportPeriod") || {}).value || "month";
+  var html = buildReportHtml(period);
+  if(window.AndroidFiles && typeof window.AndroidFiles.printHtml === "function"){
+    try{ window.AndroidFiles.printHtml(toBase64(html)); return; }catch(err){}
+  }
+  var w = window.open("", "_blank");
+  if(w){
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    w.focus();
+    setTimeout(function(){ try{ w.print(); }catch(e){} }, 300);
+  }else{
+    toast("Откройте приложение на телефоне — печать недоступна в этом окне");
+  }
 }
 
 function openEdit(id){
@@ -1797,6 +2404,7 @@ function deleteEntry(id){
   entries = entries.filter(function(e){ return e.id !== id; });
   saveState();
   renderAll();
+  autoBackup();
 }
 
 var rec = null, listening = false, voiceFinal = "", finishing = false;
@@ -1869,16 +2477,52 @@ function stopVoice(err){
   if(!text){ toast("Ничего не расслышал"); return; }
   applyVoice(text);
 }
+function speakText(text){
+  try{
+    if(window.speechSynthesis && window.SpeechSynthesisUtterance){
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "ru-RU";
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    }
+  }catch(err){}
+}
+function showVoiceAnswer(text){
+  el("voiceAnswerText").textContent = text;
+  var d = el("voiceAnswerDialog");
+  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+  speakText(text);
+}
+function voiceSummary(){
+  var s = ownershipStats();
+  var a = analyze();
+  var parts = [];
+  parts.push("Расход " + (a.avg === null ? "ещё не рассчитан" : fmt(a.avg, 2) + " литра на сто километров"));
+  parts.push("Заправки на " + fmt(s.fuel, 0) + " рублей");
+  if(s.other > 0) parts.push("прочие расходы " + fmt(s.other, 0) + " рублей");
+  parts.push("итого " + fmt(s.total, 0) + " рублей");
+  if(s.perKm !== null) parts.push("цена километра " + fmt(s.perKm, 2) + " рубля");
+  showVoiceAnswer(parts.join(". ") + ".");
+}
+function voiceReminders(){
+  var a = analyze();
+  var list = activeReminders().filter(function(r){ return reminderStatus(r, a).level > 0; });
+  if(!list.length){ showVoiceAnswer("Ближайших сроков нет."); return; }
+  showVoiceAnswer("Скоро: " + list.map(function(r){ return r.title + " — " + reminderStatus(r, a).text; }).join("; ") + ".");
+}
 function applyVoice(text){
+  var low = String(text).toLowerCase();
+  if(/сколько.*(потрат|расход|стоил)|отч[её]т|сводк/.test(low)){ voiceSummary(); return; }
+  if(/когда.*(масло|техобслуж|страховк|налог|замен)|напомин/.test(low)){ voiceReminders(); return; }
   var p = parseFill(text);
-  if(p.vol !== null){
-    var odo = p.odo;
-    if(odo !== null && maxOdoValue() !== null && odo < maxOdoValue()) odo = null;
+  var odo = p.odo;
+  var ppl = p.ppl !== null ? p.ppl : (p.vol ? (p.cost !== null ? p.cost / p.vol : null) : null);
+  if(odo !== null || p.vol !== null){
     openWizard({
       odo: odo,
       vol: p.vol,
       fuel: p.fuel || lastFuel() || "АИ-95",
-      ppl: p.ppl !== null ? p.ppl : (p.cost !== null ? p.cost / p.vol : null),
+      ppl: ppl,
       full: p.full === null ? true : p.full
     });
     toast("Проверьте данные и нажмите «Сохранить»");
@@ -1900,10 +2544,10 @@ window.__voiceOnError = function(code){
 };
 
 var FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-100"];
-var wiz = {step: 0, data: {odo: null, vol: null, fuel: "АИ-95", ppl: null, full: true}};
+var wiz = {step: 0, data: {odo: null, vol: null, fuel: "АИ-95", ppl: null, full: true, photo: null}};
 
 function openWizard(prefill){
-  wiz.data = {odo: null, vol: null, fuel: lastFuel() || "АИ-95", ppl: null, full: true};
+  wiz.data = {odo: null, vol: null, fuel: lastFuel() || "АИ-95", ppl: null, full: true, photo: null};
   if(prefill){
     for(var k in prefill){ if(prefill[k] !== null && prefill[k] !== undefined) wiz.data[k] = prefill[k]; }
   }
@@ -1911,13 +2555,42 @@ function openWizard(prefill){
     wiz.data.fuel = "АИ-95";
   }
   wiz.step = 0;
-  if(wiz.data.odo !== null) wiz.step = 1;
-  if(wiz.step === 1 && wiz.data.vol !== null) wiz.step = 2;
-  if(wiz.step === 2 && wiz.data.ppl !== null) wiz.step = 4;
   el("sheetWrap").hidden = false;
   renderWizard();
 }
 function closeWizard(){ el("sheetWrap").hidden = true; }
+function sanitizePhoto(p){
+  return typeof p === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(p) ? p : "";
+}
+function readPhoto(file, cb){
+  if(!file || !/^image\//.test(file.type)){ toast("Нужен файл изображения"); return; }
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      var max = 1000, w = img.width, h = img.height;
+      if(w > h && w > max){ h = Math.round(h * max / w); w = max; }
+      else if(h >= w && h > max){ w = Math.round(w * max / h); h = max; }
+      try{
+        var c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(img, 0, 0, w, h);
+        cb(c.toDataURL("image/jpeg", 0.65));
+      }catch(err){ toast("Не удалось обработать фото"); }
+    };
+    img.onerror = function(){ toast("Не удалось открыть фото"); };
+    img.src = reader.result;
+  };
+  reader.onerror = function(){ toast("Не удалось прочитать файл"); };
+  reader.readAsDataURL(file);
+}
+function openPhoto(src){
+  var img = el("photoImage");
+  if(!img || !src) return;
+  img.src = src;
+  var d = el("photoDialog");
+  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+}
 
 function renderWizard(){
   var d = wiz.data, s = wiz.step, html = "";
@@ -1927,7 +2600,7 @@ function renderWizard(){
 
   if(s === 0){
     var lastOdo = maxOdoValue();
-    var odoVal = d.odo !== null ? d.odo : (lastOdo !== null ? lastOdo : "");
+    var odoVal = d.odo !== null ? d.odo : "";
     html = '<div class="wiz-q">Пробег сейчас</div>' +
       '<label class="field"><input id="wizInput" type="number" inputmode="numeric" step="1" value="' + odoVal + '"><span class="unit">км</span></label>' +
       (lastOdo !== null ? '<div class="wiz-hint">в прошлый раз: ' + fmt(lastOdo) + ' км — поправьте, если больше</div>' : "");
@@ -1940,17 +2613,28 @@ function renderWizard(){
     }).join("") + "</div>";
   }else if(s === 3){
     var sum = (d.ppl !== null && d.vol) ? d.ppl * d.vol : null;
-    var pplPrefill = d.ppl !== null ? d.ppl : lastPpl();
+    var pplPrefill = d.ppl !== null ? d.ppl : "";
     html = '<div class="wiz-q">Цена за литр</div>' +
       '<label class="field"><input id="wizInput" type="number" inputmode="decimal" step="0.01" value="' + (pplPrefill !== null ? pplPrefill : "") + '"><span class="unit">₽/л</span></label>' +
-      (d.ppl === null && lastPpl() !== null ? '<div class="wiz-hint">в прошлый раз: ' + fmt(lastPpl(), 2) + ' ₽/л</div>' : "") +
       (sum ? '<div class="wiz-hint">сумма ≈ ' + fmt(Math.round(sum)) + " ₽</div>" : "");
   }else{
     html = '<div class="wiz-q">Бак</div><div class="two-big">' +
       '<button type="button" class="' + (d.full ? "on" : "") + '" data-full="1">Полный</button>' +
-      '<button type="button" class="' + (!d.full ? "on" : "") + '" data-full="0">Неполный</button></div>';
+      '<button type="button" class="' + (!d.full ? "on" : "") + '" data-full="0">Неполный</button></div>' +
+      '<label class="ghost wide" style="justify-content:center;cursor:pointer;display:flex">' +
+        (d.photo ? "Фото чека прикреплено" : "Прикрепить фото чека") +
+        '<input type="file" id="wizPhoto" accept="image/*" hidden></label>' +
+      (d.photo ? '<img class="photo-view" style="max-height:150px" src="' + d.photo + '" alt="Фото чека">' : "");
   }
   el("wizBody").innerHTML = html;
+  var photoInput = el("wizPhoto");
+  if(photoInput){
+    photoInput.onchange = function(ev){
+      var file = ev.target.files && ev.target.files[0];
+      if(!file) return;
+      readPhoto(file, function(dataUrl){ wiz.data.photo = dataUrl; renderWizard(); });
+    };
+  }
   el("wizBack").style.visibility = s === 0 ? "hidden" : "visible";
   el("wizNext").textContent = s === 4 ? "Сохранить" : "Далее";
   var inp = el("wizInput");
@@ -1988,15 +2672,19 @@ function wizNext(){
     vol: d.vol,
     fuel: d.fuel,
     full: d.full,
-    cost: Math.round(d.ppl * d.vol * 100) / 100
+    cost: Math.round(d.ppl * d.vol * 100) / 100,
+    photo: sanitizePhoto(d.photo)
   });
   closeWizard();
 }
 
-var APP_VERSION = "1.5.2";
+var APP_VERSION = "1.5.3";
 var CHANGELOG = [
-  "После обновления приложение больше не показывает старую страницу из кеша",
-  "Ввод заправки всегда начинается с «Пробег сейчас»: прошлый пробег подставлен и выделен — можно сразу ввести новый",
+  "Автокопия журнала в Downloads/Топливо раз в день (JSON и CSV)",
+  "Онбординг: восстановление из файла при первом запуске и смене устройства",
+  "Пробег и цена больше не подставляются — мастер всегда начинается с пустого пробега",
+  "Голосом: надиктованный пробег не теряется, даже если литры не распознаны",
+  "Ввод заправки всегда начинается с «Пробег сейчас»: поле пустое, прошлый пробег показан подсказкой",
   "Несколько авто: кнопка «Авто» открывает список машин и переключает профиль",
   "У каждой машины свои записи, графики, расход и остаток в баке",
   "Добавление, переименование и удаление авто вместе с его записями",
@@ -2005,7 +2693,7 @@ var CHANGELOG = [
   "График пробега: сколько пройдено и когда",
   "Записи хранятся во встроенной базе IndexedDB, старые данные переносятся сами",
   "Автоматические снимки состояния: последние 10 шагов на случай сбоя",
-  "Пробег и цена за литр подставляются из прошлой заправки",
+  "Пробег и цена за литр больше не подставляются из прошлой заправки — вводятся вручную или голосом",
   "Предупреждение, если с прошлой заправки прошло больше 3000 км",
   "Микрофон спрашивается только при нажатии «+», а не при запуске",
   "Журнал убран: ввод по кнопке «+» в правом нижнем углу",
@@ -2017,12 +2705,73 @@ var CHANGELOG = [
 ];
 function openSettings(){
   el("appVersion").textContent = APP_VERSION;
+  el("autoBackupToggle").checked = localStorage.getItem("fuel-log.autoBackup") !== "0";
+  el("btnBackupNow").disabled = !canAutoBackup();
   el("changelog").innerHTML = CHANGELOG.map(function(x){ return "<li>" + esc(x) + "</li>"; }).join("");
   el("settingsScreen").hidden = false;
 }
 function closeSettings(){ el("settingsScreen").hidden = true; }
-function openUpdatePage(){
-  alert("Версия " + APP_VERSION + "\n\nНовая сборка ставится вручную:\n1. На компьютере: github.com/nurvad/fuel-log-apk → Actions.\n2. В последнем зелёном запуске внизу: Artifacts → fuel-log-apk.\n3. Распакуйте zip и установите app-release.apk поверх.\n\nДанные и подпись те же — записи сохранятся.");
+function markOnboarded(){ try{ localStorage.setItem("fuel-log.onboarded", "1"); }catch(err){} }
+function dropDemo(){
+  var before = entries.length;
+  entries = entries.filter(function(e){ return !e.demo; });
+  if(entries.length !== before){ saveState(); renderAll(); autoBackup(); }
+}
+function maybeOnboard(){
+  try{
+    if(localStorage.getItem("fuel-log.onboarded") === "1") return;
+    var d = el("onboardingDialog");
+    if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+  }catch(err){}
+}
+var UPDATE_INFO_URL = "https://raw.githubusercontent.com/nurvad/fuel-log-apk/main/version.txt";
+function compareVersions(a, b){
+  var pa = String(a).split(".").map(function(x){ return parseInt(x, 10) || 0; });
+  var pb = String(b).split(".").map(function(x){ return parseInt(x, 10) || 0; });
+  for(var i = 0; i < Math.max(pa.length, pb.length); i++){
+    if((pa[i] || 0) > (pb[i] || 0)) return 1;
+    if((pa[i] || 0) < (pb[i] || 0)) return -1;
+  }
+  return 0;
+}
+function checkUpdate(){
+  var btn = el("btnUpdate");
+  if(btn) btn.disabled = true;
+  var done = function(msg){ if(btn) btn.disabled = false; toast(msg); };
+  if(!window.fetch){ done("Проверка обновлений недоступна"); return; }
+  var ctrl = window.AbortController ? new AbortController() : null;
+  var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 8000);
+  var opts = {cache: "no-store"};
+  if(ctrl) opts.signal = ctrl.signal;
+  fetch(UPDATE_INFO_URL + "?t=" + Date.now(), opts)
+    .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.text(); })
+    .then(function(txt){
+      clearTimeout(timer);
+      var lines = txt.trim().split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+      var latest = lines[0] || "";
+      var apkUrl = lines[1] || "";
+      if(!latest){ done("В файле обновления нет версии"); return; }
+      if(compareVersions(latest, APP_VERSION) <= 0){ done("У вас последняя версия " + APP_VERSION); return; }
+      el("updateText").textContent = "Доступна версия " + latest + " (у вас " + APP_VERSION + ").";
+      el("updateInstall").dataset.url = apkUrl;
+      var d = el("updateDialog");
+      if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+      if(btn) btn.disabled = false;
+    })
+    .catch(function(){ clearTimeout(timer); done("Не удалось проверить обновление"); });
+}
+function installUpdate(){
+  var url = el("updateInstall").dataset.url;
+  if(!url){ toast("Ссылка на APK не найдена"); return; }
+  if(window.AndroidFiles && typeof window.AndroidFiles.downloadAndInstall === "function"){
+    try{
+      window.AndroidFiles.downloadAndInstall(url, "app-release.apk");
+      el("updateDialog").close();
+      toast("Скачиваю обновление…");
+      return;
+    }catch(err){}
+  }
+  try{ window.open(url, "_blank"); }catch(err){ toast("Откройте ссылку на телефоне"); }
 }
 
 function bindEvents(){
@@ -2069,7 +2818,9 @@ function bindEvents(){
 
   el("btnSettings").addEventListener("click", openSettings);
   el("settingsBack").addEventListener("click", closeSettings);
-  el("btnUpdate").addEventListener("click", openUpdatePage);
+  el("btnUpdate").addEventListener("click", checkUpdate);
+  el("updateCancel").addEventListener("click", function(){ el("updateDialog").close(); });
+  el("updateInstall").addEventListener("click", installUpdate);
   el("btnHelp").addEventListener("click", function(){
     el("sheetTitle").textContent = "Как писать";
     el("wizDots").innerHTML = "";
@@ -2092,6 +2843,13 @@ function bindEvents(){
   });
 
   el("tableBody").addEventListener("click", function(ev){
+    var thumb = ev.target.closest("img[data-photo]");
+    if(thumb){
+      var rec = null;
+      entries.forEach(function(x){ if(x.id === thumb.dataset.photo) rec = x; });
+      if(rec && rec.photo) openPhoto(rec.photo);
+      return;
+    }
     var btn = ev.target.closest("button[data-act]");
     if(!btn) return;
     var id = btn.dataset.id;
@@ -2100,7 +2858,93 @@ function bindEvents(){
   });
 
   el("editCancel").addEventListener("click", function(){ el("editDialog").close(); });
+  el("photoClose").addEventListener("click", function(){ el("photoDialog").close(); });
+  el("voiceAnswerClose").addEventListener("click", function(){ el("voiceAnswerDialog").close(); });
   el("btnVehicle").addEventListener("click", openGarage);
+  el("btnExpenses").addEventListener("click", openExpenses);
+  el("expensesBack").addEventListener("click", closeExpenses);
+  el("expAdd").addEventListener("click", function(){ openExpense(null); });
+  el("btnAddExpense").addEventListener("click", function(){ openExpense(null); });
+  el("expenseCancel").addEventListener("click", function(){ el("expenseDialog").close(); });
+  el("expenseForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var f = ev.target;
+    var amount = num(f.elements.amount.value);
+    if(amount === null || amount <= 0){ toast("Введите сумму"); return; }
+    var d = f.elements.date.value || isoLocal(new Date()).slice(0, 10);
+    var payload = {
+      vehicleId: activeVehicleId,
+      date: d + "T09:00",
+      category: EXPENSE_BY_ID[f.elements.category.value] ? f.elements.category.value : "other",
+      amount: amount,
+      odo: num(f.elements.odo.value),
+      note: (f.elements.note.value || "").trim().slice(0, 200)
+    };
+    var editId = f.dataset.editId;
+    if(editId){
+      expenses.forEach(function(x){ if(x.id === editId){ for(var k in payload) x[k] = payload[k]; } });
+    }else{
+      payload.id = uid();
+      expenses.push(payload);
+    }
+    f.dataset.editId = "";
+    saveState();
+    renderAll();
+    renderExpensesScreen();
+    el("expenseDialog").close();
+    toast("Расход сохранён");
+    autoBackup();
+  });
+  el("expTableBody").addEventListener("click", function(ev){
+    var btn = ev.target.closest("button[data-exp-act]");
+    if(!btn) return;
+    var id = btn.dataset.expId;
+    if(btn.dataset.expAct === "edit"){ openExpense(id); return; }
+    if(btn.dataset.expAct === "del" && confirm("Удалить расход?")){ deleteExpense(id); }
+  });
+  el("btnReminders").addEventListener("click", openReminders);
+  el("remindersBack").addEventListener("click", closeReminders);
+  el("reminderAdd").addEventListener("click", function(){ openReminder(null); });
+  el("reminderCancel").addEventListener("click", function(){ el("reminderDialog").close(); });
+  el("reminderForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var f = ev.target;
+    var title = (f.elements.title.value || "").trim();
+    if(!title){ toast("Введите название"); return; }
+    var payload = {
+      vehicleId: activeVehicleId,
+      type: REMINDER_BY_ID[f.elements.type.value] ? f.elements.type.value : "other",
+      title: title.slice(0, 80),
+      dueDate: f.elements.dueDate.value || "",
+      dueOdo: num(f.elements.dueOdo.value),
+      everyKm: num(f.elements.everyKm.value),
+      everyMonths: num(f.elements.everyMonths.value),
+      note: (f.elements.note.value || "").trim().slice(0, 200),
+      doneDate: ""
+    };
+    var editId = f.dataset.editId;
+    if(editId){
+      reminders.forEach(function(r){ if(r.id === editId){ for(var k in payload) r[k] = payload[k]; } });
+    }else{
+      payload.id = uid();
+      reminders.push(payload);
+    }
+    f.dataset.editId = "";
+    saveState();
+    renderAll();
+    renderRemindersScreen();
+    el("reminderDialog").close();
+    toast("Напоминание сохранено");
+    autoBackup();
+  });
+  el("remindersList").addEventListener("click", function(ev){
+    var btn = ev.target.closest("button[data-rem-act]");
+    if(!btn) return;
+    var id = btn.dataset.remId;
+    if(btn.dataset.remAct === "done"){ completeReminder(id); return; }
+    if(btn.dataset.remAct === "edit"){ openReminder(id); return; }
+    if(btn.dataset.remAct === "del" && confirm("Удалить напоминание?")){ deleteReminder(id); }
+  });
   el("garageDone").addEventListener("click", closeGarage);
   el("garageList").addEventListener("click", function(ev){
     var btn = ev.target.closest("[data-veh]");
@@ -2178,9 +3022,28 @@ function bindEvents(){
   });
 
   el("btnExport").addEventListener("click", exportJSON);
+  el("tableSearch").addEventListener("input", function(ev){ tableQuery = ev.target.value; renderTable(analyze()); });
   el("btnCsv").addEventListener("click", exportCSV);
+  el("btnBackupNow").addEventListener("click", function(){ autoBackup(true); closeSettings(); });
+  el("btnPdf").addEventListener("click", function(){ printReport(); });
+  el("autoBackupToggle").addEventListener("change", function(ev){
+    localStorage.setItem("fuel-log.autoBackup", ev.target.checked ? "1" : "0");
+    if(ev.target.checked) autoBackup(true);
+  });
   el("btnUndo").addEventListener("click", function(){ undoLast(); closeSettings(); });
   el("btnImport").addEventListener("click", function(){ el("fileImport").click(); });
+  el("onboardRestore").addEventListener("click", function(){
+    dropDemo();
+    markOnboarded();
+    el("onboardingDialog").close();
+    el("fileImport").click();
+  });
+  el("onboardStart").addEventListener("click", function(){
+    dropDemo();
+    markOnboarded();
+    el("onboardingDialog").close();
+    toast("Добавляйте заправки кнопкой «+»");
+  });
   el("btnReset").addEventListener("click", function(){
     if(!entries.length) return;
     if(confirm("Удалить все " + entries.length + " записей? Действие необратимо.")){
@@ -2189,6 +3052,7 @@ function bindEvents(){
       renderAll();
       closeSettings();
       toast("Все записи удалены");
+      autoBackup();
     }
   });
   el("btnClearDemo").addEventListener("click", function(){
@@ -2196,6 +3060,7 @@ function bindEvents(){
     saveState();
     renderAll();
     toast("Демонстрационные записи удалены");
+    autoBackup();
   });
   el("fileImport").addEventListener("change", function(ev){
     var file = ev.target.files && ev.target.files[0];
@@ -2215,6 +3080,17 @@ function bindEvents(){
           syncVehicle();
         }
         var added = 0, skipped = 0;
+        if(Array.isArray(data.expenses)){
+          data.expenses.forEach(function(raw){
+            var x = normalizeExpense(raw);
+            if(!x) return;
+            if(!getVehicleById(x.vehicleId)) x.vehicleId = activeVehicleId;
+            var dupX = expenses.some(function(y){
+              return y.vehicleId === x.vehicleId && y.amount === x.amount && y.date === x.date && y.category === x.category;
+            });
+            if(!dupX) expenses.push(x);
+          });
+        }
         arr.forEach(function(raw){
           var e = normalizeEntry(raw);
           if(!e){ skipped++; return; }
@@ -2231,6 +3107,9 @@ function bindEvents(){
         renderAll();
         renderGarage();
         toast("Импорт: добавлено " + added + ", пропущено " + skipped);
+        autoBackup();
+        markOnboarded();
+        try{ if(el("onboardingDialog").open) el("onboardingDialog").close(); }catch(err){}
       }catch(err){
         toast("Не получилось прочитать файл — нужен JSON из этого приложения");
       }
@@ -2260,6 +3139,7 @@ function init(){
   bindEvents();
   loadState().then(function(){
     renderAll();
+    maybeOnboard();
   });
 }
 
