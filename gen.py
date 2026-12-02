@@ -459,7 +459,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    public void installApk(final String url, final String name) {
+    public void installApk(final String url, final String name, final String token) {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
@@ -473,6 +473,9 @@ public class MainActivity extends Activity {
                             c.setConnectTimeout(15000);
                             c.setReadTimeout(30000);
                             c.setInstanceFollowRedirects(true);
+                            if (token != null && token.length() > 0) {
+                                c.setRequestProperty("Authorization", "Bearer " + token);
+                            }
                             c.connect();
                             if (c.getResponseCode() != 200) {
                                 throw new Exception("http " + c.getResponseCode());
@@ -622,11 +625,11 @@ public class FilesBridge {
     }
 
     @JavascriptInterface
-    public void downloadAndInstall(final String url, final String name) {
+    public void downloadAndInstall(final String url, final String name, final String token) {
         if (url == null || url.length() == 0) {
             return;
         }
-        activity.installApk(url, name);
+        activity.installApk(url, name, token);
     }
 }
 """
@@ -874,6 +877,25 @@ for s in sorted((root / "js").glob("*.js")) if (root / "js").exists() else []:
     js_dst.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(s, js_dst / s.name)
     copied += 1
+
+import os as _os
+token = _os.environ.get("FUEL_LOG_TOKEN", "").strip()
+if not token:
+    _local = root / "token.txt"
+    if _local.exists():
+        token = _local.read_text(encoding="utf-8").strip()
+cfg_path = js_dst / "config.js"
+if token and cfg_path.exists():
+    _text = cfg_path.read_text(encoding="utf-8")
+    _text = _text.replace(
+        'FL.UPDATE_INFO_URL',
+        'FL.UPDATE_TOKEN = ' + repr(token) + ';\n' + 'FL.UPDATE_INFO_URL',
+        1
+    )
+    cfg_path.write_text(_text, encoding="utf-8")
+    print("update token injected into assets")
+else:
+    print("update token: none")
 
 print("web assets copied:", copied)
 
