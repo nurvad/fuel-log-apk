@@ -404,7 +404,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String readLog() {
+    public String readLog() {
         try {
             java.io.File f = new java.io.File(getFilesDir(), "fuellog.log");
             if (!f.exists()) return "";
@@ -421,7 +421,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void clearLog() {
+    public void clearLog() {
         try {
             java.io.File f = new java.io.File(getFilesDir(), "fuellog.log");
             if (f.exists()) f.delete();
