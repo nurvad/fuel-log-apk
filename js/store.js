@@ -1,0 +1,290 @@
+/* store.js — состояние приложения, IndexedDB, нормализация данных, сохранение */
+"use strict";
+
+window.FL = window.FL || {};
+
+FL.entries = [];
+FL.expenses = [];
+FL.reminders = [];
+FL.vehicles = [];
+FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
+FL.vehicle = {id:FL.DEFAULT_VEHICLE_ID, name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+FL.editingVehicleId = null;
+FL.storageOk = true;
+
+var DB_NAME = "fuel-log", DB_VERSION = 1, DB_SNAPSHOTS = 10, dbPromise = null;
+function dbOpen(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise(function(resolve){
+    if(!window.indexedDB){ resolve(null); return; }
+    var req;
+    try{ req = indexedDB.open(DB_NAME, DB_VERSION); }catch(err){ resolve(null); return; }
+    req.onupgradeneeded = function(){
+      var db = req.result;
+      if(!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+      if(!db.objectStoreNames.contains("snap")) db.createObjectStore("snap", {keyPath: "ts"});
+    };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ resolve(null); };
+    req.onblocked = function(){ resolve(null); };
+  });
+  return dbPromise;
+}
+function dbGet(key){
+  return dbOpen().then(function(db){
+    if(!db) return null;
+    return new Promise(function(resolve){
+      try{
+        var r = db.transaction("kv", "readonly").objectStore("kv").get(key);
+        r.onsuccess = function(){ resolve(r.result || null); };
+        r.onerror = function(){ resolve(null); };
+      }catch(err){ resolve(null); }
+    });
+  });
+}
+function dbPut(key, value){
+  return dbOpen().then(function(db){
+    if(!db) return false;
+    return new Promise(function(resolve){
+      try{
+        var tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(value, key);
+        tx.oncomplete = function(){ resolve(true); };
+        tx.onerror = function(){ resolve(false); };
+      }catch(err){ resolve(false); }
+    });
+  });
+}
+function dbSnapshot(data){
+  return dbOpen().then(function(db){
+    if(!db) return;
+    return new Promise(function(resolve){
+      try{
+        var tx = db.transaction("snap", "readwrite");
+        var store = tx.objectStore("snap");
+        store.put({ts: Date.now(), state: data});
+        store.getAllKeys().onsuccess = function(ev){
+          var keys = ev.target.result.slice().sort(function(a, b){ return a - b; });
+          while(keys.length > DB_SNAPSHOTS){ store.delete(keys.shift()); }
+        };
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(){ resolve(); };
+      }catch(err){ resolve(); }
+    });
+  });
+}
+FL._db = {open: dbOpen, get: dbGet, put: dbPut, snapshot: dbSnapshot};
+
+function readLegacy(){
+  try{
+    var raw = localStorage.getItem(FL.LS_KEY);
+    if(!raw) return null;
+    var data = JSON.parse(raw);
+    return (data && Array.isArray(data.entries)) ? data : null;
+  }catch(err){ return null; }
+}
+
+function defaultVehicle(){
+  return {id:FL.DEFAULT_VEHICLE_ID, name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+}
+function normalizeVehicle(v){
+  var base = defaultVehicle();
+  if(!v || typeof v !== "object") return base;
+  var tank = FL.num(v.tank), extra = FL.num(v.extra);
+  return {
+    id: typeof v.id === "string" && v.id ? v.id : base.id,
+    name: typeof v.name === "string" ? v.name.slice(0, 40) : base.name,
+    model: typeof v.model === "string" ? v.model.slice(0, 60) : base.model,
+    tank: tank !== null && tank > 0 ? tank : base.tank,
+    extra: extra !== null && extra >= 0 ? extra : base.extra
+  };
+}
+function normalizeVehicles(list){
+  var seen = {};
+  var out = (Array.isArray(list) ? list : []).map(normalizeVehicle).filter(function(v){
+    if(seen[v.id]) return false;
+    seen[v.id] = true;
+    return true;
+  });
+  if(!out.some(function(v){ return v.id === FL.DEFAULT_VEHICLE_ID; })) out.unshift(defaultVehicle());
+  return out;
+}
+function getVehicleById(id){
+  for(var i = 0; i < FL.vehicles.length; i++) if(FL.vehicles[i].id === id) return FL.vehicles[i];
+  return null;
+}
+function syncVehicle(){
+  FL.vehicle = getVehicleById(FL.activeVehicleId) || FL.vehicles[0] || defaultVehicle();
+  FL.activeVehicleId = FL.vehicle.id;
+  return FL.vehicle;
+}
+
+function sanitizePhoto(p){
+  return typeof p === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(p) ? p : "";
+}
+function normalizeEntry(e){
+  if(!e || typeof e !== "object") return null;
+  var vol = FL.num(e.vol);
+  if(vol === null || vol <= 0) return null;
+  var out = {
+    id: e.id || FL.uid(),
+    vehicleId: typeof e.vehicleId === "string" && e.vehicleId ? e.vehicleId : FL.DEFAULT_VEHICLE_ID,
+    date: typeof e.date === "string" && e.date ? e.date : FL.isoLocal(new Date()),
+    odo: FL.num(e.odo),
+    vol: vol,
+    fuel: FL.FUEL_COLORS[e.fuel] ? e.fuel : "АИ-95",
+    full: !!e.full,
+    cost: FL.num(e.cost),
+    photo: sanitizePhoto(e.photo)
+  };
+  if(e.demo) out.demo = true;
+  return out;
+}
+function normalizeReminder(r){
+  if(!r || typeof r !== "object") return null;
+  var title = typeof r.title === "string" ? r.title.trim().slice(0, 80) : "";
+  if(!title) return null;
+  return {
+    id: r.id || FL.uid(),
+    vehicleId: typeof r.vehicleId === "string" && r.vehicleId ? r.vehicleId : FL.DEFAULT_VEHICLE_ID,
+    type: FL.REMINDER_BY_ID[r.type] ? r.type : "other",
+    title: title,
+    dueDate: typeof r.dueDate === "string" ? r.dueDate : "",
+    dueOdo: FL.num(r.dueOdo),
+    everyKm: FL.num(r.everyKm),
+    everyMonths: FL.num(r.everyMonths),
+    note: typeof r.note === "string" ? r.note.slice(0, 200) : "",
+    doneDate: typeof r.doneDate === "string" ? r.doneDate : ""
+  };
+}
+function normalizeExpense(e){
+  if(!e || typeof e !== "object") return null;
+  var amount = FL.num(e.amount);
+  if(amount === null || amount <= 0) return null;
+  return {
+    id: e.id || FL.uid(),
+    vehicleId: typeof e.vehicleId === "string" && e.vehicleId ? e.vehicleId : FL.DEFAULT_VEHICLE_ID,
+    date: typeof e.date === "string" && e.date ? e.date : FL.isoLocal(new Date()),
+    category: FL.EXPENSE_BY_ID[e.category] ? e.category : "other",
+    amount: amount,
+    odo: FL.num(e.odo),
+    note: typeof e.note === "string" ? e.note.slice(0, 200) : "",
+    photo: typeof e.photo === "string" ? e.photo : ""
+  };
+}
+
+function seedDemo(){
+  var spec = [
+    [78, 41200, 43.2, "АИ-95",  true,  62.40],
+    [71, 41710, 41.8, "АИ-95",  true,  62.40],
+    [64, 42240, 44.6, "АИ-95",  true,  63.10],
+    [57, 42790, 45.9, "АИ-100", true,  68.90],
+    [50, 43260, 38.0, "АИ-95",  false, 63.50],
+    [44, 43730, 37.5, "АИ-95",  true,  63.50],
+    [37, 44250, 43.0, "АИ-95",  true,  64.20],
+    [29, 44810, 44.8, "АИ-95",  true,  64.20],
+    [21, 45340, 42.1, "АИ-100", true,  70.10],
+    [13, 45890, 45.3, "АИ-95",  true,  65.00],
+    [5,  46430, 43.7, "АИ-95",  true,  65.00]
+  ];
+  var base = new Date();
+  base.setHours(9, 20, 0, 0);
+  return spec.map(function(s){
+    var d = new Date(base.getTime());
+    d.setDate(d.getDate() - s[0]);
+    return {
+      id: FL.uid(),
+      vehicleId: FL.DEFAULT_VEHICLE_ID,
+      date: FL.isoLocal(d),
+      odo: s[1],
+      vol: s[2],
+      fuel: s[3],
+      full: s[4],
+      cost: Math.round(s[2] * s[5]),
+      demo: true
+    };
+  });
+}
+
+function applyData(data){
+  FL.entries = (data.entries || []).map(normalizeEntry).filter(Boolean);
+  FL.expenses = (data.expenses || []).map(normalizeExpense).filter(Boolean);
+  FL.reminders = (data.reminders || []).map(normalizeReminder).filter(Boolean);
+  FL.vehicles = normalizeVehicles(data.vehicles || (data.vehicle ? [data.vehicle] : []));
+  FL.activeVehicleId = (typeof data.activeVehicleId === "string" && getVehicleById(data.activeVehicleId))
+    ? data.activeVehicleId
+    : FL.vehicles[0].id;
+  syncVehicle();
+  FL.entries.forEach(function(e){ if(!getVehicleById(e.vehicleId)) e.vehicleId = FL.activeVehicleId; });
+  FL.expenses.forEach(function(x){ if(!getVehicleById(x.vehicleId)) x.vehicleId = FL.activeVehicleId; });
+  FL.reminders.forEach(function(r){ if(!getVehicleById(r.vehicleId)) r.vehicleId = FL.activeVehicleId; });
+}
+
+var _revision = 0;
+function revision(){ return _revision; }
+function saveState(){
+  _revision++;
+  var data = {entries: FL.entries, expenses: FL.expenses, reminders: FL.reminders, vehicles: FL.vehicles, activeVehicleId: FL.activeVehicleId, vehicle: FL.vehicle};
+  if(FL.storageOk){
+    try{ localStorage.setItem(FL.LS_KEY, JSON.stringify(data)); }
+    catch(err){ FL.storageOk = false; }
+  }
+  dbPut("state", data);
+  dbSnapshot(data);
+}
+
+function loadState(){
+  return dbGet("state").then(function(stored){
+    var data = stored || readLegacy();
+    if(data && Array.isArray(data.entries)){
+      applyData(data);
+      if(!stored) saveState();
+      return;
+    }
+    FL.entries = seedDemo();
+    FL.expenses = [];
+    FL.reminders = [];
+    FL.vehicles = [defaultVehicle()];
+    FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
+    syncVehicle();
+    saveState();
+  }).catch(function(){
+    var legacy = readLegacy();
+    if(legacy && Array.isArray(legacy.entries)){
+      applyData(legacy);
+    }else{
+      FL.entries = seedDemo();
+      FL.expenses = [];
+      FL.reminders = [];
+      FL.vehicles = [defaultVehicle()];
+      FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
+      syncVehicle();
+    }
+  });
+}
+
+FL.store = {
+  defaultVehicle: defaultVehicle,
+  normalizeEntry: normalizeEntry,
+  normalizeVehicle: normalizeVehicle,
+  normalizeVehicles: normalizeVehicles,
+  getVehicleById: getVehicleById,
+  syncVehicle: syncVehicle,
+  normalizeReminder: normalizeReminder,
+  normalizeExpense: normalizeExpense,
+  saveState: saveState,
+  loadState: loadState,
+  revision: revision,
+  activeList: function(){ return FL.entries.filter(function(e){ return e.vehicleId === FL.activeVehicleId; }); },
+  vehicleEntriesCount: function(id){ return FL.entries.filter(function(e){ return e.vehicleId === id; }).length; },
+  vehicleLabel: function(v){
+    var parts = [v.name, v.model].filter(function(x){ return x && x.trim(); });
+    return parts.length ? parts.join(" · ") : "без названия";
+  },
+  activeExpenses: function(){ return FL.expenses.filter(function(x){ return x.vehicleId === FL.activeVehicleId; }); },
+  activeReminders: function(){ return FL.reminders.filter(function(r){ return r.vehicleId === FL.activeVehicleId; }); },
+  sanitizePhoto: sanitizePhoto,
+  expenseLabel: function(id){ return FL.EXPENSE_BY_ID[id] ? FL.EXPENSE_BY_ID[id].label : "Прочее"; },
+  expenseColor: function(id){ return FL.EXPENSE_BY_ID[id] ? FL.EXPENSE_BY_ID[id].color : "#6d776e"; },
+  syncVehicle: syncVehicle
+};

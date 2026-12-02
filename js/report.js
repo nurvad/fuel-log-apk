@@ -1,0 +1,174 @@
+/* report.js — экспорт/импорт, автобэкап, PDF-отчёт, скачивание файлов */
+"use strict";
+
+window.FL = window.FL || {};
+
+function toBase64(str){
+  var bytes = new TextEncoder().encode(str);
+  var bin = "";
+  for(var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function download(name, content, type){
+  var mime = type || "application/json";
+  var plainMime = mime.split(";")[0];
+  if(window.AndroidFiles && typeof window.AndroidFiles.save === "function"){
+    try{
+      window.AndroidFiles.save(name, plainMime, toBase64(content));
+      return;
+    }catch(err){}
+  }
+  try{
+    var blob = new Blob([content], {type: plainMime + ";charset=utf-8"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 0);
+  }catch(err){
+    FL.pushMsg && FL.pushMsg("bot", "Браузер заблокировал скачивание. Откройте файл в обычном окне и повторите.");
+  }
+}
+function backupPayload(){
+  return JSON.stringify({exported:new Date().toISOString(), version: FL.APP_VERSION, vehicles: FL.vehicles, activeVehicleId: FL.activeVehicleId, entries: FL.entries, expenses: FL.expenses, reminders: FL.reminders}, null, 2);
+}
+function exportJSON(){
+  download("fuel-log.json", backupPayload());
+}
+function csvText(){
+  var a = FL.analyze.analyze();
+  var rows = a.rows.slice();
+  var head = ["Дата","Авто","Пробег, км","Литры","Топливо","Полный бак","Цена, ₽/л","Сумма, ₽","Расход, л/100 км"];
+  var lines = [head.join(";")];
+  rows.forEach(function(r){
+    var e = r.e;
+    var ppl = e.cost !== null ? e.cost / e.vol : null;
+    lines.push([
+      FL.dateFull(e.date), FL.store.vehicleLabel(FL.vehicle), e.odo === null ? "" : e.odo, String(e.vol).replace(".", ","), e.fuel,
+      e.full ? "да" : "нет",
+      ppl === null ? "" : String(r1(ppl)).replace(".", ","),
+      e.cost === null ? "" : String(r1(e.cost)).replace(".", ","),
+      r.l100 === null ? "" : String(r1(r.l100)).replace(".", ",")
+    ].join(";"));
+  });
+  return "\ufeff" + lines.join("\r\n");
+}
+function exportCSV(){
+  download("fuel-log.csv", csvText(), "text/csv;charset=utf-8");
+}
+function canAutoBackup(){
+  return !!(window.AndroidFiles && typeof window.AndroidFiles.saveToDownloads === "function");
+}
+function writeToDownloads(name, content, mime){
+  if(!canAutoBackup()) return false;
+  try{ return window.AndroidFiles.saveToDownloads(name, mime, toBase64(content)) !== false; }
+  catch(err){ return false; }
+}
+function autoBackup(force){
+  try{
+    if(!force && localStorage.getItem("fuel-log.autoBackup") === "0") return;
+    if(!canAutoBackup()) return;
+    var stamp = FL.dateStamp(new Date());
+    if(!force && localStorage.getItem("fuel-log.lastBackup") === stamp) return;
+    var okJson = writeToDownloads("fuel-log-" + stamp + ".json", backupPayload(), "application/json");
+    var okCsv = writeToDownloads("fuel-log-" + stamp + ".csv", csvText(), "text/csv");
+    if(okJson || okCsv){
+      localStorage.setItem("fuel-log.lastBackup", stamp);
+      FL.toast && FL.toast("Копия сохранена в Downloads");
+    }
+  }catch(err){}
+}
+function reportRange(period){
+  var now = new Date();
+  if(period === "month") return {from: new Date(now.getFullYear(), now.getMonth(), 1), to: new Date(now.getFullYear(), now.getMonth() + 1, 1)};
+  if(period === "year") return {from: new Date(now.getFullYear(), 0, 1), to: new Date(now.getFullYear() + 1, 0, 1)};
+  return {from: new Date(2000, 0, 1), to: new Date(2100, 0, 1)};
+}
+function buildReportHtml(period){
+  var r = reportRange(period);
+  var inR = function(d){ var t = new Date(d).getTime(); return t >= r.from.getTime() && t < r.to.getTime(); };
+  var list = FL.store.activeList().filter(function(e){ return inR(e.date); }).sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); });
+  var ex = FL.store.activeExpenses().filter(function(x){ return inR(x.date); }).sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); });
+  var fuelCost = 0, vol = 0, odoMin = null, odoMax = null;
+  list.forEach(function(e){
+    if(e.cost !== null) fuelCost += e.cost;
+    vol += e.vol;
+    if(e.odo !== null){
+      if(odoMin === null || e.odo < odoMin) odoMin = e.odo;
+      if(odoMax === null || e.odo > odoMax) odoMax = e.odo;
+    }
+  });
+  var other = 0;
+  ex.forEach(function(x){ other += x.amount; });
+  var dist = (odoMin !== null && odoMax !== null) ? odoMax - odoMin : null;
+  var total = fuelCost + other;
+  var periodLabel = period === "month" ? r.from.toLocaleDateString("ru-RU", {month: "long", year: "numeric"})
+                  : period === "year" ? String(r.from.getFullYear())
+                  : "всё время";
+  var rows = list.map(function(e){
+    var ppl = e.cost !== null ? e.cost / e.vol : null;
+    return "<tr><td>" + FL.dateFull(e.date) + "</td><td>" + (e.odo === null ? "—" : FL.fmt(e.odo)) + "</td><td>" + FL.fmt(e.vol, 1) + "</td><td>" + FL.esc(e.fuel) + "</td><td>" + (e.full ? "полный" : "неполный") + "</td><td>" + (ppl === null ? "—" : FL.fmt(ppl, 2)) + "</td><td>" + (e.cost === null ? "—" : FL.fmt(e.cost, 0)) + "</td></tr>";
+  }).join("");
+  var expRows = ex.map(function(x){
+    return "<tr><td>" + FL.dateFull(x.date) + "</td><td>" + FL.esc(FL.store.expenseLabel(x.category)) + "</td><td>" + FL.esc(x.note || "") + "</td><td>" + FL.fmt(x.amount, 0) + "</td></tr>";
+  }).join("");
+  return "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\"><title>Отчёт Топливо</title><style>" +
+    "body{font-family:Arial,Helvetica,sans-serif;color:#1c241d;margin:24px;font-size:12px}" +
+    "h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 8px}" +
+    ".muted{color:#6d776e}.kpis{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}" +
+    ".kpi{border:1px solid #d7ddd7;border-radius:8px;padding:8px 12px;min-width:120px}" +
+    ".kpi b{display:block;font-size:16px}" +
+    "table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border-bottom:1px solid #d7ddd7;padding:4px 6px;text-align:left}th{background:#f2f4f2;font-size:11px}" +
+    "</style></head><body>" +
+    "<h1>Топливо — отчёт</h1>" +
+    "<div class=\"muted\">" + FL.esc(FL.store.vehicleLabel(FL.vehicle)) + " · " + FL.esc(periodLabel) + " · сформирован " + FL.dateFull(FL.isoLocal(new Date())) + "</div>" +
+    "<div class=\"kpis\">" +
+    "<div class=\"kpi\">Пробег<b>" + (dist === null ? "—" : FL.fmt(dist) + " км") + "</b></div>" +
+    "<div class=\"kpi\">Заправок<b>" + list.length + "</b></div>" +
+    "<div class=\"kpi\">Залито<b>" + FL.fmt(vol, 1) + " л</b></div>" +
+    "<div class=\"kpi\">Топливо<b>" + FL.fmt(fuelCost, 0) + " ₽</b></div>" +
+    "<div class=\"kpi\">Прочие расходы<b>" + FL.fmt(other, 0) + " ₽</b></div>" +
+    "<div class=\"kpi\">Всего<b>" + FL.fmt(total, 0) + " ₽</b></div>" +
+    "</div>" +
+    "<h2>Заправки</h2>" +
+    (list.length ? "<table><thead><tr><th>Дата</th><th>Пробег</th><th>Литры</th><th>Топливо</th><th>Бак</th><th>₽/л</th><th>Сумма</th></tr></thead><tbody>" + rows + "</tbody></table>" : "<div class=\"muted\">Нет заправок за период.</div>") +
+    "<h2>Прочие расходы</h2>" +
+    (ex.length ? "<table><thead><tr><th>Дата</th><th>Категория</th><th>Заметка</th><th>Сумма</th></tr></thead><tbody>" + expRows + "</tbody></table>" : "<div class=\"muted\">Нет расходов за период.</div>") +
+    "</body></html>";
+}
+function printReport(){
+  var period = (FL.el("reportPeriod") || {}).value || "month";
+  var html = buildReportHtml(period);
+  if(window.AndroidFiles && typeof window.AndroidFiles.printHtml === "function"){
+    try{ window.AndroidFiles.printHtml(toBase64(html)); return; }catch(err){}
+  }
+  var w = window.open("", "_blank");
+  if(w){
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    w.focus();
+    setTimeout(function(){ try{ w.print(); }catch(e){} }, 300);
+  }else{
+    FL.toast && FL.toast("Откройте приложение на телефоне — печать недоступна в этом окне");
+  }
+}
+function compareVersions(a, b){
+  var pa = String(a).split(".").map(function(x){ return parseInt(x, 10) || 0; });
+  var pb = String(b).split(".").map(function(x){ return parseInt(x, 10) || 0; });
+  for(var i = 0; i < Math.max(pa.length, pb.length); i++){
+    if((pa[i] || 0) > (pb[i] || 0)) return 1;
+    if((pa[i] || 0) < (pb[i] || 0)) return -1;
+  }
+  return 0;
+}
+FL.report = {
+  exportJSON: exportJSON,
+  exportCSV: exportCSV,
+  csvText: csvText,
+  autoBackup: autoBackup,
+  canAutoBackup: canAutoBackup,
+  printReport: printReport,
+  download: download,
+  compareVersions: compareVersions
+};
