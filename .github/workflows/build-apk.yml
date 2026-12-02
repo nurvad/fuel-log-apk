@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main, master ]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,8 +26,22 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Resolve version
+        run: |
+          VER=$(grep -oP "FL\.APP_VERSION\s*=\s*\"\K[^\"]+" js/config.js | head -1)
+          echo "version=$VER" >> "$GITHUB_ENV"
+          echo "Resolved app version: $VER"
+
       - name: Generate project
-        run: python3 gen.py
+        env:
+          FUEL_LOG_TOKEN: ${{ secrets.FUEL_LOG_TOKEN }}
+        run: |
+          if [ -n "$FUEL_LOG_TOKEN" ]; then
+            echo "FUEL_LOG_TOKEN provided via secret"
+          else
+            echo "FUEL_LOG_TOKEN not set — building without update token"
+          fi
+          python3 gen.py
 
       - name: Build release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
@@ -42,3 +59,13 @@ jobs:
         with:
           name: signing-key
           path: signing.b64
+
+      - name: Create / update release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.version }}
+          name: v${{ env.version }}
+          files: app/build/outputs/apk/release/app-release.apk
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
