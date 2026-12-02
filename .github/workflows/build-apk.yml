@@ -41,13 +41,14 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
-      - name: Publish Release v1.6.2
+      - name: Publish Release v1.6.3
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.6.2
-          name: v1.6.2
+          tag_name: v1.6.3
+          name: v1.6.3
           body: |
-            Топливо 1.6.2
+            Топливо 1.6.3
             - Исправлена проверка обновлений (запрос идёт напрямую, не блокируется браузером)
             - Надёжный импорт резервной копии JSON
+            - Понятный статус импорта: «уже было» вместо «пропущено»
           files: app/build/outputs/apk/release/app-release.apk
