@@ -76,6 +76,7 @@ FL.CHANGELOG = [
   "Исправлен остаток в баке после заправки"
 ];
 
+FL.UPDATE_TOKEN = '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';
 FL.UPDATE_INFO_URL = "https://raw.githubusercontent.com/nurvad/fuel-log-apk/main/version.txt";
 
 FL.VOICE_ERRORS = {
