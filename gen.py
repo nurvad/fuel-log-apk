@@ -104,8 +104,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-versionCode 16     
-        versionName '1.6.4'
+versionCode 17     
+        versionName '1.6.5'
     }
 """ + signing_block + """
     buildTypes {
