@@ -104,8 +104,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-versionCode 15     
-        versionName '1.6.3'
+versionCode 16     
+        versionName '1.6.4'
     }
 """ + signing_block + """
     buildTypes {
@@ -515,9 +515,7 @@ public class MainActivity extends Activity {
                             c.setConnectTimeout(15000);
                             c.setReadTimeout(30000);
                             c.setInstanceFollowRedirects(true);
-                            if (token != null && token.length() > 0) {
-                                c.setRequestProperty("Authorization", "Bearer " + token);
-                            }
+                            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) fuel-log");
                             c.connect();
                             if (c.getResponseCode() != 200) {
                                 throw new Exception("http " + c.getResponseCode());
