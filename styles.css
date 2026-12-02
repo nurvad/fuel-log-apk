@@ -248,6 +248,12 @@ tbody tr:last-child td{border-bottom:0}
 .dialog .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .dialog .check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);font-weight:500}
 .dialog .check input{width:auto;margin:0;display:inline-block}
+.set-row select{
+  display:block;border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;font-size:13.5px;background:#fbfcf7;font-weight:400;color:var(--ink);
+  font-family:inherit;font-variant-numeric:tabular-nums;cursor:pointer;min-width:150px;
+}
+.set-row select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(20,108,74,.12)}
 .dialog-note{margin:-2px 0 0;font-size:12px;color:var(--muted)}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 .dialog-body{padding:20px}
@@ -393,6 +399,7 @@ tbody tr:last-child td{border-bottom:0}
   .msg.bot{background:#1a201a;border-color:#242b24}
   .dialog{background:var(--surface)}
   .dialog input,.dialog select{background:#11160f}
+  .set-row select{background:#11160f;color:var(--ink)}
   .hero{border-color:#000;background:linear-gradient(160deg,#11180f 0%,#0a0f0a 62%,#101a12 100%)}
 }
 
