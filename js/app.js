@@ -483,7 +483,11 @@ function openSettings(){
   FL.el("appVersion").textContent = FL.APP_VERSION;
   FL.el("autoBackupToggle").checked = localStorage.getItem("fuel-log.autoBackup") !== "0";
   FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup();
-  FL.el("changelog").innerHTML = FL.CHANGELOG.map(function(x){ return "<li>" + FL.esc(x) + "</li>"; }).join("");
+  FL.el("changelog").innerHTML = FL.CHANGELOG.map(function(g){
+    var head = '<div class="changelog-group-title">Версия ' + FL.esc(g.version) + ' <span class="changelog-date">' + FL.esc(g.date || "") + "</span></div>";
+    var items = (g.items || []).map(function(x){ return "<li>" + FL.esc(x) + "</li>"; }).join("");
+    return '<div class="changelog-group">' + head + '<ul class="changelog">' + items + "</ul></div>";
+  }).join("");
   FL.el("settingsScreen").hidden = false;
 }
 function closeSettings(){ FL.el("settingsScreen").hidden = true; }
