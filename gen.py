@@ -104,8 +104,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-        versionCode 12
-        versionName '1.6.0'
+versionCode 13     
+        versionName '1.6.1'
     }
 """ + signing_block + """
     buildTypes {
@@ -288,7 +288,7 @@ public class MainActivity extends Activity {
 
         voice = new VoiceBridge(this, web);
         web.addJavascriptInterface(voice, "AndroidVoice");
-        web.addJavascriptInterface(new FilesBridge(this), "AndroidFiles");
+        web.addJavascriptInterface(new FilesBridge(this, web), "AndroidFiles");
 
         web.clearCache(true);
         web.loadUrl("file:///android_asset/index.html?build=" + System.currentTimeMillis());
@@ -314,13 +314,23 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_PICK_FILE) {
-            Uri[] result = null;
-            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                result = new Uri[]{ data.getData() };
-            }
+            Uri picked = (resultCode == RESULT_OK && data != null && data.getData() != null) ? data.getData() : null;
             if (fileCallback != null) {
-                fileCallback.onReceiveValue(result);
+                fileCallback.onReceiveValue(picked != null ? new Uri[]{ picked } : null);
                 fileCallback = null;
+            }
+            if (picked != null) {
+                final String text = readUriText(picked);
+                if (text != null && web != null) {
+                    web.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                web.evaluateJavascript("if(window.__fuLogImportText)window.__fuLogImportText(" + jsString(text) + ");", null);
+                            } catch (Exception ignored) {}
+                        }
+                    });
+                }
             }
             return;
         }
@@ -348,6 +358,38 @@ public class MainActivity extends Activity {
         } finally {
             pendingBytes = null;
         }
+    }
+
+    private String readUriText(Uri uri) {
+        try {
+            java.io.InputStream in = getContentResolver().openInputStream(uri);
+            if (in == null) return null;
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            in.close();
+            return new String(out.toByteArray(), "UTF-8");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String jsString(String s) {
+        StringBuilder b = new StringBuilder();
+        b.append('\'');
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '\\') b.append("\\\\");
+            else if (ch == '\'') b.append("\\'");
+            else if (ch == '\n') b.append("\\n");
+            else if (ch == '\r') b.append("\\r");
+            else if (ch == '\t') b.append("\\t");
+            else if (ch < 0x20) b.append(String.format("\\u%04x", (int) ch));
+            else b.append(ch);
+        }
+        b.append('\'');
+        return b.toString();
     }
 
     public boolean saveToDownloads(String name, String mime, byte[] bytes) {
@@ -553,13 +595,87 @@ files["app/src/main/java/ru/multitool/fuellog/FilesBridge.java"] = r"""package r
 
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 
 public class FilesBridge {
 
     private final MainActivity activity;
+    private final WebView web;
 
-    public FilesBridge(MainActivity activity) {
+    public FilesBridge(MainActivity activity, WebView web) {
         this.activity = activity;
+        this.web = web;
+    }
+
+    @JavascriptInterface
+    public void fetchText(final String callback, final String url, final String token) {
+        if (callback == null || callback.length() == 0 || url == null || url.length() == 0) {
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String res = null, err = null;
+                try {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    c.setInstanceFollowRedirects(true);
+                    c.setConnectTimeout(10000);
+                    c.setReadTimeout(15000);
+                    c.setRequestProperty("Accept", "text/plain, application/vnd.github.raw, application/json");
+                    c.setRequestProperty("User-Agent", "fuel-log");
+                    if (token != null && token.length() > 0) {
+                        c.setRequestProperty("Authorization", "Bearer " + token);
+                    }
+                    int code = c.getResponseCode();
+                    java.io.InputStream in = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    while ((in != null) && (n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    if (in != null) in.close();
+                    if (code < 200 || code >= 300) {
+                        err = "http " + code;
+                    } else {
+                        res = new String(out.toByteArray(), "UTF-8");
+                    }
+                } catch (Exception e) {
+                    err = e.getMessage();
+                }
+                final String fRes = res, fErr = err;
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            StringBuilder js = new StringBuilder();
+                            js.append("try{");
+                            js.append(callback).append("(");
+                            if (fRes != null) { js.append("'").append(jsEscape(fRes)).append("',"); }
+                            else { js.append("null,"); }
+                            if (fErr != null) { js.append("'").append(jsEscape(fErr)).append("'"); }
+                            else { js.append("null"); }
+                            js.append(")}catch(e){}");
+                            web.evaluateJavascript(js.toString(), null);
+                        } catch (Exception ignored) {}
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private static String jsEscape(String s) {
+        if (s == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '\\') sb.append("\\\\");
+            else if (ch == '\'') sb.append("\\'");
+            else if (ch == '\n') sb.append("\\n");
+            else if (ch == '\r') sb.append("\\r");
+            else if (ch == '\t') sb.append("\\t");
+            else if (ch < 0x20) sb.append(String.format("\\u%04x", (int) ch));
+            else sb.append(ch);
+        }
+        return sb.toString();
     }
 
     @JavascriptInterface
