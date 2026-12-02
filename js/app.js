@@ -1089,7 +1089,9 @@ function bindEvents(){
     });
     commit();
     renderGarage();
-    FL.toast("Импорт: добавлено " + added + ", пропущено " + skipped);
+    var msg = "Импорт: добавлено " + added;
+    if(skipped) msg += ", уже было " + skipped;
+    FL.toast(msg);
     markOnboarded();
     try{ if(FL.el("onboardingDialog").open) FL.el("onboardingDialog").close(); }catch(err){}
   }
