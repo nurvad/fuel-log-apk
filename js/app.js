@@ -483,11 +483,33 @@ function openSettings(){
   FL.el("appVersion").textContent = FL.APP_VERSION;
   FL.el("autoBackupToggle").checked = localStorage.getItem("fuel-log.autoBackup") !== "0";
   FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup();
-  FL.el("changelog").innerHTML = FL.CHANGELOG.map(function(g){
-    var head = '<div class="changelog-group-title">Версия ' + FL.esc(g.version) + ' <span class="changelog-date">' + FL.esc(g.date || "") + "</span></div>";
-    var items = (g.items || []).map(function(x){ return "<li>" + FL.esc(x) + "</li>"; }).join("");
-    return '<div class="changelog-group">' + head + '<ul class="changelog">' + items + "</ul></div>";
+  FL.el("changelog").innerHTML = FL.CHANGELOG.map(function(g, i){
+    var open = i === 0 ? " open" : "";
+    return '<div class="changelog-group' + open + '" id="clg-' + i + '">' +
+      '<button type="button" class="changelog-group-title" aria-expanded="' + (i === 0 ? "true" : "false") + '" onclick="FL.toggleChangelog(' + i + ')">' +
+      '<span class="changelog-toggle">' + (i === 0 ? "−" : "+") + "</span>" +
+      "Версия " + FL.esc(g.version) +
+      (g.date ? ' <span class="changelog-date">' + FL.esc(g.date) + "</span>" : "") +
+      "</button>" +
+      '<ul class="changelog-body">' + (g.items || []).map(function(x){ return "<li>" + FL.esc(x) + "</li>"; }).join("") + "</ul>" +
+      "</div>";
   }).join("");
+  FL.toggleChangelog = function(i){
+    var g = FL.el("clg-" + i);
+    if(!g) return;
+    var open = g.classList.contains("open");
+    var t = g.querySelector(".changelog-group-title");
+    var s = g.querySelector(".changelog-toggle");
+    if(open){
+      g.classList.remove("open");
+      if(s) s.textContent = "+";
+      if(t) t.setAttribute("aria-expanded", "false");
+    }else{
+      g.classList.add("open");
+      if(s) s.textContent = "−";
+      if(t) t.setAttribute("aria-expanded", "true");
+    }
+  };
   FL.el("settingsScreen").hidden = false;
 }
 function closeSettings(){ FL.el("settingsScreen").hidden = true; }
@@ -1013,6 +1035,18 @@ function bindEvents(){
   });
   FL.el("btnUndo").addEventListener("click", function(){ undoLast(); closeSettings(); });
   FL.el("btnImport").addEventListener("click", function(){ FL.el("fileImport").click(); });
+  FL.el("btnShowLog").addEventListener("click", function(){
+    if(window.AndroidFiles && typeof window.AndroidFiles.getLog === "function"){
+      var t = window.AndroidFiles.getLog();
+      if(!t) t = "Логов пока нет.";
+      var d = FL.el("updateDialog");
+      FL.el("updateText").textContent = t;
+      try{ if(d.showModal) d.showModal(); else d.setAttribute("open", ""); }catch(err){}
+      FL.toast("Лог загружен");
+    }else{
+      FL.toast("Логи доступны в Android-приложении");
+    }
+  });
   FL.el("onboardRestore").addEventListener("click", function(){
     dropDemo();
     markOnboarded();
