@@ -62,6 +62,7 @@ function mergeThousands(t){
   do{
     prev = t;
     t = t.replace(/(?<![\d.,])(\d{1,3})[ \u2009](\d{3})(?![\d.,])/g, "$1$2");
+    t = t.replace(/(?<![\d.,])(\d{1,3})[,.](\d{3})(?![\d.,])/g, "$1$2");
   }while(t !== prev);
   return t;
 }
@@ -132,6 +133,7 @@ function parseFill(raw){
     for(var i = 0; i < nums.length; i++) if(nums[i].role === role) return nums[i].val;
     return null;
   };
+  var hasExplicitMoney = nums.some(function(n){ return n.role === "money"; });
   res.vol = pick("vol");
   res.cost = pick("cost");
   res.ppl = pick("ppl");
@@ -159,8 +161,10 @@ function parseFill(raw){
 
   var rest = nums.filter(function(n){ return !n.role; }).sort(function(a, b){ return b.val - a.val; });
   rest.forEach(function(n){
-    var looksOdo = n.val >= 800 && (maxOdo === null ? n.val >= 8000 : n.val > maxOdo);
+    if(res.odo === null && n.val >= 8000){ res.odo = n.val; return; }
+    var looksOdo = n.val >= 800 && (maxOdo === null || n.val > maxOdo);
     if(res.odo === null && looksOdo){ res.odo = n.val; return; }
+    if(hasExplicitMoney){ return; }
     if(res.ppl === null && res.cost === null && n.val >= 20 && n.val <= 500){ res.ppl = n.val; return; }
     if(res.vol === null && n.val > 0 && n.val <= 200){ res.vol = n.val; return; }
     if(res.cost === null){ res.cost = n.val; return; }
