@@ -564,16 +564,11 @@ function checkUpdate(){
   var btn = FL.el("btnUpdate");
   if(btn) btn.disabled = true;
   var done = function(msg){ if(btn) btn.disabled = false; FL.toast(msg); };
-  if(!window.fetch){ done("Проверка обновлений недоступна"); return; }
-  var ctrl = window.AbortController ? new AbortController() : null;
-  var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 8000);
-  var opts = authHeaders();
-  if(ctrl) opts.signal = ctrl.signal;
-  fetch(FL.UPDATE_INFO_URL + "?t=" + Date.now(), opts)
-    .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.text(); })
-    .then(function(txt){
-      clearTimeout(timer);
-      var lines = txt.trim().split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+  if(!window.fetch && !(window.AndroidFiles && typeof window.AndroidFiles.fetchText === "function")){ done("Проверка обновлений недоступна"); return; }
+
+  var finish = function(txt){
+    try{
+      var lines = String(txt || "").trim().split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
       var latest = lines[0] || "";
       var apkUrl = lines[1] || "";
       if(!latest){ done("В файле обновления нет версии"); return; }
@@ -583,7 +578,29 @@ function checkUpdate(){
       var d = FL.el("updateDialog");
       if(d.showModal) d.showModal(); else d.setAttribute("open", "");
       if(btn) btn.disabled = false;
-    })
+    }catch(e){
+      done("Не удалось проверить обновление");
+    }
+  };
+
+  if(window.AndroidFiles && typeof window.AndroidFiles.fetchText === "function"){
+    try{
+      window.__fuLogCheck = function(text, err){
+        if(err || text === null){ done("Не удалось проверить обновление"); return; }
+        finish(text);
+      };
+      window.AndroidFiles.fetchText("__fuLogCheck", FL.UPDATE_INFO_URL, FL.UPDATE_TOKEN || "");
+      return;
+    }catch(e){}
+  }
+
+  var ctrl = window.AbortController ? new AbortController() : null;
+  var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 8000);
+  var opts = authHeaders();
+  if(ctrl) opts.signal = ctrl.signal;
+  fetch(FL.UPDATE_INFO_URL + "?t=" + Date.now(), opts)
+    .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.text(); })
+    .then(function(txt){ clearTimeout(timer); finish(txt); })
     .catch(function(){ clearTimeout(timer); done("Не удалось проверить обновление"); });
 }
 function installUpdate(){
@@ -1023,54 +1040,56 @@ function bindEvents(){
     if(!file) return;
     var reader = new FileReader();
     reader.onload = function(){
-      try{
-        var data = JSON.parse(String(reader.result));
-        var arr = Array.isArray(data) ? data : data.entries;
-        if(!Array.isArray(arr)) throw new Error("bad");
-        if(Array.isArray(data.vehicles) && data.vehicles.length){
-          data.vehicles.forEach(function(raw){
-            var v = FL.store.normalizeVehicle(raw);
-            if(!FL.store.getVehicleById(v.id)) FL.vehicles.push(v);
-          });
-          if(typeof data.activeVehicleId === "string" && FL.store.getVehicleById(data.activeVehicleId)) FL.activeVehicleId = data.activeVehicleId;
-          FL.store.syncVehicle();
-        }
-        var added = 0, skipped = 0;
-        if(Array.isArray(data.expenses)){
-          data.expenses.forEach(function(raw){
-            var x = FL.store.normalizeExpense(raw);
-            if(!x) return;
-            if(!FL.store.getVehicleById(x.vehicleId)) x.vehicleId = FL.activeVehicleId;
-            var dupX = FL.expenses.some(function(y){
-              return y.vehicleId === x.vehicleId && y.amount === x.amount && y.date === x.date && y.category === x.category;
-            });
-            if(!dupX) FL.expenses.push(x);
-          });
-        }
-        arr.forEach(function(raw){
-          var e = FL.store.normalizeEntry(raw);
-          if(!e){ skipped++; return; }
-          if(!FL.store.getVehicleById(e.vehicleId)) e.vehicleId = FL.activeVehicleId;
-          var dup = FL.entries.some(function(x){
-            return x.vehicleId === e.vehicleId && x.vol === e.vol && x.date === e.date && x.odo === e.odo;
-          });
-          if(dup){ skipped++; return; }
-          delete e.demo;
-          FL.entries.push(e);
-          added++;
-        });
-        commit();
-        renderGarage();
-        FL.toast("Импорт: добавлено " + added + ", пропущено " + skipped);
-        markOnboarded();
-        try{ if(FL.el("onboardingDialog").open) FL.el("onboardingDialog").close(); }catch(err){}
-      }catch(err){
-        FL.toast("Не получилось прочитать файл — нужен JSON из этого приложения");
-      }
+      try{ importTextFile(String(reader.result)); }catch(err){ FL.toast("Не получилось прочитать файл — нужен JSON из этого приложения"); }
       ev.target.value = "";
     };
     reader.readAsText(file, "utf-8");
   });
+  window.__fuLogImportText = function(text){
+    try{ importTextFile(String(text)); }catch(err){ FL.toast("Не получилось прочитать файл — нужен JSON из этого приложения"); }
+  };
+  function importTextFile(text){
+    var data = JSON.parse(text);
+    var arr = Array.isArray(data) ? data : data.entries;
+    if(!Array.isArray(arr)) throw new Error("bad");
+    if(Array.isArray(data.vehicles) && data.vehicles.length){
+      data.vehicles.forEach(function(raw){
+        var v = FL.store.normalizeVehicle(raw);
+        if(!FL.store.getVehicleById(v.id)) FL.vehicles.push(v);
+      });
+      if(typeof data.activeVehicleId === "string" && FL.store.getVehicleById(data.activeVehicleId)) FL.activeVehicleId = data.activeVehicleId;
+      FL.store.syncVehicle();
+    }
+    var added = 0, skipped = 0;
+    if(Array.isArray(data.expenses)){
+      data.expenses.forEach(function(raw){
+        var x = FL.store.normalizeExpense(raw);
+        if(!x) return;
+        if(!FL.store.getVehicleById(x.vehicleId)) x.vehicleId = FL.activeVehicleId;
+        var dupX = FL.expenses.some(function(y){
+          return y.vehicleId === x.vehicleId && y.amount === x.amount && y.date === x.date && y.category === x.category;
+        });
+        if(!dupX) FL.expenses.push(x);
+      });
+    }
+    arr.forEach(function(raw){
+      var e = FL.store.normalizeEntry(raw);
+      if(!e){ skipped++; return; }
+      if(!FL.store.getVehicleById(e.vehicleId)) e.vehicleId = FL.activeVehicleId;
+      var dup = FL.entries.some(function(x){
+        return x.vehicleId === e.vehicleId && x.vol === e.vol && x.date === e.date && x.odo === e.odo;
+      });
+      if(dup){ skipped++; return; }
+      delete e.demo;
+      FL.entries.push(e);
+      added++;
+    });
+    commit();
+    renderGarage();
+    FL.toast("Импорт: добавлено " + added + ", пропущено " + skipped);
+    markOnboarded();
+    try{ if(FL.el("onboardingDialog").open) FL.el("onboardingDialog").close(); }catch(err){}
+  }
 
   var resizeTimer = null, lastW = 0;
   var onResize = function(){
