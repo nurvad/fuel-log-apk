@@ -59,15 +59,6 @@ FL.CHANGELOG = [
     ]
   },
   {
-    version: "1.6.6",
-    date: "2026-12-02",
-    items: [
-      "Надёжное скачивание обновления: APK качается напрямую с обработкой перенаправлений",
-      "Лог телефона: ошибки и действия записываются, кнопка «Лог телефона» показывает их",
-      "«Что нового» сворачивается: нажмите «+» у версии, чтобы открыть или закрыть список"
-    ]
-  },
-  {
     version: "1.6.5",
     date: "2026-12-02",
     items: [
@@ -137,6 +128,7 @@ FL.CHANGELOG = [
   }
 ];
 
+FL.UPDATE_TOKEN = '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';
 FL.UPDATE_TOKEN = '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';
 FL.UPDATE_INFO_URL = "https://raw.githubusercontent.com/nurvad/fuel-log-apk/main/version.txt";
 
