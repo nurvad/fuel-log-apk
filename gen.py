@@ -1012,7 +1012,7 @@ public class VoiceBridge {
             boolean retry = (error == SpeechRecognizer.ERROR_NO_MATCH
                     || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                     || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY);
-            activity.appendLog("E", "voice: onError " + error);
+            ((MainActivity) activity).appendLog("E", "voice: onError " + error);
             if (active && retry && errorStreak < 5) {
                 errorStreak++;
                 restartLater();
@@ -1025,7 +1025,7 @@ public class VoiceBridge {
         public void onResults(Bundle results) {
             errorStreak = 0;
             String text = pick(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
-            activity.appendLog("I", "voice: onResults len=" + text.length() + " '" + text.replace('\n', ' ').replace('\r', ' ') + "'");
+            ((MainActivity) activity).appendLog("I", "voice: onResults len=" + text.length() + " '" + text.replace('\n', ' ').replace('\r', ' ') + "'");
             call("window.__voiceOnResult && window.__voiceOnResult(" + quote(text) + ", true)");
             if (active) {
                 restartLater();
