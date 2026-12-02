@@ -103,8 +103,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-        versionCode 10
-        versionName '1.5.2'
+        versionCode 11
+        versionName '1.5.3'
     }
 """ + signing_block + """
     buildTypes {
@@ -120,6 +120,10 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}
 """
 
 files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf-8"?>
@@ -127,6 +131,8 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <intent>
@@ -153,9 +159,25 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="ru.multitool.fuellog.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>
+"""
+
+files["app/src/main/res/xml/file_paths.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="updates" path="updates/" />
+</paths>
 """
 
 files["app/src/main/res/values/strings.xml"] = """<?xml version="1.0" encoding="utf-8"?>
@@ -218,12 +240,16 @@ public class MainActivity extends Activity {
 
     private static final int REQUEST_PICK_FILE = 8001;
     private static final int REQUEST_SAVE_FILE = 8002;
+    private static final int REQUEST_STORAGE = 8003;
 
     private WebView web;
     private VoiceBridge voice;
     private ValueCallback<Uri[]> fileCallback;
     private byte[] pendingBytes;
     private String pendingName;
+    private byte[] pendingDownloadBytes;
+    private String pendingDownloadName;
+    private String pendingDownloadMime;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -323,12 +349,176 @@ public class MainActivity extends Activity {
         }
     }
 
+    public boolean saveToDownloads(String name, String mime, byte[] bytes) {
+        if (bytes == null) {
+            return false;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            return writeToDownloadsModern(name, mime, bytes);
+        }
+        if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingDownloadBytes = bytes;
+            pendingDownloadName = name;
+            pendingDownloadMime = mime;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_STORAGE);
+                }
+            });
+            return false;
+        }
+        return writeToDownloadsLegacy(name, mime, bytes);
+    }
+
+    private boolean writeToDownloadsModern(String name, String mime, byte[] bytes) {
+        try {
+            String rel = android.os.Environment.DIRECTORY_DOWNLOADS + "/Топливо/";
+            try {
+                getContentResolver().delete(
+                        android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + android.provider.MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                        new String[]{ name, rel });
+            } catch (Exception ignored) {
+            }
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+            cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, rel);
+            Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) {
+                return false;
+            }
+            OutputStream out = getContentResolver().openOutputStream(uri);
+            if (out == null) {
+                return false;
+            }
+            out.write(bytes);
+            out.flush();
+            out.close();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean writeToDownloadsLegacy(String name, String mime, byte[] bytes) {
+        try {
+            java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Топливо");
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            java.io.FileOutputStream out = new java.io.FileOutputStream(new java.io.File(dir, name));
+            out.write(bytes);
+            out.flush();
+            out.close();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_STORAGE) {
+            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED && pendingDownloadBytes != null) {
+                writeToDownloadsLegacy(pendingDownloadName, pendingDownloadMime, pendingDownloadBytes);
+            }
+            pendingDownloadBytes = null;
+            pendingDownloadName = null;
+            pendingDownloadMime = null;
+            return;
+        }
         if (voice != null) {
             voice.onPermissionsResult(requestCode, grantResults);
         }
+    }
+
+    public void printHtml(final String html) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                final WebView view = new WebView(MainActivity.this);
+                view.getSettings().setJavaScriptEnabled(false);
+                view.setWebViewClient(new android.webkit.WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView v, String url) {
+                        try {
+                            android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+                            String job = "Топливо — отчёт";
+                            pm.print(job, v.createPrintDocumentAdapter(job), null);
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "Не удалось открыть печать", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+                view.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+            }
+        });
+    }
+
+    public void installApk(final String url, final String name) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(MainActivity.this, "Скачиваю обновление…", Toast.LENGTH_SHORT).show();
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            java.net.URL u = new java.net.URL(url);
+                            java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
+                            c.setConnectTimeout(15000);
+                            c.setReadTimeout(30000);
+                            c.setInstanceFollowRedirects(true);
+                            c.connect();
+                            if (c.getResponseCode() != 200) {
+                                throw new Exception("http " + c.getResponseCode());
+                            }
+                            java.io.File dir = new java.io.File(getCacheDir(), "updates");
+                            if (!dir.exists()) {
+                                dir.mkdirs();
+                            }
+                            final java.io.File apk = new java.io.File(dir, name == null || name.length() == 0 ? "app-release.apk" : name);
+                            java.io.InputStream in = c.getInputStream();
+                            java.io.FileOutputStream out = new java.io.FileOutputStream(apk);
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = in.read(buf)) > 0) {
+                                out.write(buf, 0, n);
+                            }
+                            out.flush();
+                            out.close();
+                            in.close();
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    try {
+                                        android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                                                MainActivity.this, getPackageName() + ".files", apk);
+                                        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+                                        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+                                        intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                                        startActivity(intent);
+                                    } catch (Exception e) {
+                                        Toast.makeText(MainActivity.this, "Не удалось запустить установщик", Toast.LENGTH_LONG).show();
+                                    }
+                                }
+                            });
+                        } catch (Exception e) {
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    Toast.makeText(MainActivity.this, "Не удалось скачать обновление", Toast.LENGTH_LONG).show();
+                                }
+                            });
+                        }
+                    }
+                }).start();
+            }
+        });
     }
 
     @Override
@@ -398,6 +588,44 @@ public class FilesBridge {
                 activity.startSave(safeName, safeMime, payload);
             }
         });
+    }
+
+    @JavascriptInterface
+    public boolean saveToDownloads(final String name, final String mime, final String base64) {
+        if (base64 == null) {
+            return false;
+        }
+        byte[] bytes;
+        try {
+            bytes = Base64.decode(base64, Base64.DEFAULT);
+        } catch (Exception e) {
+            return false;
+        }
+        final String safeName = (name == null || name.length() == 0) ? "fuel-log.json" : name;
+        final String safeMime = (mime == null || mime.length() == 0) ? "application/octet-stream" : mime;
+        return activity.saveToDownloads(safeName, safeMime, bytes);
+    }
+
+    @JavascriptInterface
+    public void printHtml(final String base64) {
+        if (base64 == null) {
+            return;
+        }
+        String html;
+        try {
+            html = new String(Base64.decode(base64, Base64.DEFAULT), "UTF-8");
+        } catch (Exception e) {
+            return;
+        }
+        activity.printHtml(html);
+    }
+
+    @JavascriptInterface
+    public void downloadAndInstall(final String url, final String name) {
+        if (url == null || url.length() == 0) {
+            return;
+        }
+        activity.installApk(url, name);
     }
 }
 """
