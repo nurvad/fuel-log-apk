@@ -104,8 +104,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-versionCode 17     
-        versionName '1.6.5'
+versionCode 18     
+        versionName '1.6.6'
     }
 """ + signing_block + """
     buildTypes {
@@ -392,6 +392,43 @@ public class MainActivity extends Activity {
         return b.toString();
     }
 
+    public void appendLog(String level, String msg) {
+        try {
+            java.io.File f = new java.io.File(getFilesDir(), "fuellog.log");
+            java.io.FileWriter w = new java.io.FileWriter(f, true);
+            w.write(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
+                    + " [" + level + "] " + msg + "\n");
+            w.flush();
+            w.close();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String readLog() {
+        try {
+            java.io.File f = new java.io.File(getFilesDir(), "fuellog.log");
+            if (!f.exists()) return "";
+            byte[] b = new byte[(int) f.length()];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            int r = in.read(b);
+            in.close();
+            if (r <= 0) return "";
+            String s = new String(b, 0, r, "UTF-8");
+            if (s.length() > 20000) s = s.substring(s.length() - 20000);
+            return s;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void clearLog() {
+        try {
+            java.io.File f = new java.io.File(getFilesDir(), "fuellog.log");
+            if (f.exists()) f.delete();
+        } catch (Exception ignored) {
+        }
+    }
+
     public boolean saveToDownloads(String name, String mime, byte[] bytes) {
         if (bytes == null) {
             return false;
@@ -509,56 +546,79 @@ public class MainActivity extends Activity {
                 new Thread(new Runnable() {
                     @Override
                     public void run() {
+                        java.io.File apk = null;
                         try {
-                            java.net.URL u = new java.net.URL(url);
-                            java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
-                            c.setConnectTimeout(15000);
-                            c.setReadTimeout(30000);
-                            c.setInstanceFollowRedirects(true);
-                            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) fuel-log");
-                            c.connect();
-                            if (c.getResponseCode() != 200) {
-                                throw new Exception("http " + c.getResponseCode());
-                            }
-                            java.io.File dir = new java.io.File(getCacheDir(), "updates");
-                            if (!dir.exists()) {
-                                dir.mkdirs();
-                            }
-                            final java.io.File apk = new java.io.File(dir, name == null || name.length() == 0 ? "app-release.apk" : name);
-                            java.io.InputStream in = c.getInputStream();
-                            java.io.FileOutputStream out = new java.io.FileOutputStream(apk);
-                            byte[] buf = new byte[8192];
-                            int n;
-                            while ((n = in.read(buf)) > 0) {
-                                out.write(buf, 0, n);
-                            }
-                            out.flush();
-                            out.close();
-                            in.close();
-                            runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    try {
-                                        android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
-                                                MainActivity.this, getPackageName() + ".files", apk);
-                                        android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW);
-                                        intent.setDataAndType(uri, "application/vnd.android.package-archive");
-                                        intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                                        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                                        startActivity(intent);
-                                    } catch (Exception e) {
-                                        Toast.makeText(MainActivity.this, "Не удалось запустить установщик", Toast.LENGTH_LONG).show();
-                                    }
+                            String target = url;
+                            for (int hop = 0; hop < 5; hop++) {
+                                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(target).openConnection();
+                                c.setConnectTimeout(20000);
+                                c.setReadTimeout(60000);
+                                c.setInstanceFollowRedirects(false);
+                                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android; nullable) AppleWebKit Mobile");
+                                c.setRequestProperty("Accept", "*/*");
+                                c.connect();
+                                int code = c.getResponseCode();
+                                if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
+                                    target = c.getHeaderField("Location");
+                                    c.disconnect();
+                                    continue;
                                 }
-                            });
+                                if (code != 200) {
+                                    c.disconnect();
+                                    throw new Exception("http " + code + " on " + target);
+                                }
+                                java.io.File dir = new java.io.File(getCacheDir(), "updates");
+                                if (!dir.exists()) dir.mkdirs();
+                                apk = new java.io.File(dir, name == null || name.length() == 0 ? "app-release.apk" : name);
+                                java.io.InputStream in = c.getInputStream();
+                                java.io.FileOutputStream out = new java.io.FileOutputStream(apk);
+                                byte[] buf = new byte[16384];
+                                int n, total = 0;
+                                while ((n = in.read(buf)) > 0) {
+                                    out.write(buf, 0, n);
+                                    total += n;
+                                }
+                                out.flush();
+                                out.close();
+                                in.close();
+                                c.disconnect();
+                                appendLog("I", "installApk: downloaded " + total + " bytes from " + target);
+                                break;
+                            }
                         } catch (Exception e) {
+                            final String em = e == null ? "null" : (e.getMessage() == null ? e.toString() : e.getMessage());
+                            appendLog("E", "installApk: " + em);
                             runOnUiThread(new Runnable() {
                                 @Override
                                 public void run() {
                                     Toast.makeText(MainActivity.this, "Не удалось скачать обновление", Toast.LENGTH_LONG).show();
                                 }
                             });
+                            return;
                         }
+                        if (apk == null) {
+                            appendLog("E", "installApk: no redirect resolved");
+                            return;
+                        }
+                        final java.io.File fapk = apk;
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                try {
+                                    android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                                            MainActivity.this, getPackageName() + ".files", fapk);
+                                    android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW);
+                                    intent.setDataAndType(uri, "application/vnd.android.package-archive");
+                                    intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                                    startActivity(intent);
+                                } catch (Exception e) {
+                                    String em = e == null ? "null" : (e.getMessage() == null ? e.toString() : e.getMessage());
+                                    appendLog("E", "installApk-open: " + em);
+                                    Toast.makeText(MainActivity.this, "Не удалось запустить установщик", Toast.LENGTH_LONG).show();
+                                }
+                            }
+                        });
                     }
                 }).start();
             }
@@ -744,6 +804,22 @@ public class FilesBridge {
             return;
         }
         activity.installApk(url, name, token);
+    }
+
+    @JavascriptInterface
+    public void log(final String level, final String msg) {
+        activity.appendLog(level == null ? "I" : level, msg == null ? "" : msg);
+    }
+
+    @JavascriptInterface
+    public String getLog() {
+        String t = activity.readLog();
+        return t == null ? "" : t;
+    }
+
+    @JavascriptInterface
+    public void clearLog() {
+        activity.clearLog();
     }
 }
 """
