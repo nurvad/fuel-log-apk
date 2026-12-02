@@ -485,14 +485,14 @@ function openSettings(){
   FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup();
   FL.el("changelog").innerHTML = FL.CHANGELOG.map(function(g, i){
     var open = i === 0 ? " open" : "";
-    return '<div class="changelog-group' + open + '" id="clg-' + i + '">' +
+    return '<li class="changelog-group' + open + '" id="clg-' + i + '">' +
       '<button type="button" class="changelog-group-title" aria-expanded="' + (i === 0 ? "true" : "false") + '" onclick="FL.toggleChangelog(' + i + ')">' +
       '<span class="changelog-toggle">' + (i === 0 ? "−" : "+") + "</span>" +
-      "Версия " + FL.esc(g.version) +
+      'Версия ' + FL.esc(g.version) +
       (g.date ? ' <span class="changelog-date">' + FL.esc(g.date) + "</span>" : "") +
       "</button>" +
       '<ul class="changelog-body">' + (g.items || []).map(function(x){ return "<li>" + FL.esc(x) + "</li>"; }).join("") + "</ul>" +
-      "</div>";
+      "</li>";
   }).join("");
   FL.toggleChangelog = function(i){
     var g = FL.el("clg-" + i);
@@ -510,6 +510,22 @@ function openSettings(){
       if(t) t.setAttribute("aria-expanded", "true");
     }
   };
+  var rootBtn = FL.el("changelogRootBtn");
+  var rootBody = FL.el("changelogRootBody");
+  if(rootBtn && rootBody){
+    FL.el("changelogRootBtn").addEventListener("click", function(){
+      var open = rootBody.classList.contains("open");
+      if(open){
+        rootBody.classList.remove("open");
+        rootBtn.setAttribute("aria-expanded", "false");
+        rootBtn.querySelector(".changelog-toggle").textContent = "+";
+      }else{
+        rootBody.classList.add("open");
+        rootBtn.setAttribute("aria-expanded", "true");
+        rootBtn.querySelector(".changelog-toggle").textContent = "−";
+      }
+    });
+  }
   FL.el("settingsScreen").hidden = false;
 }
 function closeSettings(){ FL.el("settingsScreen").hidden = true; }
@@ -598,13 +614,15 @@ function checkUpdate(){
       var latest = lines[0] || "";
       var apkUrl = lines[1] || "";
       if(!latest){ done("В файле обновления нет версии"); return; }
-      if(FL.report.compareVersions(latest, FL.APP_VERSION) <= 0){ done("У вас последняя версия " + FL.APP_VERSION); return; }
+      if(FL.report.compareVersions(latest, FL.APP_VERSION) <= 0){ FL.log && FL.log("I", "checkUpdate: already latest (" + latest + ")"); done("У вас последняя версия " + FL.APP_VERSION); return; }
       FL.el("updateText").textContent = "Доступна версия " + latest + " (у вас " + FL.APP_VERSION + ").";
       FL.el("updateInstall").dataset.url = apkUrl;
       var d = FL.el("updateDialog");
       if(d.showModal) d.showModal(); else d.setAttribute("open", "");
       if(btn) btn.disabled = false;
+      FL.log && FL.log("I", "checkUpdate: found " + latest + " at " + apkUrl);
     }catch(e){
+      FL.log && FL.log("E", "checkUpdate-finish: " + e);
       done("Не удалось проверить обновление");
     }
   };
@@ -612,12 +630,13 @@ function checkUpdate(){
   if(window.AndroidFiles && typeof window.AndroidFiles.fetchText === "function"){
     try{
       window.__fuLogCheck = function(text, err){
-        if(err || text === null){ done("Не удалось проверить обновление"); return; }
+        FL.log && FL.log("I", "checkUpdate: native callback err=" + err + " textLen=" + (text ? text.length : 0));
+        if(err || text === null){ FL.log && FL.log("E", "checkUpdate: native error '" + err + "'"); done("Не удалось проверить обновление"); return; }
         finish(text);
       };
       window.AndroidFiles.fetchText("__fuLogCheck", FL.UPDATE_INFO_URL, FL.UPDATE_TOKEN || "");
       return;
-    }catch(e){}
+    }catch(e){ FL.log && FL.log("E", "checkUpdate-native-exc: " + e); }
   }
 
   var ctrl = window.AbortController ? new AbortController() : null;
@@ -627,18 +646,19 @@ function checkUpdate(){
   fetch(FL.UPDATE_INFO_URL + "?t=" + Date.now(), opts)
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.text(); })
     .then(function(txt){ clearTimeout(timer); finish(txt); })
-    .catch(function(){ clearTimeout(timer); done("Не удалось проверить обновление"); });
+    .catch(function(err){ clearTimeout(timer); FL.log && FL.log("E", "checkUpdate-js-fetch: " + err); done("Не удалось проверить обновление"); });
 }
 function installUpdate(){
   var url = FL.el("updateInstall").dataset.url;
-  if(!url){ FL.toast("Ссылка на APK не найдена"); return; }
+  if(!url){ FL.log && FL.log("W", "installUpdate: no apk url"); FL.toast("Ссылка на APK не найдена"); return; }
+  FL.log && FL.log("I", "installUpdate: requesting download of " + url);
   if(window.AndroidFiles && typeof window.AndroidFiles.downloadAndInstall === "function"){
     try{
       window.AndroidFiles.downloadAndInstall(url, "app-release.apk", FL.UPDATE_TOKEN || "");
       FL.el("updateDialog").close();
       FL.toast("Скачиваю обновление…");
       return;
-    }catch(err){}
+    }catch(err){ FL.log && FL.log("E", "installUpdate native exc: " + err); }
   }
   try{ window.open(url, "_blank"); }catch(err){ FL.toast("Откройте ссылку на телефоне"); }
 }
@@ -1038,15 +1058,15 @@ function bindEvents(){
   FL.el("btnShowLog").addEventListener("click", function(){
     if(window.AndroidFiles && typeof window.AndroidFiles.getLog === "function"){
       var t = window.AndroidFiles.getLog();
-      if(!t) t = "Логов пока нет.";
-      var d = FL.el("updateDialog");
-      FL.el("updateText").textContent = t;
-      try{ if(d.showModal) d.showModal(); else d.setAttribute("open", ""); }catch(err){}
-      FL.toast("Лог загружен");
+      var txt = FL.el("logText");
+      txt.textContent = (t && t.trim()) ? t : "Логов пока нет.";
+      var d = FL.el("logDialog");
+      if(d && d.showModal) d.showModal();
     }else{
       FL.toast("Логи доступны в Android-приложении");
     }
   });
+  FL.el("logClose").addEventListener("click", function(){ FL.el("logDialog").close(); });
   FL.el("onboardRestore").addEventListener("click", function(){
     dropDemo();
     markOnboarded();
