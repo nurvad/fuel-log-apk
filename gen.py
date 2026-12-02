@@ -396,7 +396,7 @@ public class MainActivity extends Activity {
         try {
             java.io.File f = new java.io.File(getFilesDir(), "fuellog.log");
             java.io.FileWriter w = new java.io.FileWriter(f, true);
-            w.write(java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
+            w.write(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
                     + " [" + level + "] " + msg + "\n");
             w.flush();
             w.close();
