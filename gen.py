@@ -89,6 +89,7 @@ files["build.gradle"] = """plugins {
 
 files["gradle.properties"] = """org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
 android.nonTransitiveRClass=true
+android.useAndroidX=true
 """
 
 files["app/build.gradle"] = """plugins {
