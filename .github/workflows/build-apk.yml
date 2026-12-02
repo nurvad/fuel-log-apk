@@ -5,9 +5,6 @@ on:
   push:
     branches: [ main, master ]
 
-permissions:
-  contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,22 +23,10 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Resolve version
-        run: |
-          VER=$(grep -oP "FL\.APP_VERSION\s*=\s*\"\K[^\"]+" js/config.js | head -1)
-          echo "version=$VER" >> "$GITHUB_ENV"
-          echo "Resolved app version: $VER"
-
       - name: Generate project
+        run: python3 gen.py
         env:
-          FUEL_LOG_TOKEN: ${{ secrets.FUEL_LOG_TOKEN }}
-        run: |
-          if [ -n "$FUEL_LOG_TOKEN" ]; then
-            echo "FUEL_LOG_TOKEN provided via secret"
-          else
-            echo "FUEL_LOG_TOKEN not set — building without update token"
-          fi
-          python3 gen.py
+          FUEL_LOG_TOKEN: ${{ secrets.FUEL_LOG_UPDATE_TOKEN }}
 
       - name: Build release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
@@ -53,19 +38,13 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
-      - name: Upload signing key
-        if: hashFiles('signing.b64') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: signing-key
-          path: signing.b64
-
-      - name: Create / update release with APK
+      - name: Publish Release v1.6.1
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.version }}
-          name: v${{ env.version }}
+          tag_name: v1.6.1
+          name: v1.6.1
+          body: |
+            Топливо 1.6.1
+            - Исправлена проверка обновлений (запрос идёт напрямую, не блокируется браузером)
+            - Надёжный импорт резервной копии JSON
           files: app/build/outputs/apk/release/app-release.apk
-          draft: false
-          prerelease: false
-          fail_on_unmatched_files: true
