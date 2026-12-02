@@ -60,9 +60,10 @@ function stopVoice(err){
   if(nativeVoice){ try{ nativeVoice.stop(); }catch(e){} }
   else if(rec){ try{ rec.stop(); }catch(e){} }
   setTimeout(function(){ finishing = false; }, 300);
-  if(err){ FL.toast && FL.toast(err); return; }
+  if(err){ FL.log && FL.log("E", "voice: stopVoice error " + err); FL.toast && FL.toast(err); return; }
   var text = voiceFinal.trim();
-  if(!text){ FL.toast && FL.toast("Ничего не расслышал"); return; }
+  if(!text){ FL.log && FL.log("W", "voice: stopVoice empty result"); FL.toast && FL.toast("Ничего не расслышал"); return; }
+  FL.log && FL.log("I", "voice: recognized '" + text + "'");
   FL.applyVoice && FL.applyVoice(text);
 }
 function speakText(text){
@@ -100,9 +101,10 @@ function voiceReminders(){
 }
 function applyVoice(text){
   var low = String(text).toLowerCase();
-  if(/сколько.*(потрат|расход|стоил)|отч[её]т|сводк/.test(low)){ voiceSummary(); return; }
-  if(/когда.*(масло|техобслуж|страховк|налог|замен)|напомин/.test(low)){ voiceReminders(); return; }
+  if(/сколько.*(потрат|расход|стоил)|отч[её]т|сводк/.test(low)){ FL.log && FL.log("I", "voice: command summary"); voiceSummary(); return; }
+  if(/когда.*(масло|техобслуж|страховк|налог|замен)|напомин/.test(low)){ FL.log && FL.log("I", "voice: command reminders"); voiceReminders(); return; }
   var p = FL.parse.parseFill(text);
+  FL.log && FL.log("I", "voice: parsed {" + "odo=" + p.odo + ", vol=" + p.vol + ", cost=" + p.cost + ", ppl=" + p.ppl + ", fuel=" + p.fuel + ", full=" + p.full + "}");
   var odo = p.odo;
   var ppl = p.ppl !== null ? p.ppl : (p.vol ? (p.cost !== null ? p.cost / p.vol : null) : null);
   if(odo !== null || p.vol !== null){
@@ -113,22 +115,26 @@ function applyVoice(text){
       ppl: ppl,
       full: p.full === null ? true : p.full
     });
+    FL.log && FL.log("I", "voice: wizard opened with odo=" + odo + " vol=" + p.vol + " ppl=" + ppl + " fuel=" + (p.fuel || FL.lastFuel() || "АИ-95"));
     FL.toast && FL.toast("Проверьте данные и нажмите «Сохранить»");
   }else{
     FL.openWizard && FL.openWizard({});
+    FL.log && FL.log("W", "voice: nothing parsed, wizard opened empty");
     FL.toast && FL.toast("Не разобрал фразу — заполните вручную");
   }
 }
 
-window.__voiceOnStart = function(){ listening = true; };
+window.__voiceOnStart = function(){ FL.log && FL.log("I", "voice: native started"); listening = true; };
 window.__voiceOnResult = function(text, isFinal){
   text = text || "";
   if(isFinal) voiceFinal += text + " ";
+  FL.log && FL.log("I", "voice: native result final=" + !!isFinal + " '" + text + "'");
   setRecText((voiceFinal + (isFinal ? "" : text)).trim());
 };
-window.__voiceOnEnd = function(){ stopVoice(); };
+window.__voiceOnEnd = function(){ FL.log && FL.log("I", "voice: native end"); stopVoice(); };
 window.__voiceOnError = function(code){
   if(code === "6" || code === "7" || code === "8"){ return; }
+  FL.log && FL.log("E", "voice: native error code=" + code);
   stopVoice(FL.VOICE_ERRORS[String(code)] || "Распознавание не сработало");
 };
 
@@ -142,3 +148,4 @@ FL.voice = {
 };
 FL.startVoice = startVoice;
 FL.stopVoice = stopVoice;
+FL.applyVoice = applyVoice;
