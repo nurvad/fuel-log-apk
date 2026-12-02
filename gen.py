@@ -104,8 +104,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-versionCode 18     
-        versionName '1.6.6'
+versionCode 19     
+        versionName '1.6.7'
     }
 """ + signing_block + """
     buildTypes {
@@ -670,6 +670,7 @@ public class FilesBridge {
         if (callback == null || callback.length() == 0 || url == null || url.length() == 0) {
             return;
         }
+        appendLog("I", "fetchText: GET " + url);
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -693,11 +694,14 @@ public class FilesBridge {
                     if (in != null) in.close();
                     if (code < 200 || code >= 300) {
                         err = "http " + code;
+                        appendLog("E", "fetchText: " + err + " for " + url);
                     } else {
                         res = new String(out.toByteArray(), "UTF-8");
+                        appendLog("I", "fetchText: ok " + res.length() + " bytes for " + url);
                     }
                 } catch (Exception e) {
                     err = e.getMessage();
+                    appendLog("E", "fetchText: " + err + " for " + url);
                 }
                 final String fRes = res, fErr = err;
                 activity.runOnUiThread(new Runnable() {
