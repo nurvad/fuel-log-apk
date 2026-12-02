@@ -1,0 +1,2 @@
+1.6.0
+https://raw.githubusercontent.com/nurvad/fuel-log-apk/main/fuel-log-1.6.0.apk
