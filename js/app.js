@@ -424,6 +424,7 @@ function renderAll(){
   renderReminderBanner();
 }
 function commit(){
+  FL.log && FL.log("I", "commit: saving " + FL.entries.length + " entries, vehicle=" + FL.vehicle.id);
   FL.store.saveState();
   renderAll();
   FL.report.autoBackup();
@@ -570,6 +571,7 @@ function saveEntry(entry){
   for(var i = 0; i < a.rows.length; i++) if(a.rows[i].e.id === entry.id) row = a.rows[i];
   var parts = [FL.fmt(entry.vol, 1) + " л " + entry.fuel];
   if(row && row.l100 !== null) parts.push(FL.fmt(row.l100, 2) + " л/100 км");
+  FL.log && FL.log("I", "saveEntry: OK id=" + entry.id + " vol=" + entry.vol + " fuel=" + entry.fuel + " odo=" + entry.odo + ", total=" + FL.entries.length);
   FL.toast("Записано · " + parts.join(" · "));
   if(entry.vol > FL.analyze.maxTank() + 0.5){
     setTimeout(function(){ FL.toast("Объём больше бака (" + FL.fmt(FL.analyze.maxTank(), 0) + " л) — проверьте цифры"); }, 2900);
@@ -768,24 +770,28 @@ function wizNext(){
   var d = wiz.data, s = wiz.step;
   if(s === 0){
     var v = parseFloat((FL.el("wizInput") || {}).value);
-    if(!isFinite(v) || v <= 0){ FL.toast("Введите пробег"); return; }
-    if(FL.analyze.maxOdoValue() !== null && v < FL.analyze.maxOdoValue()){ FL.toast("Пробег меньше прошлого (" + FL.fmt(FL.analyze.maxOdoValue()) + " км)"); return; }
+    if(!isFinite(v) || v <= 0){ FL.log && FL.log("W", "wizard: step0 invalid odo '" + ((FL.el("wizInput") || {}).value) + "'"); FL.toast("Введите пробег"); return; }
+    if(FL.analyze.maxOdoValue() !== null && v < FL.analyze.maxOdoValue()){ FL.log && FL.log("W", "wizard: odo " + v + " < last " + FL.analyze.maxOdoValue()); FL.toast("Пробег меньше прошлого (" + FL.fmt(FL.analyze.maxOdoValue()) + " км)"); return; }
     var jump = FL.analyze.maxOdoValue() !== null ? v - FL.analyze.maxOdoValue() : 0;
     if(jump > 3000 && !wiz.odoOk){
       wiz.odoOk = true;
+      FL.log && FL.log("W", "wizard: big odo jump " + jump + " km, needs confirm");
       FL.toast("С прошлой заправки " + FL.fmt(jump) + " км — нажмите «Далее» ещё раз, если так и есть");
       return;
     }
     wiz.odoOk = false;
     d.odo = v;
+    FL.log && FL.log("I", "wizard: step0 odo=" + v);
   }else if(s === 1){
     var vol = parseFloat((FL.el("wizInput") || {}).value);
-    if(!isFinite(vol) || vol <= 0){ FL.toast("Введите литры"); return; }
+    if(!isFinite(vol) || vol <= 0){ FL.log && FL.log("W", "wizard: step1 invalid vol"); FL.toast("Введите литры"); return; }
     d.vol = vol;
+    FL.log && FL.log("I", "wizard: step1 vol=" + vol);
   }else if(s === 3){
     var ppl = parseFloat((FL.el("wizInput") || {}).value);
-    if(!isFinite(ppl) || ppl <= 0){ FL.toast("Введите цену за литр"); return; }
+    if(!isFinite(ppl) || ppl <= 0){ FL.log && FL.log("W", "wizard: step3 invalid ppl"); FL.toast("Введите цену за литр"); return; }
     d.ppl = ppl;
+    FL.log && FL.log("I", "wizard: step3 ppl=" + ppl);
   }
   if(s < 4){ wiz.step++; renderWizard(); return; }
   FL.saveEntry && FL.saveEntry({
@@ -798,6 +804,7 @@ function wizNext(){
     cost: Math.round(d.ppl * d.vol * 100) / 100,
     photo: FL.store.sanitizePhoto(d.photo)
   });
+  FL.log && FL.log("I", "wizard: SAVED odo=" + d.odo + " vol=" + d.vol + " fuel=" + d.fuel + " full=" + d.full + " ppl=" + d.ppl);
   closeWizard();
 }
 
