@@ -1022,9 +1022,12 @@ function bindEvents(){
     FL.toast("Добавляйте заправки кнопкой «+»");
   });
   FL.el("btnReset").addEventListener("click", function(){
-    if(!FL.entries.length) return;
-    if(confirm("Удалить все " + FL.entries.length + " записей? Действие необратимо.")){
+    var total = FL.entries.length + FL.expenses.length + FL.reminders.length;
+    if(!total) return;
+    if(confirm("Удалить все " + total + " записей, расходов и напоминаний? Действие необратимо.")){
       FL.entries = [];
+      FL.expenses = [];
+      FL.reminders = [];
       commit();
       closeSettings();
       FL.toast("Все записи удалены");
