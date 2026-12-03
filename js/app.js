@@ -1141,6 +1141,13 @@ function bindEvents(){
     if(!txt){ FL.toast("Логов пока нет"); return; }
     shareText("Лог топливо", txt);
   });
+  FL.el("logClear").addEventListener("click", function(){
+    if(window.AndroidFiles && typeof window.AndroidFiles.clearLog === "function"){
+      window.AndroidFiles.clearLog();
+    }
+    FL.el("logText").textContent = "Логов пока нет.";
+    FL.toast("Лог очищен");
+  });
   FL.el("onboardRestore").addEventListener("click", function(){
     dropDemo();
     markOnboarded();

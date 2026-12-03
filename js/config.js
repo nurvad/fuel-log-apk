@@ -47,8 +47,16 @@ FL.ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-100"];
 
-FL.APP_VERSION = "1.6.9";
+FL.APP_VERSION = "1.7.0";
 FL.CHANGELOG = [
+  {
+    version: "1.7.0",
+    date: "2026-12-03",
+    items: [
+      "«Что нового»: убрана точка перед значком раскрытия версии (+/−)",
+      "Лог телефона: добавлена кнопка «Очистить», чтобы сбросить поле лога"
+    ]
+  },
   {
     version: "1.6.9",
     date: "2026-12-03",
