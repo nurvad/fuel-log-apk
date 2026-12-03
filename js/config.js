@@ -47,8 +47,15 @@ FL.ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-100"];
 
-FL.APP_VERSION = "1.7.0";
+FL.APP_VERSION = "1.7.1";
 FL.CHANGELOG = [
+  {
+    version: "1.7.1",
+    date: "2026-12-03",
+    items: [
+      "Исправлен импорт: файл больше не обрабатывается дважды, поэтому статус «добавлено / уже было» теперь корректен"
+    ]
+  },
   {
     version: "1.7.0",
     date: "2026-12-03",

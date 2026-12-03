@@ -1180,6 +1180,9 @@ function bindEvents(){
   FL.el("fileImport").addEventListener("change", function(ev){
     var file = ev.target.files && ev.target.files[0];
     if(!file) return;
+    var now = Date.now();
+    if(window.__importGuard && now - window.__importGuard < 1500){ ev.target.value = ""; return; }
+    window.__importGuard = now;
     var reader = new FileReader();
     reader.onload = function(){
       try{ importTextFile(String(reader.result)); }catch(err){ FL.toast("Не получилось прочитать файл — нужен JSON из этого приложения"); }
@@ -1188,6 +1191,9 @@ function bindEvents(){
     reader.readAsText(file, "utf-8");
   });
   window.__fuLogImportText = function(text){
+    var now = Date.now();
+    if(window.__importGuard && now - window.__importGuard < 1500){ FL.log && FL.log("D", "import: duplicate native import skipped"); return; }
+    window.__importGuard = now;
     try{ importTextFile(String(text)); }catch(err){ FL.toast("Не получилось прочитать файл — нужен JSON из этого приложения"); }
   };
   function importTextFile(text){
