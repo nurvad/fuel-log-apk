@@ -41,13 +41,12 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
-      - name: Publish Release v1.7.0
+- name: Publish Release v1.7.1
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.7.0
-          name: v1.7.0
+          tag_name: v1.7.1
+          name: v1.7.1
           body: |
-            Топливо 1.7.0
-            - «Что нового»: убрана точка перед значком раскрытия (+/−)
-            - Лог телефона: добавлена кнопка «Очистить» для сброса поля лога
+            Топливо 1.7.1
+            - Исправлен импорт: файл больше не обрабатывается дважды, поэтому статус «добавлено / уже было» теперь корректен
           files: app/build/outputs/apk/release/app-release.apk
