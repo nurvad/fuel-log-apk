@@ -35,27 +35,6 @@ function backupPayload(){
 function exportJSON(){
   download("fuel-log.json", backupPayload());
 }
-function csvText(){
-  var a = FL.analyze.analyze();
-  var rows = a.rows.slice();
-  var head = ["Дата","Авто","Пробег, км","Литры","Топливо","Полный бак","Цена, ₽/л","Сумма, ₽","Расход, л/100 км"];
-  var lines = [head.join(";")];
-  rows.forEach(function(r){
-    var e = r.e;
-    var ppl = e.cost !== null ? e.cost / e.vol : null;
-    lines.push([
-      FL.dateFull(e.date), FL.store.vehicleLabel(FL.vehicle), e.odo === null ? "" : e.odo, String(e.vol).replace(".", ","), e.fuel,
-      e.full ? "да" : "нет",
-      ppl === null ? "" : String(r1(ppl)).replace(".", ","),
-      e.cost === null ? "" : String(r1(e.cost)).replace(".", ","),
-      r.l100 === null ? "" : String(r1(r.l100)).replace(".", ",")
-    ].join(";"));
-  });
-  return "\ufeff" + lines.join("\r\n");
-}
-function exportCSV(){
-  download("fuel-log.csv", csvText(), "text/csv;charset=utf-8");
-}
 function canAutoBackup(){
   return !!(window.AndroidFiles && typeof window.AndroidFiles.saveToDownloads === "function");
 }
@@ -71,8 +50,7 @@ function autoBackup(force){
     var stamp = FL.dateStamp(new Date());
     if(!force && localStorage.getItem("fuel-log.lastBackup") === stamp) return;
     var okJson = writeToDownloads("fuel-log-" + stamp + ".json", backupPayload(), "application/json");
-    var okCsv = writeToDownloads("fuel-log-" + stamp + ".csv", csvText(), "text/csv");
-    if(okJson || okCsv){
+    if(okJson){
       localStorage.setItem("fuel-log.lastBackup", stamp);
       FL.toast && FL.toast("Копия сохранена в Downloads");
     }
@@ -164,8 +142,6 @@ function compareVersions(a, b){
 }
 FL.report = {
   exportJSON: exportJSON,
-  exportCSV: exportCSV,
-  csvText: csvText,
   autoBackup: autoBackup,
   canAutoBackup: canAutoBackup,
   printReport: printReport,
