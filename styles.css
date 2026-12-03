@@ -51,8 +51,6 @@ input,select,textarea{font:inherit;color:inherit}
 .ghost:hover{background:#f2f4ec;border-color:#c6ccbd}
 .ghost.danger:hover{color:var(--danger);border-color:#e0bdb8;background:#fbf0ee}
 .ghost svg{width:14px;height:14px}
-.file-btn{position:relative;overflow:hidden}
-.file-btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 
 .banner{
   display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;
