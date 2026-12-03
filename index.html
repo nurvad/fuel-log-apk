@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem("fuel-log.theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}</script>
 <title>Топливо — журнал заправок</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -38,10 +39,6 @@
         Сроки
       </button>
       <button class="ghost" id="btnHelp" type="button">Как писать</button>
-      <button class="ghost" id="btnExport" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
-        JSON
-      </button>
       <button class="ghost gear" id="btnSettings" type="button" aria-label="Настройки приложения">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
       </button>
@@ -213,6 +210,13 @@
   <div class="screen-body">
     <section class="set-block">
       <h3>Приложение</h3>
+      <div class="set-row"><span>Тема</span>
+        <select id="themeSelect">
+          <option value="auto">Как в системе</option>
+          <option value="light">Светлая</option>
+          <option value="dark">Тёмная</option>
+        </select>
+      </div>
       <div class="set-row"><span>Версия</span><b id="appVersion">1.3</b></div>
       <button class="primary wide" type="button" id="btnUpdate">Проверить обновление</button>
       <p class="set-note">Приложение проверит последнюю версию и предложит скачать APK, если она новее.</p>
@@ -246,8 +250,7 @@
       <button class="ghost wide" type="button" id="btnBackupNow">Сохранить копию сейчас</button>
       <button class="ghost wide" type="button" id="btnImport">Импорт JSON</button>
       <button class="ghost wide" type="button" id="btnShowLog">Лог телефона</button>
-      <input type="file" id="fileImport" accept=".json,application/json" aria-label="Файл JSON для импорта" hidden>
-      <button class="ghost wide" type="button" id="btnCsv">Экспорт CSV</button>
+      <input type="file" id="fileImport" accept=".json,application/json,.txt,text/plain" aria-label="Файл резервной копии для импорта" hidden>
       <button class="ghost wide" type="button" id="btnUndo">Отменить последнюю запись</button>
       <button class="ghost wide danger" type="button" id="btnReset">Сбросить всё</button>
     </section>
@@ -420,8 +423,10 @@
   <div class="dialog-body">
     <h3 id="logTitle">Лог телефона</h3>
     <pre class="log-view" id="logText"></pre>
-    <div class="dialog-actions">
-      <button type="button" class="ghost" id="logClose">Закрыть</button>
+    <div class="dialog-actions log-actions">
+      <button type="button" class="ghost" id="logCopy">Скопировать</button>
+      <button type="button" class="ghost" id="logShare">Поделиться</button>
+      <button type="button" class="primary" id="logClose">Закрыть</button>
     </div>
   </div>
 </dialog>

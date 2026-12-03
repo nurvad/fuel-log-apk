@@ -393,26 +393,41 @@ tbody tr:last-child td{border-bottom:0}
 .changelog .changelog-group.open .changelog-body{display:flex}
 .wide{width:100%;justify-content:center;margin-bottom:8px}
 .log-view{font-family:monospace;font-size:11px;line-height:1.4;white-space:pre-wrap;word-break:break-all;background:var(--surface);border:1px solid var(--line-2);border-radius:8px;padding:10px;max-height:50vh;overflow:auto;margin:0 0 12px;color:var(--ink-2)}
+.log-actions{flex-wrap:wrap}
 .set-note{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
 @media (max-width:1023px){
   .shell{padding:14px 14px 96px}
   .chat{position:static;max-height:none}
 }
+:root[data-theme="dark"]{
+  --bg:#0d100d; --grid:#141914; --surface:#151a15; --ink:#eef2ea; --ink-2:#cfd6cf;
+  --muted:#8e9a90; --line:#262d26; --line-2:#1e241e; --accent:#3fbf85; --accent-2:#63d9a3;
+  --accent-soft:#1a2b22; --amber:#f0a92a; --amber-soft:#2a2214; --danger:#e2705f;
+  --dark:#0a0d0a; --chart:#54d59a;
+}
+:root[data-theme="dark"] .tankbar{background:rgba(255,255,255,.10)}
+:root[data-theme="dark"] .chart .grid{stroke:#222a22}
+:root[data-theme="dark"] .chart .axis,:root[data-theme="dark"] .chart .xl{fill:#7f8c81}
+:root[data-theme="dark"] .msg.bot{background:#1a201a;border-color:#242b24}
+:root[data-theme="dark"] .dialog{background:var(--surface)}
+:root[data-theme="dark"] .dialog input,:root[data-theme="dark"] .dialog select{background:#11160f}
+:root[data-theme="dark"] .set-row select{background:#11160f;color:var(--ink)}
+:root[data-theme="dark"] .hero{border-color:#000;background:linear-gradient(160deg,#11180f 0%,#0a0f0a 62%,#101a12 100%)}
 @media (prefers-color-scheme: dark){
-  :root{
+  :root:not([data-theme="light"]){
     --bg:#0d100d; --grid:#141914; --surface:#151a15; --ink:#eef2ea; --ink-2:#cfd6cf;
     --muted:#8e9a90; --line:#262d26; --line-2:#1e241e; --accent:#3fbf85; --accent-2:#63d9a3;
     --accent-soft:#1a2b22; --amber:#f0a92a; --amber-soft:#2a2214; --danger:#e2705f;
     --dark:#0a0d0a; --chart:#54d59a;
   }
-  .tankbar{background:rgba(255,255,255,.10)}
-  .chart .grid{stroke:#222a22}
-  .chart .axis,.chart .xl{fill:#7f8c81}
-  .msg.bot{background:#1a201a;border-color:#242b24}
-  .dialog{background:var(--surface)}
-  .dialog input,.dialog select{background:#11160f}
-  .set-row select{background:#11160f;color:var(--ink)}
-  .hero{border-color:#000;background:linear-gradient(160deg,#11180f 0%,#0a0f0a 62%,#101a12 100%)}
+  :root:not([data-theme="light"]) .tankbar{background:rgba(255,255,255,.10)}
+  :root:not([data-theme="light"]) .chart .grid{stroke:#222a22}
+  :root:not([data-theme="light"]) .chart .axis,:root:not([data-theme="light"]) .chart .xl{fill:#7f8c81}
+  :root:not([data-theme="light"]) .msg.bot{background:#1a201a;border-color:#242b24}
+  :root:not([data-theme="light"]) .dialog{background:var(--surface)}
+  :root:not([data-theme="light"]) .dialog input,:root:not([data-theme="light"]) .dialog select{background:#11160f}
+  :root:not([data-theme="light"]) .set-row select{background:#11160f;color:var(--ink)}
+  :root:not([data-theme="light"]) .hero{border-color:#000;background:linear-gradient(160deg,#11180f 0%,#0a0f0a 62%,#101a12 100%)}
 }
 
 .thumb{width:34px;height:34px;object-fit:cover;border-radius:6px;cursor:pointer;vertical-align:middle;margin-right:6px;border:1px solid var(--line)}

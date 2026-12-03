@@ -104,8 +104,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-versionCode 19     
-        versionName '1.6.7'
+versionCode 20     
+        versionName '1.6.8'
     }
 """ + signing_block + """
     buildTypes {
@@ -786,6 +786,18 @@ public class FilesBridge {
         final String safeName = (name == null || name.length() == 0) ? "fuel-log.json" : name;
         final String safeMime = (mime == null || mime.length() == 0) ? "application/octet-stream" : mime;
         return activity.saveToDownloads(safeName, safeMime, bytes);
+    }
+
+    @JavascriptInterface
+    public void shareText(final String title, final String text) {
+        try {
+            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+            send.setType("text/plain");
+            if (title != null) send.putExtra(android.content.Intent.EXTRA_TITLE, title);
+            if (text != null) send.putExtra(android.content.Intent.EXTRA_TEXT, text);
+            activity.startActivity(Intent.createChooser(send, title == null ? "Поделиться" : title));
+        } catch (Exception ignored) {
+        }
     }
 
     @JavascriptInterface
