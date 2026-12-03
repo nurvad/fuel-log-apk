@@ -61,8 +61,9 @@ function mergeThousands(t){
   var prev;
   do{
     prev = t;
-    t = t.replace(/(?<![\d.,])(\d{1,3})[ \u2009](\d{3})(?![\d.,])/g, "$1$2");
-    t = t.replace(/(?<![\d.,])(\d{1,3})[,.](\d{3})(?![\d.,])/g, "$1$2");
+    t = t.replace(/(?<![\d.,-])(\d{1,3})[ \u2009](\d{3})(?![\d.,-])/g, "$1$2");
+    t = t.replace(/(?<![\d.,-])(\d{1,3})[,.](\d{3})(?![\d.,-])/g, "$1$2");
+    t = t.replace(/(?<![\d.,])(\d{1,3})-(\d{3})(?![\d.,])/g, "$1$2");
   }while(t !== prev);
   return t;
 }
@@ -89,10 +90,10 @@ function parseDateText(text, now){
 
 function speakFuelNames(t){
   return t
-    .replace(/девяносто[\s-]*(пят\w*|пять)\b/g, "аи-95")
-    .replace(/девяносто[\s-]*(восьм\w*)\b/g, "аи-98")
-    .replace(/девяносто[\s-]*(втор\w*)\b/g, "аи-92")
-    .replace(/(\bаи[\s-]*)?сот\w*\b/g, "аи-100");
+    .replace(/девяносто[\s-]*(пят[а-я]*|пять)(?![а-я])/g, "аи-95")
+    .replace(/девяносто[\s-]*(восьм[а-я]*)(?![а-я])/g, "аи-98")
+    .replace(/девяносто[\s-]*(втор[а-я]*)(?![а-я])/g, "аи-92")
+    .replace(/(\bаи[\s-]*)?сот[а-я]*\b/g, "аи-100");
 }
 
 function parseFill(raw){
@@ -120,7 +121,7 @@ function parseFill(raw){
     var before = text.slice(Math.max(0, m.index - 18), m.index);
     var role = null;
     if(/^за\s+литр|^₽\s*\/\s*л|^р\s*\/\s*л|^\/\s*л/.test(after)) role = "ppl";
-    else if(/^(л|литр|литра|литров|л\.)(?![а-я])/.test(after)) role = "vol";
+    else if(/^(л|литр|литра|литров|л\.)(?![а-я])/.test(after) && val <= 200) role = "vol";
     else if(/^(р|руб|руб\.|рублей|рубля|₽)(?![а-я])/.test(after)) role = "money";
     else if(/^(км|km)(?![а-я])/.test(after)) role = "odo";
     else if(/(пробег|одометр|спидометр|показани[ея]|общий|пробегу)\s*[:\-]?\s*$/.test(before)) role = "odo";
