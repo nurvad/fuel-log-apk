@@ -26,6 +26,10 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Read version
+        id: version
+        run: echo "name=$(head -n 1 version.txt | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
       - name: Generate project
         run: python3 gen.py
         env:
@@ -41,12 +45,11 @@ jobs:
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
-      - name: Publish Release v1.7.1
+      - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.7.1
-          name: v1.7.1
+          tag_name: v${{ steps.version.outputs.name }}
+          name: v${{ steps.version.outputs.name }}
           body: |
-            Топливо 1.7.1
-            - Исправлен импорт: файл больше не обрабатывается дважды, поэтому статус «добавлено / уже было» теперь корректен
+            Топливо ${{ steps.version.outputs.name }}
           files: app/build/outputs/apk/release/app-release.apk
