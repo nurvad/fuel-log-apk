@@ -285,6 +285,5 @@ FL.store = {
   activeReminders: function(){ return FL.reminders.filter(function(r){ return r.vehicleId === FL.activeVehicleId; }); },
   sanitizePhoto: sanitizePhoto,
   expenseLabel: function(id){ return FL.EXPENSE_BY_ID[id] ? FL.EXPENSE_BY_ID[id].label : "Прочее"; },
-  expenseColor: function(id){ return FL.EXPENSE_BY_ID[id] ? FL.EXPENSE_BY_ID[id].color : "#6d776e"; },
-  syncVehicle: syncVehicle
+  expenseColor: function(id){ return FL.EXPENSE_BY_ID[id] ? FL.EXPENSE_BY_ID[id].color : "#6d776e"; }
 };

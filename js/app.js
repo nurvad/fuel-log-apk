@@ -34,6 +34,11 @@ FL.toast = function(text){
   FL.toast.timer = setTimeout(function(){ host.classList.remove("show"); }, 2800);
 };
 
+FL.openDialog = function(d){
+  if(!d){ return; }
+  FL.openDialog(d);
+};
+
 function copyLegacy(text){
   var ta = document.createElement("textarea");
   ta.value = text;
@@ -342,7 +347,7 @@ function openExpense(id){
   form.elements.odo.value = x && x.odo !== null ? x.odo : "";
   form.elements.note.value = x ? x.note : "";
   var d = FL.el("expenseDialog");
-  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+  FL.openDialog(d);
 }
 function deleteExpense(id){
   FL.expenses = FL.expenses.filter(function(x){ return x.id !== id; });
@@ -371,7 +376,7 @@ function openReminder(id){
   f.elements.everyMonths.value = r && r.everyMonths !== null ? r.everyMonths : "";
   f.elements.note.value = r ? r.note : "";
   var d = FL.el("reminderDialog");
-  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+  FL.openDialog(d);
 }
 function completeReminder(id){
   var a = FL.analyze.analyze();
@@ -456,7 +461,7 @@ function commit(){
 function openGarage(){
   renderGarage();
   var d = FL.el("garageDialog");
-  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+  FL.openDialog(d);
 }
 function closeGarage(){
   var d = FL.el("garageDialog");
@@ -496,7 +501,7 @@ function openVehicle(id){
   f.elements.extra.value = v.extra;
   updateVehicleNote();
   var d = FL.el("vehicleDialog");
-  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+  FL.openDialog(d);
 }
 function updateVehicleNote(){
   var f = FL.el("vehicleForm");
@@ -569,19 +574,22 @@ function openEdit(id){
   f.elements.cost.value = e.cost === null ? "" : e.cost;
   f.elements.full.checked = !!e.full;
   var dlg = FL.el("editDialog");
-  if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  FL.openDialog(dlg);
 }
 function deleteEntry(id){
   FL.entries = FL.entries.filter(function(e){ return e.id !== id; });
   commit();
 }
+function recentEntries(){
+  return FL.store.activeList().sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
+}
 function lastFuel(){
-  var list = FL.store.activeList().sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
+  var list = recentEntries();
   for(var i = 0; i < list.length; i++) if(!list[i].demo) return list[i].fuel;
   return list.length ? list[0].fuel : null;
 }
 function lastPpl(){
-  var list = FL.store.activeList().sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
+  var list = recentEntries();
   for(var i = 0; i < list.length; i++){
     var e = list[i];
     if(!e.demo && e.cost && e.vol) return Math.round((e.cost / e.vol) * 100) / 100;
@@ -622,7 +630,7 @@ function maybeOnboard(){
   try{
     if(localStorage.getItem("fuel-log.onboarded") === "1") return;
     var d = FL.el("onboardingDialog");
-    if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+    FL.openDialog(d);
   }catch(err){}
 }
 function authHeaders(){
@@ -646,7 +654,7 @@ function checkUpdate(){
       FL.el("updateText").textContent = "Доступна версия " + latest + " (у вас " + FL.APP_VERSION + ").";
       FL.el("updateInstall").dataset.url = apkUrl;
       var d = FL.el("updateDialog");
-      if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+      FL.openDialog(d);
       if(btn) btn.disabled = false;
       FL.log && FL.log("I", "checkUpdate: found " + latest + " at " + apkUrl);
     }catch(e){
@@ -717,7 +725,7 @@ function openPhoto(src){
   if(!img || !src) return;
   img.src = src;
   var d = FL.el("photoDialog");
-  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+  FL.openDialog(d);
 }
 function helpContent(){
   return '<div class="wiz-body" style="justify-content:flex-start">' +
@@ -1121,7 +1129,7 @@ function bindEvents(){
       var txt = FL.el("logText");
       txt.textContent = (t && t.trim()) ? t : "Логов пока нет.";
       var d = FL.el("logDialog");
-      if(d && d.showModal) d.showModal();
+      FL.openDialog(d);
     }else{
       FL.toast("Логи доступны в Android-приложении");
     }
