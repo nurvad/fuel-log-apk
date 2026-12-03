@@ -795,7 +795,7 @@ public class FilesBridge {
             send.setType("text/plain");
             if (title != null) send.putExtra(android.content.Intent.EXTRA_TITLE, title);
             if (text != null) send.putExtra(android.content.Intent.EXTRA_TEXT, text);
-            activity.startActivity(Intent.createChooser(send, title == null ? "Поделиться" : title));
+            activity.startActivity(android.content.Intent.createChooser(send, title == null ? "Поделиться" : title));
         } catch (Exception ignored) {
         }
     }
