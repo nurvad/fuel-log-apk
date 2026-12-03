@@ -7,6 +7,23 @@ import subprocess
 root = pathlib.Path(__file__).resolve().parent
 main = root / "app" / "src" / "main"
 
+def load_version():
+    vt = root / "version.txt"
+    try:
+        line = vt.read_text(encoding="utf-8").splitlines()
+    except Exception:
+        line = []
+    text = line[0].strip() if line else ""
+    import re as _re
+    m = _re.match(r"(\d+)\.(\d+)\.(\d+)(?:[-+](.+))?", text)
+    if not m:
+        return "1.7.1", 23
+    major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    version_code = major * 10000 + minor * 100 + patch
+    return text, version_code
+
+APP_VERSION, VERSION_CODE = load_version()
+
 dirs = [
     "app/src/main/java/ru/multitool/fuellog",
     "app/src/main/res/values",
@@ -92,7 +109,7 @@ android.nonTransitiveRClass=true
 android.useAndroidX=true
 """
 
-files["app/build.gradle"] = """plugins {
+files["app/build.gradle"] = ("""plugins {
     id 'com.android.application'
 }
 
@@ -104,8 +121,8 @@ android {
         applicationId 'ru.multitool.fuellog'
         minSdk 24
         targetSdk 34
-versionCode 23     
-        versionName '1.7.1'
+        versionCode %d
+        versionName '%s'
     }
 """ + signing_block + """
     buildTypes {
@@ -125,7 +142,7 @@ versionCode 23
 dependencies {
     implementation 'androidx.core:core:1.13.1'
 }
-"""
+""" ) % (VERSION_CODE, APP_VERSION)
 
 files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -1143,13 +1160,17 @@ if not token:
     if _local.exists():
         token = _local.read_text(encoding="utf-8").strip()
 cfg_path = js_dst / "config.js"
-if token and cfg_path.exists():
+if cfg_path.exists():
+    import re as _re
     _text = cfg_path.read_text(encoding="utf-8")
-    _text = _text.replace(
-        'FL.UPDATE_INFO_URL',
-        'FL.UPDATE_TOKEN = ' + repr(token) + ';\n' + 'FL.UPDATE_INFO_URL',
-        1
-    )
+    _text = _re.sub(r'FL\.APP_VERSION\s*=\s*"[^"]*"',
+                    'FL.APP_VERSION = "%s"' % APP_VERSION, _text, count=1)
+    if token:
+        _text = _text.replace(
+            'FL.UPDATE_INFO_URL',
+            'FL.UPDATE_TOKEN = ' + repr(token) + ';\n' + 'FL.UPDATE_INFO_URL',
+            1
+        )
     cfg_path.write_text(_text, encoding="utf-8")
     print("update token injected into assets")
 else:
