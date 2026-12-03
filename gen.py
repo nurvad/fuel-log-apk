@@ -556,6 +556,9 @@ public class MainActivity extends Activity {
                                 c.setInstanceFollowRedirects(false);
                                 c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android; nullable) AppleWebKit Mobile");
                                 c.setRequestProperty("Accept", "*/*");
+                                if (token != null && token.length() > 0) {
+                                    c.setRequestProperty("Authorization", "Bearer " + token);
+                                }
                                 c.connect();
                                 int code = c.getResponseCode();
                                 if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
