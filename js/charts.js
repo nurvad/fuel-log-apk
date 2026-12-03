@@ -71,8 +71,8 @@ function renderLine(host, pts, o){
 
   if(o.avg !== null && o.avg !== undefined && isFinite(o.avg)){
     var ay = r1(Y(o.avg));
-    s += '<line x1="' + pad.l + '" y1="' + ay + '" x2="' + (w - pad.r) + '" y2="' + ay + '" stroke="#b4610f" stroke-width="1.4" stroke-dasharray="5 5" opacity=".75"/>';
-    s += '<text class="val" x="' + (w - pad.r) + '" y="' + (ay - 7) + '" text-anchor="end" fill="#b4610f" stroke="#fcfdf9" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">средний ' + (o.fmtAvg || o.fmtY(o.avg)) + "</text>";
+    s += '<line x1="' + pad.l + '" y1="' + ay + '" x2="' + (w - pad.r) + '" y2="' + ay + '" stroke="var(--amber)" stroke-width="1.4" stroke-dasharray="5 5" opacity=".75"/>';
+    s += '<text class="val" x="' + (w - pad.r) + '" y="' + (ay - 7) + '" text-anchor="end" fill="var(--amber)" stroke="var(--surface)" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">средний ' + (o.fmtAvg || o.fmtY(o.avg)) + "</text>";
   }
 
   var maxLabels = Math.max(2, Math.floor(iw / 62));

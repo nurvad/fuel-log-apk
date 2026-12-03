@@ -552,22 +552,7 @@ function openSettings(){
       if(t) t.setAttribute("aria-expanded", "true");
     }
   };
-  var rootBtn = FL.el("changelogRootBtn");
   var rootBody = FL.el("changelogRootBody");
-  if(rootBtn && rootBody){
-    FL.el("changelogRootBtn").addEventListener("click", function(){
-      var open = rootBody.classList.contains("open");
-      if(open){
-        rootBody.classList.remove("open");
-        rootBtn.setAttribute("aria-expanded", "false");
-        rootBtn.querySelector(".changelog-toggle").textContent = "+";
-      }else{
-        rootBody.classList.add("open");
-        rootBtn.setAttribute("aria-expanded", "true");
-        rootBtn.querySelector(".changelog-toggle").textContent = "−";
-      }
-    });
-  }
   FL.el("settingsScreen").hidden = false;
 }
 function closeSettings(){ FL.el("settingsScreen").hidden = true; }
@@ -895,6 +880,22 @@ function bindEvents(){
   FL.el("btnSettings").addEventListener("click", openSettings);
   FL.el("settingsBack").addEventListener("click", closeSettings);
   FL.el("themeSelect").addEventListener("change", function(ev){ applyTheme(ev.target.value); });
+  FL.el("changelogRootBtn").addEventListener("click", function(){
+    var rootBody = FL.el("changelogRootBody");
+    var rootBtn = FL.el("changelogRootBtn");
+    if(!rootBody || !rootBtn) return;
+    var open = rootBody.classList.contains("open");
+    var s = rootBtn.querySelector(".changelog-toggle");
+    if(open){
+      rootBody.classList.remove("open");
+      rootBtn.setAttribute("aria-expanded", "false");
+      if(s) s.textContent = "+";
+    }else{
+      rootBody.classList.add("open");
+      rootBtn.setAttribute("aria-expanded", "true");
+      if(s) s.textContent = "−";
+    }
+  });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener && window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function(ev){
     var saved = null; try{ saved = localStorage.getItem("fuel-log.theme"); }catch(err){}
     if(saved !== "dark" && saved !== "light") applyTheme("auto");
@@ -1101,7 +1102,11 @@ function bindEvents(){
   });
 
   FL.el("tableSearch").addEventListener("input", function(ev){ FL.tableQuery = ev.target.value; renderTable(FL.analyze.analyze()); });
-  FL.el("btnBackupNow").addEventListener("click", function(){ FL.report.autoBackup(true); closeSettings(); });
+  FL.el("btnBackupNow").addEventListener("click", function(){
+    var ok = FL.report.autoBackup(true);
+    if(ok){ closeSettings(); }
+    else{ FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup(); }
+  });
   FL.el("btnPdf").addEventListener("click", function(){ FL.report.printReport(); });
   FL.el("autoBackupToggle").addEventListener("change", function(ev){
     localStorage.setItem("fuel-log.autoBackup", ev.target.checked ? "1" : "0");
