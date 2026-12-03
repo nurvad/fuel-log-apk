@@ -740,6 +740,7 @@ function openWizard(prefill){
     wiz.data.fuel = "АИ-95";
   }
   wiz.step = 0;
+  wiz.help = false;
   FL.el("sheetWrap").hidden = false;
   renderWizard();
 }
@@ -794,6 +795,7 @@ function renderWizard(){
 }
 function wizNext(){
   var d = wiz.data, s = wiz.step;
+  if(wiz.help){ closeWizard(); wiz.help = false; return; }
   if(s === 0){
     var v = parseFloat((FL.el("wizInput") || {}).value);
     if(!isFinite(v) || v <= 0){ FL.log && FL.log("W", "wizard: step0 invalid odo '" + ((FL.el("wizInput") || {}).value) + "'"); FL.toast("Введите пробег"); return; }
@@ -910,8 +912,7 @@ function bindEvents(){
     FL.el("wizBack").style.visibility = "hidden";
     FL.el("wizNext").textContent = "Понятно";
     FL.el("sheetWrap").hidden = false;
-    var btn = FL.el("wizNext");
-    btn.onclick = function(){ closeWizard(); btn.onclick = null; FL.el("wizNext").addEventListener("click", wizNext); };
+    wiz.help = true;
   });
 
   document.querySelectorAll(".seg button").forEach(function(b){

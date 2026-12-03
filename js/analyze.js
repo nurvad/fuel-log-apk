@@ -181,13 +181,11 @@ function reminderTarget(r){
   return parts.join(" · ");
 }
 
-FL.analyze = {
-  analyze: analyze,
-  maxTank: maxTank,
-  tankEstimate: tankEstimate,
-  countCosted: countCosted,
-  ownershipStats: ownershipStats,
-  maxOdoValue: maxOdoValue,
-  reminderStatus: reminderStatus,
-  reminderTarget: reminderTarget
-};
+FL.analyze.analyze = analyze;
+FL.analyze.maxTank = maxTank;
+FL.analyze.tankEstimate = tankEstimate;
+FL.analyze.countCosted = countCosted;
+FL.analyze.ownershipStats = ownershipStats;
+FL.analyze.maxOdoValue = maxOdoValue;
+FL.analyze.reminderStatus = reminderStatus;
+FL.analyze.reminderTarget = reminderTarget;

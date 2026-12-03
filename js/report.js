@@ -26,7 +26,7 @@ function download(name, content, type){
     document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 0);
   }catch(err){
-    FL.pushMsg && FL.pushMsg("bot", "Браузер заблокировал скачивание. Откройте файл в обычном окне и повторите.");
+    FL.toast && FL.toast("Браузер заблокировал скачивание. Откройте файл в обычном окне и повторите.");
   }
 }
 function backupPayload(){
