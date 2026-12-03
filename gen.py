@@ -548,46 +548,64 @@ public class MainActivity extends Activity {
                     public void run() {
                         java.io.File apk = null;
                         try {
-                            String target = url;
-                            for (int hop = 0; hop < 5; hop++) {
-                                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(target).openConnection();
-                                c.setConnectTimeout(20000);
-                                c.setReadTimeout(60000);
-                                c.setInstanceFollowRedirects(false);
-                                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android; nullable) AppleWebKit Mobile");
-                                c.setRequestProperty("Accept", "*/*");
-                                if (token != null && token.length() > 0) {
-                                    c.setRequestProperty("Authorization", "Bearer " + token);
-                                }
-                                c.connect();
-                                int code = c.getResponseCode();
-                                if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
-                                    target = c.getHeaderField("Location");
-                                    c.disconnect();
-                                    continue;
-                                }
-                                if (code != 200) {
-                                    c.disconnect();
-                                    throw new Exception("http " + code + " on " + target);
-                                }
-                                java.io.File dir = new java.io.File(getCacheDir(), "updates");
-                                if (!dir.exists()) dir.mkdirs();
-                                apk = new java.io.File(dir, name == null || name.length() == 0 ? "app-release.apk" : name);
-                                java.io.InputStream in = c.getInputStream();
-                                java.io.FileOutputStream out = new java.io.FileOutputStream(apk);
-                                byte[] buf = new byte[16384];
-                                int n, total = 0;
-                                while ((n = in.read(buf)) > 0) {
-                                    out.write(buf, 0, n);
-                                    total += n;
-                                }
-                                out.flush();
-                                out.close();
-                                in.close();
-                                c.disconnect();
-                                appendLog("I", "installApk: downloaded " + total + " bytes from " + target);
-                                break;
+                            String api = buildApiUrl(url);
+                            java.net.HttpURLConnection c0 = (java.net.HttpURLConnection) new java.net.URL(api).openConnection();
+                            c0.setConnectTimeout(20000);
+                            c0.setReadTimeout(60000);
+                            c0.setInstanceFollowRedirects(true);
+                            c0.setRequestProperty("User-Agent", "fuel-log-apk");
+                            c0.setRequestProperty("Accept", "application/vnd.github+json");
+                            if (token != null && token.length() > 0) {
+                                c0.setRequestProperty("Authorization", "Bearer " + token);
                             }
+                            int code0 = c0.getResponseCode();
+                            if (code0 < 200 || code0 >= 300) {
+                                c0.disconnect();
+                                throw new Exception("api " + code0 + " on " + api);
+                            }
+                            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                            java.io.InputStream in0 = c0.getInputStream();
+                            byte[] buf0 = new byte[16384];
+                            int n0;
+                            while ((n0 = in0.read(buf0)) > 0) bo.write(buf0, 0, n0);
+                            in0.close();
+                            c0.disconnect();
+                            String json = new String(bo.toByteArray(), "UTF-8");
+                            String dl = pickAssetUrl(json);
+                            if (dl == null || dl.length() == 0) {
+                                throw new Exception("no asset in release");
+                            }
+                            appendLog("I", "installApk: asset " + dl);
+                            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(dl).openConnection();
+                            c.setConnectTimeout(20000);
+                            c.setReadTimeout(60000);
+                            c.setInstanceFollowRedirects(true);
+                            c.setRequestProperty("User-Agent", "fuel-log-apk");
+                            c.setRequestProperty("Accept", "application/octet-stream");
+                            if (token != null && token.length() > 0) {
+                                c.setRequestProperty("Authorization", "Bearer " + token);
+                            }
+                            int code = c.getResponseCode();
+                            if (code < 200 || code >= 300) {
+                                c.disconnect();
+                                throw new Exception("http " + code + " on " + dl);
+                            }
+                            java.io.File dir = new java.io.File(getCacheDir(), "updates");
+                            if (!dir.exists()) dir.mkdirs();
+                            apk = new java.io.File(dir, name == null || name.length() == 0 ? "app-release.apk" : name);
+                            java.io.InputStream in = c.getInputStream();
+                            java.io.FileOutputStream out = new java.io.FileOutputStream(apk);
+                            byte[] buf = new byte[16384];
+                            int n, total = 0;
+                            while ((n = in.read(buf)) > 0) {
+                                out.write(buf, 0, n);
+                                total += n;
+                            }
+                            out.flush();
+                            out.close();
+                            in.close();
+                            c.disconnect();
+                            appendLog("I", "installApk: downloaded " + total + " bytes from " + dl);
                         } catch (Exception e) {
                             final String em = e == null ? "null" : (e.getMessage() == null ? e.toString() : e.getMessage());
                             appendLog("E", "installApk: " + em);
@@ -600,7 +618,7 @@ public class MainActivity extends Activity {
                             return;
                         }
                         if (apk == null) {
-                            appendLog("E", "installApk: no redirect resolved");
+                            appendLog("E", "installApk: no file");
                             return;
                         }
                         final java.io.File fapk = apk;
@@ -626,6 +644,35 @@ public class MainActivity extends Activity {
                 }).start();
             }
         });
+    }
+
+    private static String buildApiUrl(String url) {
+        if (url == null) return null;
+        int i = url.indexOf("/releases/download/");
+        if (i < 0) return url;
+        String head = url.substring(0, i);
+        String tail = url.substring(i + "/releases/download/".length());
+        String[] parts = tail.split("/", 2);
+        if (parts.length != 2) return url;
+        String ownerRepo = head.replace("https://github.com/", "").replace("http://github.com/", "");
+        return "https://api.github.com/repos/" + ownerRepo + "/releases/tags/" + parts[0];
+    }
+
+    private static String pickAssetUrl(String json) {
+        String marker = "\"browser_download_url\":";
+        int idx = 0;
+        while (true) {
+            int find = json.indexOf(marker, idx);
+            if (find < 0) return null;
+            find += marker.length();
+            int q1 = json.indexOf('"', find + 1);
+            if (q1 < 0) return null;
+            int q2 = json.indexOf('"', q1 + 1);
+            if (q2 < 0) return null;
+            String u = json.substring(q1 + 1, q2);
+            if (u != null && u.endsWith(".apk")) return u;
+            idx = q2;
+        }
     }
 
     @Override
