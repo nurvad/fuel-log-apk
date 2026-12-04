@@ -49,8 +49,16 @@ FL.ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-G100", "ДТ", "Газ"];
 
-FL.APP_VERSION = "1.7.2";
+FL.APP_VERSION = "1.7.3";
 FL.CHANGELOG = [
+  {
+    version: "1.7.3",
+    date: "2026-12-04",
+    items: [
+      "Исправлено скачивание обновления: APK снова находится в релизе (ошибка «no asset in release»)",
+      "Если GitHub API не отдал ссылку, APK скачивается напрямую по адресу из version.txt"
+    ]
+  },
   {
     version: "1.7.2",
     date: "2026-12-04",

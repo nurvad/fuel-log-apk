@@ -587,7 +587,8 @@ public class MainActivity extends Activity {
                             String json = new String(bo.toByteArray(), "UTF-8");
                             String dl = pickAssetUrl(json);
                             if (dl == null || dl.length() == 0) {
-                                throw new Exception("no asset in release");
+                                appendLog("W", "installApk: no asset in release, direct download");
+                                dl = url;
                             }
                             appendLog("I", "installApk: asset " + dl);
                             java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(dl).openConnection();
@@ -676,7 +677,7 @@ public class MainActivity extends Activity {
             int find = json.indexOf(marker, idx);
             if (find < 0) return null;
             find += marker.length();
-            int q1 = json.indexOf('"', find + 1);
+            int q1 = json.indexOf('"', find);
             if (q1 < 0) return null;
             int q2 = json.indexOf('"', q1 + 1);
             if (q2 < 0) return null;
