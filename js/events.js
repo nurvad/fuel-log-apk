@@ -331,6 +331,22 @@ function bindEvents(){
     FL.el("logText").textContent = "Логов пока нет.";
     FL.toast("Лог очищен");
   });
+  on("logMail", "click", function(){
+    var txt = FL.el("logText").textContent || "";
+    if(!txt || txt === "Логов пока нет."){ FL.toast("Логов пока нет"); return; }
+    var now = new Date();
+    var iso = FL.isoLocal(now);
+    var body = "Топливо " + FL.APP_VERSION + "\n" +
+      "Дата: " + FL.dateFull(iso) + " " + FL.pad2(now.getHours()) + ":" + FL.pad2(now.getMinutes()) + "\n\n" +
+      txt;
+    var subject = "Топливо: лог " + FL.APP_VERSION + " от " + FL.dateFull(iso);
+    FL.log && FL.log("I", "logMail: sending " + txt.length + " chars to " + FL.ADMIN_EMAIL);
+    if(!emailText(FL.ADMIN_EMAIL, subject, body)){
+      FL.toast("Почтовое приложение не найдено");
+      return;
+    }
+    FL.toast("Открываю почту…");
+  });
   on("onboardRestore", "click", function(){
     dropDemo();
     markOnboarded();

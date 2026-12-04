@@ -70,6 +70,21 @@ function shareText(title, text){
   FL.toast("Системный обмен недоступен — лог скопирован");
 }
 
+function emailText(to, subject, text){
+  if(window.AndroidFiles && typeof window.AndroidFiles.emailText === "function"){
+    try{ window.AndroidFiles.emailText(to, subject, text); return true; }catch(err){}
+  }
+  try{
+    var href = "mailto:" + encodeURIComponent(to) +
+      "?subject=" + encodeURIComponent(subject) +
+      "&body=" + encodeURIComponent(text);
+    if(href.length > 8000) href = href.slice(0, 8000);
+    window.location.href = href;
+    return true;
+  }catch(err){}
+  return false;
+}
+
 function applyTheme(mode){
   var root = document.documentElement;
   if(mode === "dark" || mode === "light"){

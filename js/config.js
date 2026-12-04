@@ -5,6 +5,7 @@ window.FL = window.FL || {};
 
 FL.LS_KEY = "fuel-log.v2";
 FL.DEFAULT_VEHICLE_ID = "v1";
+FL.ADMIN_EMAIL = "nurv_ad@mail.ru";
 
 FL.FUELS = [
   {label:"АИ-G100", color:"#5b3fbf", re:/(?:аи[\s-]?g[\s-]?100|g[\s-]?drive[\s-]?100|g[\s-]?100|(?<![\d])100(?![\d]))/},
@@ -49,8 +50,16 @@ FL.ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-G100", "ДТ", "Газ"];
 
-FL.APP_VERSION = "1.7.5";
+FL.APP_VERSION = "1.7.6";
 FL.CHANGELOG = [
+  {
+    version: "1.7.6",
+    date: "2026-12-04",
+    items: [
+      "Лог телефона: кнопка «Отправить админу» — лог открывается в почтовом приложении письмом на nurv_ad@mail.ru",
+      "В письмо подставляются версия и дата, текст лога приложен целиком"
+    ]
+  },
   {
     version: "1.7.5",
     date: "2026-12-04",

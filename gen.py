@@ -860,6 +860,39 @@ public class FilesBridge {
     }
 
     @JavascriptInterface
+    public void emailText(final String to, final String subject, final String text) {
+        final String addr = (to == null || to.length() == 0) ? "" : to.trim();
+        final String subj = subject == null ? "" : subject;
+        final String body = text == null ? "" : text;
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    android.content.Intent mail = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                    mail.setType("message/rfc822");
+                    if (addr.length() > 0) mail.putExtra(android.content.Intent.EXTRA_EMAIL, new String[]{addr});
+                    mail.putExtra(android.content.Intent.EXTRA_SUBJECT, subj);
+                    mail.putExtra(android.content.Intent.EXTRA_TEXT, body);
+                    activity.startActivity(android.content.Intent.createChooser(mail, "Отправить на почту"));
+                    activity.appendLog("I", "emailText: " + body.length() + " chars to " + addr);
+                } catch (Exception e) {
+                    String em = e == null ? "null" : e.toString();
+                    activity.appendLog("E", "emailText: " + em);
+                    try {
+                        android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                        send.setType("text/plain");
+                        if (addr.length() > 0) send.putExtra(android.content.Intent.EXTRA_EMAIL, new String[]{addr});
+                        send.putExtra(android.content.Intent.EXTRA_SUBJECT, subj);
+                        send.putExtra(android.content.Intent.EXTRA_TEXT, body);
+                        activity.startActivity(android.content.Intent.createChooser(send, "Отправить на почту"));
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        });
+    }
+
+    @JavascriptInterface
     public void printHtml(final String base64) {
         if (base64 == null) {
             return;
