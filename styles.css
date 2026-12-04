@@ -327,7 +327,22 @@ tbody tr:last-child td{border-bottom:0}
 @media (max-width:1023px){
   .shell{padding:14px 14px 96px}
 }
-:root[data-theme="dark"],
+:root[data-theme="dark"]{
+  --bg:#0d100d; --grid:#141914; --surface:#151a15; --ink:#eef2ea; --ink-2:#cfd6cf;
+  --muted:#8e9a90; --line:#262d26; --line-2:#1e241e; --accent:#3fbf85; --accent-2:#63d9a3;
+  --accent-soft:#1a2b22; --amber:#f0a92a; --amber-soft:#2a2214; --danger:#e2705f;
+  --dark:#0a0d0a; --chart:#54d59a;
+}
+:root[data-theme="dark"] .tankbar{background:rgba(255,255,255,.10)}
+:root[data-theme="dark"] .chart .grid{stroke:#222a22}
+:root[data-theme="dark"] .chart .axis,
+:root[data-theme="dark"] .chart .xl{fill:#7f8c81}
+:root[data-theme="dark"] .dialog{background:var(--surface)}
+:root[data-theme="dark"] .dialog input,
+:root[data-theme="dark"] .dialog select{background:#11160f}
+:root[data-theme="dark"] .set-row select{background:#11160f;color:var(--ink)}
+:root[data-theme="dark"] .hero{border-color:#000;background:linear-gradient(160deg,#11180f 0%,#0a0f0a 62%,#101a12 100%)}
+
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#0d100d; --grid:#141914; --surface:#151a15; --ink:#eef2ea; --ink-2:#cfd6cf;
@@ -335,23 +350,14 @@ tbody tr:last-child td{border-bottom:0}
     --accent-soft:#1a2b22; --amber:#f0a92a; --amber-soft:#2a2214; --danger:#e2705f;
     --dark:#0a0d0a; --chart:#54d59a;
   }
-  :root[data-theme="dark"] .tankbar,
   :root:not([data-theme="light"]) .tankbar{background:rgba(255,255,255,.10)}
-  :root[data-theme="dark"] .chart .grid,
   :root:not([data-theme="light"]) .chart .grid{stroke:#222a22}
-  :root[data-theme="dark"] .chart .axis,
-  :root[data-theme="dark"] .chart .xl,
   :root:not([data-theme="light"]) .chart .axis,
   :root:not([data-theme="light"]) .chart .xl{fill:#7f8c81}
-  :root[data-theme="dark"] .dialog,
   :root:not([data-theme="light"]) .dialog{background:var(--surface)}
-  :root[data-theme="dark"] .dialog input,
-  :root[data-theme="dark"] .dialog select,
   :root:not([data-theme="light"]) .dialog input,
   :root:not([data-theme="light"]) .dialog select{background:#11160f}
-  :root[data-theme="dark"] .set-row select,
   :root:not([data-theme="light"]) .set-row select{background:#11160f;color:var(--ink)}
-  :root[data-theme="dark"] .hero,
   :root:not([data-theme="light"]) .hero{border-color:#000;background:linear-gradient(160deg,#11180f 0%,#0a0f0a 62%,#101a12 100%)}
 }
 
