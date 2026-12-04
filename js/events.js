@@ -1,0 +1,387 @@
+/* events.js — подписки на события интерфейса (bindEvents) */
+"use strict";
+
+window.FL = window.FL || {};
+
+/* ---- Обработчики событий ---- */
+function bindEvents(){
+  var on = function(id, ev, fn){
+    var node = FL.el(id);
+    if(!node){ FL.log && FL.log("W", "bind: element #" + id + " not found"); return; }
+    node.addEventListener(ev, fn);
+  };
+  var fab = FL.el("fab"), fabTimer = null, pressing = false, recording = false;
+  if(fab){
+    fab.addEventListener("pointerdown", function(e){
+      e.preventDefault();
+      pressing = true;
+      fabTimer = setTimeout(function(){
+        if(!pressing) return;
+        recording = true;
+        FL.voice.startVoice();
+      }, 520);
+    });
+    function release(){
+      pressing = false;
+      clearTimeout(fabTimer);
+      if(recording){ recording = false; FL.voice.stopVoice(); return; }
+      openWizard(null);
+    }
+    fab.addEventListener("pointerup", release);
+    fab.addEventListener("pointercancel", function(){
+      pressing = false; clearTimeout(fabTimer);
+      if(recording){ recording = false; FL.voice.stopVoice(); }
+    });
+    fab.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  }
+
+  on("sheetClose", "click", closeWizard);
+  on("wizBack", "click", function(){
+    if(wiz.step > 0){ wiz.step--; renderWizard(); }
+  });
+  on("wizNext", "click", wizNext);
+  on("wizBody", "click", function(ev){
+    var f = ev.target.closest("[data-fuel]");
+    if(f){ wiz.data.fuel = f.dataset.fuel; renderWizard(); return; }
+    var b = ev.target.closest("[data-full]");
+    if(b){ wiz.data.full = b.dataset.full === "1"; renderWizard(); }
+  });
+  on("wizBody", "keydown", function(ev){
+    if(ev.key === "Enter"){ ev.preventDefault(); wizNext(); }
+  });
+  on("sheetWrap", "click", function(ev){
+    if(ev.target === FL.el("sheetWrap")) closeWizard();
+  });
+
+  on("btnSettings", "click", openSettings);
+  on("settingsBack", "click", closeSettings);
+  on("themeSelect", "change", function(ev){ applyTheme(ev.target.value); });
+  on("changelogRootBtn", "click", function(){
+    var rootBody = FL.el("changelogRootBody");
+    var rootBtn = FL.el("changelogRootBtn");
+    if(!rootBody || !rootBtn) return;
+    var open = rootBody.classList.contains("open");
+    var s = rootBtn.querySelector(".changelog-toggle");
+    if(open){
+      rootBody.classList.remove("open");
+      rootBtn.setAttribute("aria-expanded", "false");
+      if(s) s.textContent = "+";
+    }else{
+      rootBody.classList.add("open");
+      rootBtn.setAttribute("aria-expanded", "true");
+      if(s) s.textContent = "−";
+    }
+  });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener && window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function(ev){
+    var saved = null; try{ saved = localStorage.getItem("fuel-log.theme"); }catch(err){}
+    if(saved !== "dark" && saved !== "light") applyTheme("auto");
+  });
+  on("btnUpdate", "click", checkUpdate);
+  on("updateCancel", "click", function(){ FL.closeDialog(FL.el("updateDialog")); });
+  on("updateInstall", "click", installUpdate);
+  on("btnHelp", "click", function(){
+    FL.el("sheetTitle").textContent = "Как писать";
+    FL.el("wizDots").innerHTML = "";
+    FL.el("wizBody").innerHTML = helpContent();
+    FL.el("wizBack").style.visibility = "hidden";
+    FL.el("wizNext").textContent = "Понятно";
+    FL.el("sheetWrap").hidden = false;
+    wiz.help = true;
+  });
+
+  document.querySelectorAll(".seg button").forEach(function(b){
+    b.addEventListener("click", function(){
+      FL.chartMode = b.dataset.mode;
+      document.querySelectorAll(".seg button").forEach(function(x){
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      });
+      renderMainChart(FL.analyze.analyze());
+    });
+  });
+
+  on("tableBody", "click", function(ev){
+    var thumb = ev.target.closest("img[data-photo]");
+    if(thumb){
+      var rec = null;
+      FL.entries.forEach(function(x){ if(x.id === thumb.dataset.photo) rec = x; });
+      if(rec && rec.photo) openPhoto(rec.photo);
+      return;
+    }
+    var btn = ev.target.closest("button[data-act]");
+    if(!btn) return;
+    var id = btn.dataset.id;
+    if(btn.dataset.act === "edit"){ openEdit(id); return; }
+    var victim = null;
+    FL.entries.forEach(function(x){ if(x.id === id) victim = x; });
+    if(!victim) return;
+    if(confirm("Удалить запись от " + FL.dateFull(victim.date) + " («" + FL.fmt(victim.vol, 1) + " л " + victim.fuel + "»)? Действие необратимо.")) deleteEntry(id);
+  });
+
+  on("editCancel", "click", function(){ FL.closeDialog(FL.el("editDialog")); });
+  on("photoClose", "click", function(){ FL.closeDialog(FL.el("photoDialog")); });
+  on("voiceAnswerClose", "click", function(){ FL.closeDialog(FL.el("voiceAnswerDialog")); });
+  on("btnVehicle", "click", openGarage);
+  on("btnExpenses", "click", openExpenses);
+  on("expensesBack", "click", closeExpenses);
+  on("expAdd", "click", function(){ openExpense(null); });
+  on("btnAddExpense", "click", function(){ openExpense(null); });
+  on("expenseCancel", "click", function(){ FL.closeDialog(FL.el("expenseDialog")); });
+  on("expenseForm", "submit", function(ev){
+    ev.preventDefault();
+    var f = ev.target;
+    var amount = FL.num(f.elements.amount.value);
+    if(amount === null || amount <= 0){ FL.toast("Введите сумму"); return; }
+    var d = f.elements.date.value || FL.isoLocal(new Date()).slice(0, 10);
+    var payload = {
+      vehicleId: FL.activeVehicleId,
+      date: d + "T09:00",
+      category: FL.EXPENSE_BY_ID[f.elements.category.value] ? f.elements.category.value : "other",
+      amount: amount,
+      odo: FL.num(f.elements.odo.value),
+      note: (f.elements.note.value || "").trim().slice(0, 200)
+    };
+    var editId = f.dataset.editId;
+    if(editId){
+      FL.expenses.forEach(function(x){ if(x.id === editId){ for(var k in payload) x[k] = payload[k]; } });
+    }else{
+      payload.id = FL.uid();
+      FL.expenses.push(payload);
+    }
+    f.dataset.editId = "";
+    commit();
+    renderExpensesScreen();
+    FL.closeDialog(FL.el("expenseDialog"));
+    FL.toast("Расход сохранён");
+  });
+  on("expTableBody", "click", function(ev){
+    var btn = ev.target.closest("button[data-exp-act]");
+    if(!btn) return;
+    var id = btn.dataset.expId;
+    if(btn.dataset.expAct === "edit"){ openExpense(id); return; }
+    if(btn.dataset.expAct === "del" && confirm("Удалить расход?")){ deleteExpense(id); }
+  });
+  on("btnReminders", "click", openReminders);
+  on("remindersBack", "click", closeReminders);
+  on("reminderAdd", "click", function(){ openReminder(null); });
+  on("reminderCancel", "click", function(){ FL.closeDialog(FL.el("reminderDialog")); });
+  on("reminderForm", "submit", function(ev){
+    ev.preventDefault();
+    var f = ev.target;
+    var title = (f.elements.title.value || "").trim();
+    if(!title){ FL.toast("Введите название"); return; }
+    var payload = {
+      vehicleId: FL.activeVehicleId,
+      type: FL.REMINDER_BY_ID[f.elements.type.value] ? f.elements.type.value : "other",
+      title: title.slice(0, 80),
+      dueDate: f.elements.dueDate.value || "",
+      dueOdo: FL.num(f.elements.dueOdo.value),
+      everyKm: FL.num(f.elements.everyKm.value),
+      everyMonths: FL.num(f.elements.everyMonths.value),
+      note: (f.elements.note.value || "").trim().slice(0, 200),
+      doneDate: ""
+    };
+    var editId = f.dataset.editId;
+    if(editId){
+      FL.reminders.forEach(function(r){ if(r.id === editId){ for(var k in payload) r[k] = payload[k]; } });
+    }else{
+      payload.id = FL.uid();
+      FL.reminders.push(payload);
+    }
+    f.dataset.editId = "";
+    commit();
+    renderRemindersScreen();
+    FL.closeDialog(FL.el("reminderDialog"));
+    FL.toast("Напоминание сохранено");
+  });
+  on("remindersList", "click", function(ev){
+    var btn = ev.target.closest("button[data-rem-act]");
+    if(!btn) return;
+    var id = btn.dataset.remId;
+    if(btn.dataset.remAct === "done"){ completeReminder(id); return; }
+    if(btn.dataset.remAct === "edit"){ openReminder(id); return; }
+    if(btn.dataset.remAct === "del" && confirm("Удалить напоминание?")){ deleteReminder(id); }
+  });
+  on("garageDone", "click", closeGarage);
+  on("garageList", "click", function(ev){
+    var btn = ev.target.closest("[data-veh]");
+    if(btn) setActiveVehicle(btn.dataset.veh);
+  });
+  on("garageAdd", "click", function(){ openVehicle(null); });
+  on("garageEdit", "click", function(){ openVehicle(FL.activeVehicleId); });
+  on("garageDelete", "click", function(){
+    if(FL.vehicles.length <= 1){ FL.toast("Единственное авто удалить нельзя"); return; }
+    var cnt = FL.store.vehicleEntriesCount(FL.activeVehicleId);
+    var msg = "Удалить «" + FL.store.vehicleLabel(FL.vehicle) + "»" + (cnt ? " и " + cnt + " " + FL.plural(cnt, "запись", "записи", "записей") : "") + "? Действие необратимо.";
+    if(!confirm(msg)) return;
+    var gone = FL.activeVehicleId;
+    FL.vehicles = FL.vehicles.filter(function(v){ return v.id !== gone; });
+    FL.entries = FL.entries.filter(function(e){ return e.vehicleId !== gone; });
+    FL.activeVehicleId = FL.vehicles[0].id;
+    FL.store.syncVehicle();
+    commit();
+    renderGarage();
+    FL.toast("Авто удалено");
+  });
+  on("vehicleCancel", "click", function(){ FL.closeDialog(FL.el("vehicleDialog")); });
+  on("vehicleForm", "input", updateVehicleNote);
+  on("vehicleForm", "submit", function(ev){
+    ev.preventDefault();
+    var f = ev.target;
+    var tank = FL.num(f.elements.tank.value);
+    var extra = FL.num(f.elements.extra.value);
+    var data = {
+      name: f.elements.name.value.trim().slice(0, 40),
+      model: f.elements.model.value.trim().slice(0, 60),
+      tank: tank !== null && tank > 0 ? tank : 60,
+      extra: extra !== null && extra >= 0 ? extra : 0
+    };
+    if(FL.editingVehicleId && FL.store.getVehicleById(FL.editingVehicleId)){
+      var v = FL.store.getVehicleById(FL.editingVehicleId);
+      v.name = data.name;
+      v.model = data.model;
+      v.tank = data.tank;
+      v.extra = data.extra;
+    }else{
+      var nv = FL.store.normalizeVehicle({id:"v" + Date.now().toString(36) + Math.random().toString(36).slice(2,4), name:data.name, model:data.model, tank:data.tank, extra:data.extra});
+      FL.vehicles.push(nv);
+      FL.activeVehicleId = nv.id;
+    }
+    FL.editingVehicleId = null;
+    FL.store.syncVehicle();
+    commit();
+    renderGarage();
+    FL.closeDialog(FL.el("vehicleDialog"));
+    FL.toast("Авто: " + FL.store.vehicleLabel(FL.vehicle) + ", бак " + FL.fmt(FL.vehicle.tank, 0) + " л");
+  });
+  on("editForm", "submit", function(ev){
+    ev.preventDefault();
+    var f = ev.target;
+    var d = f.elements.date.value;
+    var target = null;
+    FL.entries.forEach(function(x){ if(x.id === FL.editingId) target = x; });
+    if(target){
+      target.date = (d || FL.isoLocal(new Date()).slice(0,10)) + "T" + FL.pad2(new Date(target.date).getHours() || 9) + ":" + FL.pad2(new Date(target.date).getMinutes() || 0);
+      var odo = FL.num(f.elements.odo.value);
+      target.odo = odo === null ? null : odo;
+      target.vol = Math.max(0.1, FL.num(f.elements.vol.value) || target.vol);
+      target.fuel = FL.FUEL_COLORS[f.elements.fuel.value] ? f.elements.fuel.value : "АИ-95";
+      var cost = FL.num(f.elements.cost.value);
+      target.cost = cost === null ? null : cost;
+      target.full = !!f.elements.full.checked;
+      delete target.demo;
+      commit();
+    }
+    FL.closeDialog(FL.el("editDialog"));
+  });
+
+  on("tableSearch", "input", function(ev){ FL.tableQuery = ev.target.value; renderTable(FL.analyze.analyze()); });
+  on("btnBackupNow", "click", function(){
+    var ok = FL.report.autoBackup(true);
+    if(ok){ closeSettings(); }
+    else{ FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup(); }
+  });
+  on("btnPdf", "click", function(){ FL.report.printReport(); });
+  on("autoBackupToggle", "change", function(ev){
+    localStorage.setItem("fuel-log.autoBackup", ev.target.checked ? "1" : "0");
+    if(ev.target.checked) FL.report.autoBackup(true);
+  });
+  on("btnUndo", "click", function(){ undoLast(); closeSettings(); });
+  on("btnImport", "click", function(){ FL.el("fileImport").click(); });
+  on("btnShowLog", "click", function(){
+    if(window.AndroidFiles && typeof window.AndroidFiles.getLog === "function"){
+      var t = window.AndroidFiles.getLog();
+      var txt = FL.el("logText");
+      txt.textContent = (t && t.trim()) ? t : "Логов пока нет.";
+      var d = FL.el("logDialog");
+      FL.openDialog(d);
+    }else{
+      FL.toast("Логи доступны в Android-приложении");
+    }
+  });
+  on("logClose", "click", function(){ FL.closeDialog(FL.el("logDialog")); });
+  on("logCopy", "click", function(){
+    var txt = FL.el("logText").textContent || "";
+    if(!txt){ FL.toast("Логов пока нет"); return; }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(function(){ FL.toast("Лог скопирован"); })
+        .catch(function(){ copyLegacy(txt); });
+    }else{
+      copyLegacy(txt);
+    }
+  });
+  on("logShare", "click", function(){
+    var txt = FL.el("logText").textContent || "";
+    if(!txt){ FL.toast("Логов пока нет"); return; }
+    shareText("Лог топливо", txt);
+  });
+  on("logClear", "click", function(){
+    if(window.AndroidFiles && typeof window.AndroidFiles.clearLog === "function"){
+      window.AndroidFiles.clearLog();
+    }
+    FL.el("logText").textContent = "Логов пока нет.";
+    FL.toast("Лог очищен");
+  });
+  on("onboardRestore", "click", function(){
+    dropDemo();
+    markOnboarded();
+    FL.closeDialog(FL.el("onboardingDialog"));
+    FL.el("fileImport").click();
+  });
+  on("onboardStart", "click", function(){
+    dropDemo();
+    markOnboarded();
+    FL.closeDialog(FL.el("onboardingDialog"));
+    FL.toast("Добавляйте заправки кнопкой «+»");
+  });
+  on("btnReset", "click", function(){
+    var total = FL.entries.length + FL.expenses.length + FL.reminders.length;
+    if(!total) return;
+    if(confirm("Удалить все " + total + " записей, расходов и напоминаний? Действие необратимо.")){
+      FL.entries = [];
+      FL.expenses = [];
+      FL.reminders = [];
+      commit();
+      closeSettings();
+      FL.toast("Все записи удалены");
+    }
+  });
+  on("btnClearDemo", "click", function(){
+    FL.entries = FL.entries.filter(function(e){ return !e.demo; });
+    commit();
+    FL.toast("Демонстрационные записи удалены");
+  });
+  on("fileImport", "change", function(ev){
+    var file = ev.target.files && ev.target.files[0];
+    if(!file) return;
+    var now = Date.now();
+    if(window.__importGuard && now - window.__importGuard < 1500){ ev.target.value = ""; return; }
+    window.__importGuard = now;
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{ importTextFile(String(reader.result)); }catch(err){ FL.toast("Не получилось прочитать файл — нужен JSON из этого приложения"); }
+      ev.target.value = "";
+    };
+    reader.readAsText(file, "utf-8");
+  });
+  window.__fuLogImportText = function(text){
+    var now = Date.now();
+    if(window.__importGuard && now - window.__importGuard < 1500){ FL.log && FL.log("D", "import: duplicate native import skipped"); return; }
+    window.__importGuard = now;
+    try{ importTextFile(String(text)); }catch(err){ FL.toast("Не получилось прочитать файл — нужен JSON из этого приложения"); }
+  };
+  var resizeTimer = null, lastW = 0;
+  var onResize = function(){
+    var w = FL.el("chartMain").clientWidth;
+    if(Math.abs(w - lastW) < 2) return;
+    lastW = w;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){ renderMainChart(FL.analyze.analyze()); renderMonths(); }, 140);
+  };
+  if(window.ResizeObserver){
+    var ro = new ResizeObserver(onResize);
+    ro.observe(FL.el("chartMain"));
+    ro.observe(FL.el("chartMonths"));
+  }else{
+    window.addEventListener("resize", onResize);
+  }
+}

@@ -132,7 +132,7 @@ function normalizeEntry(e){
     date: typeof e.date === "string" && e.date ? e.date : FL.isoLocal(new Date()),
     odo: FL.num(e.odo),
     vol: vol,
-    fuel: FL.FUEL_COLORS[e.fuel] ? e.fuel : "АИ-95",
+    fuel: FL.FUEL_COLORS[e.fuel] ? e.fuel : (FL.FUEL_ALIASES[e.fuel] || "АИ-95"),
     full: !!e.full,
     cost: FL.num(e.cost),
     photo: sanitizePhoto(e.photo)
@@ -178,12 +178,12 @@ function seedDemo(){
     [78, 41200, 43.2, "АИ-95",  true,  62.40],
     [71, 41710, 41.8, "АИ-95",  true,  62.40],
     [64, 42240, 44.6, "АИ-95",  true,  63.10],
-    [57, 42790, 45.9, "АИ-100", true,  68.90],
+    [57, 42790, 45.9, "АИ-G100", true,  68.90],
     [50, 43260, 38.0, "АИ-95",  false, 63.50],
     [44, 43730, 37.5, "АИ-95",  true,  63.50],
     [37, 44250, 43.0, "АИ-95",  true,  64.20],
     [29, 44810, 44.8, "АИ-95",  true,  64.20],
-    [21, 45340, 42.1, "АИ-100", true,  70.10],
+    [21, 45340, 42.1, "АИ-G100", true,  70.10],
     [13, 45890, 45.3, "АИ-95",  true,  65.00],
     [5,  46430, 43.7, "АИ-95",  true,  65.00]
   ];

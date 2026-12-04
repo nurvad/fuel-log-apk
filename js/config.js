@@ -7,15 +7,17 @@ FL.LS_KEY = "fuel-log.v2";
 FL.DEFAULT_VEHICLE_ID = "v1";
 
 FL.FUELS = [
-  {label:"АИ-100", color:"#5b3fbf", re:/(?:аи[\s-]?100|(?<![\d])100(?![\d]))/},
-  {label:"АИ-98",  color:"#1e6fb8", re:/(?:аи[\s-]?98|(?<![\d])98(?![\d]))/},
-  {label:"АИ-95",  color:"#146c4a", re:/(?:аи[\s-]?95|(?<![\d])95(?![\d]))/},
-  {label:"АИ-92",  color:"#8a6f18", re:/(?:аи[\s-]?92|(?<![\d])92(?![\d]))/},
-  {label:"ДТ",     color:"#3b4a3f", re:/(?:дт|д\/т|дизел|солярк|соляра)/},
-  {label:"Газ",    color:"#a3512b", re:/(?:гбо|метан|пропан|газ(?![а-я]))/}
+  {label:"АИ-G100", color:"#5b3fbf", re:/(?:аи[\s-]?g[\s-]?100|g[\s-]?drive[\s-]?100|g[\s-]?100|(?<![\d])100(?![\d]))/},
+  {label:"АИ-G95",  color:"#0e7f73", re:/(?:аи[\s-]?g[\s-]?95|g[\s-]?drive[\s-]?95|g[\s-]?95)/},
+  {label:"АИ-98",   color:"#1e6fb8", re:/(?:аи[\s-]?98|(?<![\d])98(?![\d]))/},
+  {label:"АИ-95",   color:"#146c4a", re:/(?:аи[\s-]?95|(?<![\d])95(?![\d]))/},
+  {label:"АИ-92",   color:"#8a6f18", re:/(?:аи[\s-]?92|(?<![\d])92(?![\d]))/},
+  {label:"ДТ",      color:"#3b4a3f", re:/(?:дт|д\/т|дизел|солярк|соляра)/},
+  {label:"Газ",     color:"#a3512b", re:/(?:гбо|метан|пропан|газ(?![а-я]))/}
 ];
 FL.FUEL_COLORS = {};
 FL.FUELS.forEach(function(f){ FL.FUEL_COLORS[f.label] = f.color; });
+FL.FUEL_ALIASES = {"АИ-100": "АИ-G100"};
 
 FL.EXPENSE_CATEGORIES = [
   {id:"to", label:"ТО", color:"#1e6fb8"},
@@ -45,7 +47,7 @@ FL.REMINDER_TYPES.forEach(function(r){ FL.REMINDER_BY_ID[r.id] = r; });
 FL.ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="m14 6 4 4"/></svg>';
 FL.ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>';
 
-FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-100"];
+FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-G100", "ДТ", "Газ"];
 
 FL.APP_VERSION = "1.7.1";
 FL.CHANGELOG = [
