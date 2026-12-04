@@ -16,10 +16,8 @@ function checkUpdate(){
       var apkUrl = lines[1] || "";
       if(!latest){ done("В файле обновления нет версии"); return; }
       if(FL.report.compareVersions(latest, FL.APP_VERSION) <= 0){ FL.log && FL.log("I", "checkUpdate: already latest (" + latest + ")"); done("У вас последняя версия " + FL.APP_VERSION); return; }
-      FL.el("updateText").textContent = "Доступна версия " + latest + " (у вас " + FL.APP_VERSION + ").";
       FL.el("updateInstall").dataset.url = apkUrl;
-      var d = FL.el("updateDialog");
-      FL.openDialog(d);
+      installUpdate();
       if(btn) btn.disabled = false;
       FL.log && FL.log("I", "checkUpdate: found " + latest + " at " + apkUrl);
     }catch(e){
