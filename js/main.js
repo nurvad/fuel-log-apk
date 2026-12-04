@@ -3,9 +3,6 @@
 
 window.FL = window.FL || {};
 
-FL.chartMode = "consumption";
-FL.tableQuery = "";
-
 (function(){
   var bridge = function(){ return window.AndroidFiles && typeof window.AndroidFiles.log === "function" ? window.AndroidFiles : null; };
   function cap(msg){
@@ -36,6 +33,7 @@ FL.tableQuery = "";
 
 function init(){
   FL.bindEvents();
+  FL.initTheme && FL.initTheme();
   FL.store.loadState().then(function(){
     FL.renderAll();
     FL.maybeOnboard && FL.maybeOnboard();

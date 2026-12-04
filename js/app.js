@@ -3,6 +3,9 @@
 
 window.FL = window.FL || {};
 
+FL.chartMode = "consumption";
+FL.tableQuery = "";
+
 /* ---- переиспользуемый рендер «разбивки» (стоимость владения / топливо / расходы) ---- */
 function breakdownRows(host, groups, totalFmt){
   var keys = Object.keys(groups).sort(function(a, b){ return groups[b].amount - groups[a].amount; });
@@ -36,7 +39,8 @@ FL.toast = function(text){
 
 FL.openDialog = function(d){
   if(!d){ return; }
-  FL.openDialog(d);
+  if(typeof d.showModal === "function"){ d.showModal(); }
+  else{ d.setAttribute("open", ""); }
 };
 
 function copyLegacy(text){
@@ -453,6 +457,7 @@ function renderAll(){
   renderReminderBanner();
 }
 function commit(){
+  FL.analyze.invalidate();
   FL.log && FL.log("I", "commit: saving " + FL.entries.length + " entries, vehicle=" + FL.vehicle.id);
   FL.store.saveState();
   renderAll();
@@ -749,6 +754,7 @@ function openWizard(prefill){
   }
   wiz.step = 0;
   wiz.help = false;
+  wiz.odoOk = false;
   FL.el("sheetWrap").hidden = false;
   renderWizard();
 }
@@ -846,6 +852,11 @@ function wizNext(){
 
 /* ---- Обработчики событий ---- */
 function bindEvents(){
+  var on = function(id, ev, fn){
+    var node = FL.el(id);
+    if(!node){ FL.log && FL.log("W", "bind: element #" + id + " not found"); return; }
+    node.addEventListener(ev, fn);
+  };
   var fab = FL.el("fab"), fabTimer = null, pressing = false, recording = false;
   fab.addEventListener("pointerdown", function(e){
     e.preventDefault();
@@ -869,28 +880,28 @@ function bindEvents(){
   });
   fab.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 
-  FL.el("sheetClose").addEventListener("click", closeWizard);
-  FL.el("wizBack").addEventListener("click", function(){
+  on("sheetClose", "click", closeWizard);
+  on("wizBack", "click", function(){
     if(wiz.step > 0){ wiz.step--; renderWizard(); }
   });
-  FL.el("wizNext").addEventListener("click", wizNext);
-  FL.el("wizBody").addEventListener("click", function(ev){
+  on("wizNext", "click", wizNext);
+  on("wizBody", "click", function(ev){
     var f = ev.target.closest("[data-fuel]");
     if(f){ wiz.data.fuel = f.dataset.fuel; renderWizard(); return; }
     var b = ev.target.closest("[data-full]");
     if(b){ wiz.data.full = b.dataset.full === "1"; renderWizard(); }
   });
-  FL.el("wizBody").addEventListener("keydown", function(ev){
+  on("wizBody", "keydown", function(ev){
     if(ev.key === "Enter"){ ev.preventDefault(); wizNext(); }
   });
-  FL.el("sheetWrap").addEventListener("click", function(ev){
+  on("sheetWrap", "click", function(ev){
     if(ev.target === FL.el("sheetWrap")) closeWizard();
   });
 
-  FL.el("btnSettings").addEventListener("click", openSettings);
-  FL.el("settingsBack").addEventListener("click", closeSettings);
-  FL.el("themeSelect").addEventListener("change", function(ev){ applyTheme(ev.target.value); });
-  FL.el("changelogRootBtn").addEventListener("click", function(){
+  on("btnSettings", "click", openSettings);
+  on("settingsBack", "click", closeSettings);
+  on("themeSelect", "change", function(ev){ applyTheme(ev.target.value); });
+  on("changelogRootBtn", "click", function(){
     var rootBody = FL.el("changelogRootBody");
     var rootBtn = FL.el("changelogRootBtn");
     if(!rootBody || !rootBtn) return;
@@ -910,10 +921,10 @@ function bindEvents(){
     var saved = null; try{ saved = localStorage.getItem("fuel-log.theme"); }catch(err){}
     if(saved !== "dark" && saved !== "light") applyTheme("auto");
   });
-  FL.el("btnUpdate").addEventListener("click", checkUpdate);
-  FL.el("updateCancel").addEventListener("click", function(){ FL.el("updateDialog").close(); });
-  FL.el("updateInstall").addEventListener("click", installUpdate);
-  FL.el("btnHelp").addEventListener("click", function(){
+  on("btnUpdate", "click", checkUpdate);
+  on("updateCancel", "click", function(){ FL.el("updateDialog").close(); });
+  on("updateInstall", "click", installUpdate);
+  on("btnHelp", "click", function(){
     FL.el("sheetTitle").textContent = "Как писать";
     FL.el("wizDots").innerHTML = "";
     FL.el("wizBody").innerHTML = helpContent();
@@ -933,7 +944,7 @@ function bindEvents(){
     });
   });
 
-  FL.el("tableBody").addEventListener("click", function(ev){
+  on("tableBody", "click", function(ev){
     var thumb = ev.target.closest("img[data-photo]");
     if(thumb){
       var rec = null;
@@ -951,16 +962,16 @@ function bindEvents(){
     if(confirm("Удалить запись от " + FL.dateFull(victim.date) + " («" + FL.fmt(victim.vol, 1) + " л " + victim.fuel + "»)? Действие необратимо.")) deleteEntry(id);
   });
 
-  FL.el("editCancel").addEventListener("click", function(){ FL.el("editDialog").close(); });
-  FL.el("photoClose").addEventListener("click", function(){ FL.el("photoDialog").close(); });
-  FL.el("voiceAnswerClose").addEventListener("click", function(){ FL.el("voiceAnswerDialog").close(); });
-  FL.el("btnVehicle").addEventListener("click", openGarage);
-  FL.el("btnExpenses").addEventListener("click", openExpenses);
-  FL.el("expensesBack").addEventListener("click", closeExpenses);
-  FL.el("expAdd").addEventListener("click", function(){ openExpense(null); });
-  FL.el("btnAddExpense").addEventListener("click", function(){ openExpense(null); });
-  FL.el("expenseCancel").addEventListener("click", function(){ FL.el("expenseDialog").close(); });
-  FL.el("expenseForm").addEventListener("submit", function(ev){
+  on("editCancel", "click", function(){ FL.el("editDialog").close(); });
+  on("photoClose", "click", function(){ FL.el("photoDialog").close(); });
+  on("voiceAnswerClose", "click", function(){ FL.el("voiceAnswerDialog").close(); });
+  on("btnVehicle", "click", openGarage);
+  on("btnExpenses", "click", openExpenses);
+  on("expensesBack", "click", closeExpenses);
+  on("expAdd", "click", function(){ openExpense(null); });
+  on("btnAddExpense", "click", function(){ openExpense(null); });
+  on("expenseCancel", "click", function(){ FL.el("expenseDialog").close(); });
+  on("expenseForm", "submit", function(ev){
     ev.preventDefault();
     var f = ev.target;
     var amount = FL.num(f.elements.amount.value);
@@ -987,18 +998,18 @@ function bindEvents(){
     FL.el("expenseDialog").close();
     FL.toast("Расход сохранён");
   });
-  FL.el("expTableBody").addEventListener("click", function(ev){
+  on("expTableBody", "click", function(ev){
     var btn = ev.target.closest("button[data-exp-act]");
     if(!btn) return;
     var id = btn.dataset.expId;
     if(btn.dataset.expAct === "edit"){ openExpense(id); return; }
     if(btn.dataset.expAct === "del" && confirm("Удалить расход?")){ deleteExpense(id); }
   });
-  FL.el("btnReminders").addEventListener("click", openReminders);
-  FL.el("remindersBack").addEventListener("click", closeReminders);
-  FL.el("reminderAdd").addEventListener("click", function(){ openReminder(null); });
-  FL.el("reminderCancel").addEventListener("click", function(){ FL.el("reminderDialog").close(); });
-  FL.el("reminderForm").addEventListener("submit", function(ev){
+  on("btnReminders", "click", openReminders);
+  on("remindersBack", "click", closeReminders);
+  on("reminderAdd", "click", function(){ openReminder(null); });
+  on("reminderCancel", "click", function(){ FL.el("reminderDialog").close(); });
+  on("reminderForm", "submit", function(ev){
     ev.preventDefault();
     var f = ev.target;
     var title = (f.elements.title.value || "").trim();
@@ -1027,7 +1038,7 @@ function bindEvents(){
     FL.el("reminderDialog").close();
     FL.toast("Напоминание сохранено");
   });
-  FL.el("remindersList").addEventListener("click", function(ev){
+  on("remindersList", "click", function(ev){
     var btn = ev.target.closest("button[data-rem-act]");
     if(!btn) return;
     var id = btn.dataset.remId;
@@ -1035,14 +1046,14 @@ function bindEvents(){
     if(btn.dataset.remAct === "edit"){ openReminder(id); return; }
     if(btn.dataset.remAct === "del" && confirm("Удалить напоминание?")){ deleteReminder(id); }
   });
-  FL.el("garageDone").addEventListener("click", closeGarage);
-  FL.el("garageList").addEventListener("click", function(ev){
+  on("garageDone", "click", closeGarage);
+  on("garageList", "click", function(ev){
     var btn = ev.target.closest("[data-veh]");
     if(btn) setActiveVehicle(btn.dataset.veh);
   });
-  FL.el("garageAdd").addEventListener("click", function(){ openVehicle(null); });
-  FL.el("garageEdit").addEventListener("click", function(){ openVehicle(FL.activeVehicleId); });
-  FL.el("garageDelete").addEventListener("click", function(){
+  on("garageAdd", "click", function(){ openVehicle(null); });
+  on("garageEdit", "click", function(){ openVehicle(FL.activeVehicleId); });
+  on("garageDelete", "click", function(){
     if(FL.vehicles.length <= 1){ FL.toast("Единственное авто удалить нельзя"); return; }
     var cnt = FL.store.vehicleEntriesCount(FL.activeVehicleId);
     var msg = "Удалить «" + FL.store.vehicleLabel(FL.vehicle) + "»" + (cnt ? " и " + cnt + " " + FL.plural(cnt, "запись", "записи", "записей") : "") + "? Действие необратимо.";
@@ -1056,9 +1067,9 @@ function bindEvents(){
     renderGarage();
     FL.toast("Авто удалено");
   });
-  FL.el("vehicleCancel").addEventListener("click", function(){ FL.el("vehicleDialog").close(); });
-  FL.el("vehicleForm").addEventListener("input", updateVehicleNote);
-  FL.el("vehicleForm").addEventListener("submit", function(ev){
+  on("vehicleCancel", "click", function(){ FL.el("vehicleDialog").close(); });
+  on("vehicleForm", "input", updateVehicleNote);
+  on("vehicleForm", "submit", function(ev){
     ev.preventDefault();
     var f = ev.target;
     var tank = FL.num(f.elements.tank.value);
@@ -1088,7 +1099,7 @@ function bindEvents(){
     FL.el("vehicleDialog").close();
     FL.toast("Авто: " + FL.store.vehicleLabel(FL.vehicle) + ", бак " + FL.fmt(FL.vehicle.tank, 0) + " л");
   });
-  FL.el("editForm").addEventListener("submit", function(ev){
+  on("editForm", "submit", function(ev){
     ev.preventDefault();
     var f = ev.target;
     var d = f.elements.date.value;
@@ -1110,20 +1121,20 @@ function bindEvents(){
     FL.el("editDialog").close();
   });
 
-  FL.el("tableSearch").addEventListener("input", function(ev){ FL.tableQuery = ev.target.value; renderTable(FL.analyze.analyze()); });
-  FL.el("btnBackupNow").addEventListener("click", function(){
+  on("tableSearch", "input", function(ev){ FL.tableQuery = ev.target.value; renderTable(FL.analyze.analyze()); });
+  on("btnBackupNow", "click", function(){
     var ok = FL.report.autoBackup(true);
     if(ok){ closeSettings(); }
     else{ FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup(); }
   });
-  FL.el("btnPdf").addEventListener("click", function(){ FL.report.printReport(); });
-  FL.el("autoBackupToggle").addEventListener("change", function(ev){
+  on("btnPdf", "click", function(){ FL.report.printReport(); });
+  on("autoBackupToggle", "change", function(ev){
     localStorage.setItem("fuel-log.autoBackup", ev.target.checked ? "1" : "0");
     if(ev.target.checked) FL.report.autoBackup(true);
   });
-  FL.el("btnUndo").addEventListener("click", function(){ undoLast(); closeSettings(); });
-  FL.el("btnImport").addEventListener("click", function(){ FL.el("fileImport").click(); });
-  FL.el("btnShowLog").addEventListener("click", function(){
+  on("btnUndo", "click", function(){ undoLast(); closeSettings(); });
+  on("btnImport", "click", function(){ FL.el("fileImport").click(); });
+  on("btnShowLog", "click", function(){
     if(window.AndroidFiles && typeof window.AndroidFiles.getLog === "function"){
       var t = window.AndroidFiles.getLog();
       var txt = FL.el("logText");
@@ -1134,8 +1145,8 @@ function bindEvents(){
       FL.toast("Логи доступны в Android-приложении");
     }
   });
-  FL.el("logClose").addEventListener("click", function(){ FL.el("logDialog").close(); });
-  FL.el("logCopy").addEventListener("click", function(){
+  on("logClose", "click", function(){ FL.el("logDialog").close(); });
+  on("logCopy", "click", function(){
     var txt = FL.el("logText").textContent || "";
     if(!txt){ FL.toast("Логов пока нет"); return; }
     if(navigator.clipboard && navigator.clipboard.writeText){
@@ -1145,31 +1156,31 @@ function bindEvents(){
       copyLegacy(txt);
     }
   });
-  FL.el("logShare").addEventListener("click", function(){
+  on("logShare", "click", function(){
     var txt = FL.el("logText").textContent || "";
     if(!txt){ FL.toast("Логов пока нет"); return; }
     shareText("Лог топливо", txt);
   });
-  FL.el("logClear").addEventListener("click", function(){
+  on("logClear", "click", function(){
     if(window.AndroidFiles && typeof window.AndroidFiles.clearLog === "function"){
       window.AndroidFiles.clearLog();
     }
     FL.el("logText").textContent = "Логов пока нет.";
     FL.toast("Лог очищен");
   });
-  FL.el("onboardRestore").addEventListener("click", function(){
+  on("onboardRestore", "click", function(){
     dropDemo();
     markOnboarded();
     FL.el("onboardingDialog").close();
     FL.el("fileImport").click();
   });
-  FL.el("onboardStart").addEventListener("click", function(){
+  on("onboardStart", "click", function(){
     dropDemo();
     markOnboarded();
     FL.el("onboardingDialog").close();
     FL.toast("Добавляйте заправки кнопкой «+»");
   });
-  FL.el("btnReset").addEventListener("click", function(){
+  on("btnReset", "click", function(){
     var total = FL.entries.length + FL.expenses.length + FL.reminders.length;
     if(!total) return;
     if(confirm("Удалить все " + total + " записей, расходов и напоминаний? Действие необратимо.")){
@@ -1181,12 +1192,12 @@ function bindEvents(){
       FL.toast("Все записи удалены");
     }
   });
-  FL.el("btnClearDemo").addEventListener("click", function(){
+  on("btnClearDemo", "click", function(){
     FL.entries = FL.entries.filter(function(e){ return !e.demo; });
     commit();
     FL.toast("Демонстрационные записи удалены");
   });
-  FL.el("fileImport").addEventListener("change", function(ev){
+  on("fileImport", "change", function(ev){
     var file = ev.target.files && ev.target.files[0];
     if(!file) return;
     var now = Date.now();
@@ -1304,3 +1315,4 @@ FL.renderAll = renderAll;
 FL.openReminders = openReminders;
 FL.bindEvents = bindEvents;
 FL.lastFuel = lastFuel;
+FL.initTheme = initTheme;
