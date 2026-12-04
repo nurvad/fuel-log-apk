@@ -555,7 +555,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    public void installApk(final String url, final String name, final String token) {
+    public void installApk(final String url, final String name) {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
@@ -572,9 +572,6 @@ public class MainActivity extends Activity {
                             c0.setInstanceFollowRedirects(true);
                             c0.setRequestProperty("User-Agent", "fuel-log-apk");
                             c0.setRequestProperty("Accept", "application/vnd.github+json");
-                            if (token != null && token.length() > 0) {
-                                c0.setRequestProperty("Authorization", "Bearer " + token);
-                            }
                             int code0 = c0.getResponseCode();
                             if (code0 < 200 || code0 >= 300) {
                                 c0.disconnect();
@@ -599,9 +596,6 @@ public class MainActivity extends Activity {
                             c.setInstanceFollowRedirects(true);
                             c.setRequestProperty("User-Agent", "fuel-log-apk");
                             c.setRequestProperty("Accept", "application/octet-stream");
-                            if (token != null && token.length() > 0) {
-                                c.setRequestProperty("Authorization", "Bearer " + token);
-                            }
                             int code = c.getResponseCode();
                             if (code < 200 || code >= 300) {
                                 c.disconnect();
@@ -733,7 +727,7 @@ public class FilesBridge {
     }
 
     @JavascriptInterface
-    public void fetchText(final String callback, final String url, final String token) {
+    public void fetchText(final String callback, final String url) {
         if (callback == null || callback.length() == 0 || url == null || url.length() == 0) {
             return;
         }
@@ -749,9 +743,6 @@ public class FilesBridge {
                     c.setReadTimeout(15000);
                     c.setRequestProperty("Accept", "text/plain, application/vnd.github.raw, application/json");
                     c.setRequestProperty("User-Agent", "fuel-log");
-                    if (token != null && token.length() > 0) {
-                        c.setRequestProperty("Authorization", "Bearer " + token);
-                    }
                     int code = c.getResponseCode();
                     java.io.InputStream in = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
                     java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
@@ -882,11 +873,11 @@ public class FilesBridge {
     }
 
     @JavascriptInterface
-    public void downloadAndInstall(final String url, final String name, final String token) {
+    public void downloadAndInstall(final String url, final String name) {
         if (url == null || url.length() == 0) {
             return;
         }
-        activity.installApk(url, name, token);
+        activity.installApk(url, name);
     }
 
     @JavascriptInterface
@@ -1153,28 +1144,14 @@ for s in sorted((root / "js").glob("*.js")) if (root / "js").exists() else []:
     shutil.copyfile(s, js_dst / s.name)
     copied += 1
 
-import os as _os
-token = _os.environ.get("FUEL_LOG_TOKEN", "").strip()
-if not token:
-    _local = root / "token.txt"
-    if _local.exists():
-        token = _local.read_text(encoding="utf-8").strip()
 cfg_path = js_dst / "config.js"
 if cfg_path.exists():
     import re as _re
     _text = cfg_path.read_text(encoding="utf-8")
     _text = _re.sub(r'FL\.APP_VERSION\s*=\s*"[^"]*"',
                     'FL.APP_VERSION = "%s"' % APP_VERSION, _text, count=1)
-    if token:
-        _text = _text.replace(
-            'FL.UPDATE_INFO_URL',
-            'FL.UPDATE_TOKEN = ' + repr(token) + ';\n' + 'FL.UPDATE_INFO_URL',
-            1
-        )
     cfg_path.write_text(_text, encoding="utf-8")
-    print("update token injected into assets")
-else:
-    print("update token: none")
+    print("app version injected into assets")
 
 print("web assets copied:", copied)
 
