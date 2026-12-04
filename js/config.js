@@ -49,8 +49,15 @@ FL.ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-G100", "ДТ", "Газ"];
 
-FL.APP_VERSION = "1.7.3";
+FL.APP_VERSION = "1.7.4";
 FL.CHANGELOG = [
+  {
+    version: "1.7.4",
+    date: "2026-12-04",
+    items: [
+      "Проверочный выпуск: подтверждение, что кнопка «Проверить обновление» скачивает и открывает установщик"
+    ]
+  },
   {
     version: "1.7.3",
     date: "2026-12-04",
