@@ -32,8 +32,6 @@ jobs:
 
       - name: Generate project
         run: python3 gen.py
-        env:
-          FUEL_LOG_TOKEN: ${{ secrets.FUEL_LOG_UPDATE_TOKEN }}
 
       - name: Build release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
