@@ -181,6 +181,16 @@ function bindEvents(){
       doneDate: ""
     };
     var editId = f.dataset.editId;
+    var existing = null;
+    if(editId) FL.reminders.forEach(function(r){ if(r.id === editId) existing = r; });
+    var a = FL.analyze.analyze();
+    var today10 = FL.isoLocal(new Date()).slice(0, 10);
+    if(payload.everyMonths > 0 && !payload.dueDate && !(existing && existing.lastDone)){
+      payload.lastDone = today10;
+    }
+    if(payload.everyKm > 0 && payload.dueOdo === null && !(existing && existing.lastOdo !== null) && a.odoMax !== null){
+      payload.lastOdo = a.odoMax;
+    }
     if(editId){
       FL.reminders.forEach(function(r){ if(r.id === editId){ for(var k in payload) r[k] = payload[k]; } });
     }else{

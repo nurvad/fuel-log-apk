@@ -155,19 +155,49 @@ function maxOdoValue(){
   return m;
 }
 
+function addMonthsIso(iso, months){
+  var d = new Date(String(iso).slice(0, 10) + "T09:00");
+  if(!isFinite(d.getTime()) || !(months > 0)) return null;
+  var day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  var lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, lastDay));
+  return FL.dateStamp(d);
+}
+
+function reminderDue(r){
+  var date = null, odo = null, dateComputed = false, odoComputed = false;
+  if(r.dueDate){
+    date = r.dueDate.slice(0, 10);
+  }else if(r.everyMonths > 0 && r.lastDone){
+    date = addMonthsIso(r.lastDone, r.everyMonths);
+    dateComputed = !!date;
+  }
+  if(r.dueOdo !== null){
+    odo = r.dueOdo;
+  }else if(r.everyKm > 0 && r.lastOdo !== null){
+    odo = r.lastOdo + r.everyKm;
+    odoComputed = true;
+  }
+  return {date: date, odo: odo, dateComputed: dateComputed, odoComputed: odoComputed};
+}
+
 function reminderStatus(r, a){
   var reasons = [], level = 0;
   if(r.doneDate) return {level: 0, text: ""};
-  if(r.dueDate){
-    var dd = new Date(r.dueDate + "T09:00").getTime();
+  var due = reminderDue(r);
+  if(due.date){
+    var dd = new Date(due.date + "T09:00").getTime();
     if(isFinite(dd)){
       var days = Math.ceil((dd - Date.now()) / 86400000);
       if(days < 0){ reasons.push("просрочено на " + Math.abs(days) + " " + FL.plural(Math.abs(days), "день", "дня", "дней")); level = Math.max(level, 2); }
+      else if(days === 0){ reasons.push("сегодня"); level = Math.max(level, 1); }
       else if(days <= 30){ reasons.push("через " + days + " " + FL.plural(days, "день", "дня", "дней")); level = Math.max(level, 1); }
     }
   }
-  if(r.dueOdo !== null && a.odoMax !== null){
-    var left = r.dueOdo - a.odoMax;
+  if(due.odo !== null && a.odoMax !== null){
+    var left = due.odo - a.odoMax;
     if(left <= 0){ reasons.push("пробег превышен на " + FL.fmt(Math.abs(left)) + " км"); level = Math.max(level, 2); }
     else if(left <= 500){ reasons.push("через " + FL.fmt(left) + " км"); level = Math.max(level, 1); }
   }
@@ -175,9 +205,13 @@ function reminderStatus(r, a){
 }
 
 function reminderTarget(r){
+  var due = reminderDue(r);
   var parts = [];
-  if(r.dueDate) parts.push("до " + FL.dateShort(r.dueDate + "T09:00"));
-  if(r.dueOdo !== null) parts.push("на " + FL.fmt(r.dueOdo) + " км");
+  if(due.date) parts.push("до " + FL.dateFull(due.date + "T09:00"));
+  if(due.odo !== null) parts.push("на " + FL.fmt(due.odo) + " км");
+  if(!parts.length) return "без срока";
+  if(r.everyMonths > 0) parts.push("+" + r.everyMonths + " " + FL.plural(r.everyMonths, "мес", "мес", "мес"));
+  if(r.everyKm > 0) parts.push("+" + FL.fmt(r.everyKm) + " км");
   return parts.join(" · ");
 }
 
@@ -189,3 +223,5 @@ FL.analyze.ownershipStats = ownershipStats;
 FL.analyze.maxOdoValue = maxOdoValue;
 FL.analyze.reminderStatus = reminderStatus;
 FL.analyze.reminderTarget = reminderTarget;
+FL.analyze.reminderDue = reminderDue;
+FL.analyze.addMonthsIso = addMonthsIso;

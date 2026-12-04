@@ -153,6 +153,8 @@ function normalizeReminder(r){
     dueOdo: FL.num(r.dueOdo),
     everyKm: FL.num(r.everyKm),
     everyMonths: FL.num(r.everyMonths),
+    lastDone: typeof r.lastDone === "string" ? r.lastDone.slice(0, 10) : "",
+    lastOdo: FL.num(r.lastOdo),
     note: typeof r.note === "string" ? r.note.slice(0, 200) : "",
     doneDate: typeof r.doneDate === "string" ? r.doneDate : ""
   };

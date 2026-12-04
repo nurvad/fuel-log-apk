@@ -51,7 +51,10 @@ function renderRemindersScreen(){
   var list = FL.store.activeReminders().slice().sort(function(x, y){
     var sx = FL.analyze.reminderStatus(x, a).level, sy = FL.analyze.reminderStatus(y, a).level;
     if(sx !== sy) return sy - sx;
-    return (x.dueDate || "9999") < (y.dueDate || "9999") ? -1 : 1;
+    var dx = FL.analyze.reminderDue(x).date, dy = FL.analyze.reminderDue(y).date;
+    var tx = dx ? new Date(dx + "T09:00").getTime() : Infinity;
+    var ty = dy ? new Date(dy + "T09:00").getTime() : Infinity;
+    return tx - ty;
   });
   var host = FL.el("remindersList");
   if(!list.length){
@@ -119,17 +122,21 @@ function openReminder(id){
 function completeReminder(id){
   var a = FL.analyze.analyze();
   var today = FL.isoLocal(new Date()).slice(0, 10);
+  var curOdo = a.odoMax;
   FL.reminders.forEach(function(r){
     if(r.id !== id) return;
-    if(r.everyMonths !== null && r.everyMonths > 0 && r.dueDate){
-      var d = new Date(r.dueDate + "T09:00");
-      d.setMonth(d.getMonth() + r.everyMonths);
-      r.dueDate = d.getFullYear() + "-" + FL.pad2(d.getMonth() + 1) + "-" + FL.pad2(d.getDate());
+    var byDate = r.everyMonths !== null && r.everyMonths > 0;
+    var byOdo = r.everyKm !== null && r.everyKm > 0;
+    if(byDate){
+      r.lastDone = today;
+      if(r.dueDate) r.dueDate = FL.analyze.addMonthsIso(today, r.everyMonths) || r.dueDate;
     }
-    if(r.everyKm !== null && r.everyKm > 0 && r.dueOdo !== null){
-      r.dueOdo = (a.odoMax !== null ? Math.max(a.odoMax, r.dueOdo) : r.dueOdo) + r.everyKm;
+    if(byOdo){
+      if(curOdo !== null) r.lastOdo = curOdo;
+      var base = curOdo !== null ? curOdo : r.dueOdo;
+      if(base !== null) r.dueOdo = base + r.everyKm;
     }
-    if(!(r.everyMonths > 0) && !(r.everyKm > 0)) r.doneDate = today;
+    if(!byDate && !byOdo) r.doneDate = today;
   });
   commit();
   renderRemindersScreen();
