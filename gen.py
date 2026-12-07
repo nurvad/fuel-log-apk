@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 import base64
+import os
 import pathlib
 import shutil
-import subprocess
 
 root = pathlib.Path(__file__).resolve().parent
 main = root / "app" / "src" / "main"
@@ -34,36 +34,47 @@ dirs = [
 for d in dirs:
     (root / d).mkdir(parents=True, exist_ok=True)
 
-STORE_PASS = "fuellog2026"
-KEY_ALIAS = "fuellog"
+STORE_PASS = os.environ.get("FUEL_LOG_STORE_PASS", "").strip()
+KEY_ALIAS = os.environ.get("FUEL_LOG_KEY_ALIAS", "fuellog").strip() or "fuellog"
 ks_path = root / "app" / "keystore.jks"
-signing_b64 = root / "signing.b64"
+legacy_b64 = root / "signing.b64"
 
-if signing_b64.exists():
-    ks_path.write_bytes(base64.b64decode(signing_b64.read_text(encoding="utf-8").strip()))
-elif not ks_path.exists():
-    try:
-        subprocess.run(
-            [
-                "keytool", "-genkeypair",
-                "-keystore", str(ks_path),
-                "-alias", KEY_ALIAS,
-                "-keyalg", "RSA",
-                "-keysize", "2048",
-                "-validity", "10000",
-                "-storepass", STORE_PASS,
-                "-keypass", STORE_PASS,
-                "-dname", "CN=FuelLog, O=Personal, C=RU",
-            ],
-            check=True,
-            capture_output=True,
-        )
-        signing_b64.write_text(base64.b64encode(ks_path.read_bytes()).decode("utf-8"), encoding="utf-8")
-        print("keystore generated")
-    except Exception as exc:
-        print("keystore generation failed:", exc)
 
-signed = ks_path.exists()
+def load_keystore():
+    env_b64 = os.environ.get("FUEL_LOG_KEYSTORE_B64", "").strip()
+    if env_b64:
+        ks_path.write_bytes(base64.b64decode(env_b64))
+        print("keystore: FUEL_LOG_KEYSTORE_B64")
+        return True
+    env_path = os.environ.get("FUEL_LOG_KEYSTORE_PATH", "").strip()
+    if env_path:
+        src = pathlib.Path(env_path)
+        if src.exists():
+            ks_path.write_bytes(src.read_bytes())
+            print("keystore: FUEL_LOG_KEYSTORE_PATH")
+            return True
+        print("keystore: FUEL_LOG_KEYSTORE_PATH not found:", env_path)
+    if legacy_b64.exists():
+        ks_path.write_bytes(base64.b64decode(legacy_b64.read_text(encoding="utf-8").strip()))
+        print("keystore: legacy signing.b64 (public; replace with FUEL_LOG_KEYSTORE_B64)")
+        return True
+    if ks_path.exists():
+        print("keystore: existing app/keystore.jks")
+        return True
+    return False
+
+
+has_keystore = load_keystore()
+in_ci = os.environ.get("CI", "").strip().lower() in ("1", "true", "yes")
+if in_ci and not has_keystore:
+    raise SystemExit("signing: no keystore in CI; set FUEL_LOG_KEYSTORE_B64")
+if in_ci and not STORE_PASS:
+    raise SystemExit("signing: FUEL_LOG_STORE_PASS is empty in CI")
+
+signed = has_keystore and bool(STORE_PASS)
+if has_keystore and not STORE_PASS:
+    print("keystore: found, but FUEL_LOG_STORE_PASS is empty; APK will be unsigned")
+
 signing_block = ""
 signing_line = ""
 if signed:
