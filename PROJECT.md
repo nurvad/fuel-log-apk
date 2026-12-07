@@ -239,7 +239,7 @@ config → core → store → parse → analyze → charts → report → voice
 14. Кнопка «Проверить обновление»: если версия новее, открывается диалог «Доступна
     версия …»; после «Скачать и установить» в логе `installApk: asset …`, затем
     `installApk: downloaded`, открывается системный установщик. Если версия актуальна —
-    тост «У вас последняя версия …».
+    тост «У вас последняя версия …». В релизе рядом с APK лежит `app-release.apk.sha256`.
 15. «Отправить админу» в окне лога: открывается почтовый клиент, адрес
     `nurv_ad@mail.ru`, в теме версия и дата, в теле — весь текст лога.
 16. Запуск: проверка версии одна за запуск (`checkUpdate: startup`); при актуальной
@@ -265,9 +265,11 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 - Обновления: репозиторий и релиз публичные, проверка идёт по
   `raw.githubusercontent.com/.../version.txt`, скачивание — через API релиза с откатом
   на прямую ссылку. Токены в приложении и workflow не используются.
-- CI — `.github/workflows/build-apk.yml`: `python3 gen.py`, затем
-  `gradle :app:assembleRelease`, артефакт и релиз с тегом `v<версия>`. Секретов в
-  workflow нет. Пуш в `main` запускает сборку и публикацию автоматически.
+- CI — `.github/workflows/build-apk.yml`: две job. `build` (права `contents: read`)
+  собирает APK, `release` (права `contents: write`, environment `release`) скачивает
+  артефакт, считает `app-release.apk.sha256` и публикует релиз с тегом `v<версия>`.
+  Экшены закреплены по полному SHA. Секретов в workflow нет. Пуш в `main` запускает
+  сборку и публикацию автоматически.
 - Выпуск версии: поднять первую строку `version.txt`, поправить ссылку во второй
   строке, добавить запись `{version, date, items}` в `CHANGELOG` (`config.js`).
 - Локально `py gen.py` работает (Python 3.15), но без Java/`keytool` пишет
