@@ -32,6 +32,9 @@ window.FL = window.FL || {};
 })();
 
 function init(){
+  FL.tableQuery = "";
+  var searchEl = document.getElementById("tableSearch");
+  if(searchEl) searchEl.value = "";
   FL.bindEvents();
   FL.initTheme && FL.initTheme();
   FL.store.loadState().then(function(){

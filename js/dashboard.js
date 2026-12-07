@@ -216,6 +216,17 @@ function renderTable(a){
   var rows = a.rows.slice().reverse();
   var q = (FL.tableQuery || "").trim().toLowerCase();
   if(q) rows = rows.filter(function(r){ return tableMatches(r, q); });
+
+  if(!rows.length && a.rows.length){
+    FL.log && FL.log("W", "table: filter '" + q + "' hid all " + a.rows.length + " rows");
+    body.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:18px 8px">' +
+      'По запросу «' + FL.esc(q) + '» ничего не найдено. Всего записей: ' + a.rows.length + '.</td></tr>';
+    FL.el("emptyState").hidden = true;
+    FL.el("tableWrap").style.display = "";
+    FL.el("tableNote").textContent = "0 из " + a.rows.length;
+    return;
+  }
+
   var has = rows.length > 0;
   FL.el("emptyState").hidden = has;
   FL.el("tableWrap").style.display = has ? "" : "none";
@@ -259,7 +270,7 @@ function renderAll(){
 function commit(){
   FL.analyze.invalidate();
   FL.log && FL.log("I", "commit: saving " + FL.entries.length + " entries, vehicle=" + FL.vehicle.id);
-  FL.store.saveState();
+  FL.store.saveState("commit");
   renderAll();
   FL.report.autoBackup();
 }

@@ -85,19 +85,53 @@ function emailText(to, subject, text){
   return false;
 }
 
+function systemIsNight(){
+  try{
+    if(window.AndroidTheme && typeof window.AndroidTheme.isNight === "function"){
+      return !!window.AndroidTheme.isNight();
+    }
+  }catch(err){}
+  try{
+    return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }catch(err){}
+  return false;
+}
+
 function applyTheme(mode){
   var root = document.documentElement;
-  if(mode === "dark" || mode === "light"){
-    root.setAttribute("data-theme", mode);
-  }else{
-    root.removeAttribute("data-theme");
+  var actual = mode;
+  if(mode !== "dark" && mode !== "light"){
+    actual = systemIsNight() ? "dark" : "light";
   }
+  root.setAttribute("data-theme", actual);
+  FL.themeMode = mode;
+  FL.themeActual = actual;
   try{ localStorage.setItem("fuel-log.theme", mode); }catch(err){}
+  try{ localStorage.setItem("fuel-log.themeActual", actual); }catch(err){}
   var sel = FL.el("themeSelect");
   if(sel) sel.value = mode;
+  FL.log && FL.log("I", "theme: mode=" + mode + " actual=" + actual +
+    " system=" + (systemIsNight() ? "dark" : "light"));
 }
+
+// Вызывается из Java при onConfigurationChanged
+FL.applyThemeFromSystem = function(){
+  var mode = FL.themeMode || "auto";
+  if(mode === "dark" || mode === "light") return;
+  applyTheme("auto");
+};
+
 function initTheme(){
   var saved = null;
   try{ saved = localStorage.getItem("fuel-log.theme"); }catch(err){}
   applyTheme(saved === "dark" || saved === "light" ? saved : "auto");
+  if(!initTheme.bound && window.matchMedia){
+    try{
+      var mq = window.matchMedia("(prefers-color-scheme: dark)");
+      var onChange = function(){ FL.applyThemeFromSystem(); };
+      if(mq.addEventListener) mq.addEventListener("change", onChange);
+      else if(mq.addListener) mq.addListener(onChange);
+      initTheme.bound = true;
+    }catch(err){}
+  }
 }

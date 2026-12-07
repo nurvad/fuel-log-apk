@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem("fuel-log.theme");if(t==="dark"||t==="light"){document.documentElement.setAttribute("data-theme",t);}}catch(e){}</script>
+<script>try{
+  var m = localStorage.getItem("fuel-log.theme");
+  var a = localStorage.getItem("fuel-log.themeActual");
+  if(m === "dark" || m === "light") a = m;
+  if(a !== "dark" && a !== "light") a = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", a);
+}catch(e){}</script>
 <title>Топливо — журнал заправок</title>
 <link rel="stylesheet" href="styles.css">
 </head>

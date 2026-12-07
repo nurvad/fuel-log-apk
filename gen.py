@@ -168,7 +168,7 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -244,8 +244,10 @@ files["app/src/main/java/ru/multitool/fuellog/MainActivity.java"] = r"""package 
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -306,10 +308,19 @@ public class MainActivity extends Activity {
         voice = new VoiceBridge(this, web);
         web.addJavascriptInterface(voice, "AndroidVoice");
         web.addJavascriptInterface(new FilesBridge(this, web), "AndroidFiles");
+        web.addJavascriptInterface(new ThemeBridge(this), "AndroidTheme");
 
         web.clearCache(true);
         web.loadUrl("file:///android_asset/index.html?build=" + System.currentTimeMillis());
         setContentView(web);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (web != null) {
+            web.evaluateJavascript("window.FL && FL.applyThemeFromSystem && FL.applyThemeFromSystem()", null);
+        }
     }
 
     public void startSave(String name, String mime, byte[] bytes) {
@@ -707,6 +718,20 @@ public class MainActivity extends Activity {
             web.destroy();
         }
         super.onDestroy();
+    }
+}
+
+class ThemeBridge {
+    private final Activity activity;
+
+    public ThemeBridge(Activity activity) {
+        this.activity = activity;
+    }
+
+    @JavascriptInterface
+    public boolean isNight() {
+        int mode = activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return mode == Configuration.UI_MODE_NIGHT_YES;
     }
 }
 """

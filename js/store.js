@@ -224,45 +224,90 @@ function applyData(data){
 
 var _revision = 0;
 function revision(){ return _revision; }
-function saveState(){
+
+function saveState(source){
   _revision++;
   var data = {entries: FL.entries, expenses: FL.expenses, reminders: FL.reminders, vehicles: FL.vehicles, activeVehicleId: FL.activeVehicleId, vehicle: FL.vehicle};
+  var nE = (FL.entries || []).length, nX = (FL.expenses || []).length, nR = (FL.reminders || []).length;
+  var first = nE ? String(FL.entries[0].id || "") : "-";
+  FL.log && FL.log("I", "store: save len=" + nE + " exp=" + nX + " rem=" + nR +
+    " first=" + first + " src=" + (source || "unknown") + " rev=" + _revision);
+  if(nE === 0){
+    FL.log && FL.log("W", "store: save EMPTY entries! src=" + (source || "unknown") + " stack=" +
+      (new Error().stack || "").split("\n").slice(1, 4).join(" | "));
+  }
   if(FL.storageOk){
     try{ localStorage.setItem(FL.LS_KEY, JSON.stringify(data)); }
-    catch(err){ FL.storageOk = false; }
+    catch(err){ FL.storageOk = false; FL.log && FL.log("W", "store: localStorage full, storage disabled"); }
   }
-  dbPut("state", data);
+  dbPut("state", data).then(function(ok){
+    if(!ok) FL.log && FL.log("E", "store: dbPut failed src=" + (source || "unknown"));
+  });
   dbSnapshot(data);
 }
 
+function hasEntries(d){ return !!(d && Array.isArray(d.entries) && d.entries.length); }
+
 function loadState(){
   return dbGet("state").then(function(stored){
-    var data = stored || readLegacy();
-    if(data && Array.isArray(data.entries)){
-      applyData(data);
-      if(!stored) saveState();
+    if(stored && Array.isArray(stored.entries)){
+      var memLen = (FL.entries || []).length;
+      if(!stored.entries.length && memLen){
+        FL.log && FL.log("W", "store: load got empty state, kept memory len=" + memLen);
+        reportActiveMismatch();
+        return;
+      }
+      applyData(stored);
+      reportActiveMismatch();
       return;
     }
-    FL.entries = seedDemo();
-    FL.expenses = [];
-    FL.reminders = [];
-    FL.vehicles = [defaultVehicle()];
-    FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
-    syncVehicle();
-    saveState();
-  }).catch(function(){
     var legacy = readLegacy();
-    if(legacy && Array.isArray(legacy.entries)){
+    if(hasEntries(legacy)){
+      FL.log && FL.log("I", "store: load from legacy len=" + legacy.entries.length);
       applyData(legacy);
-    }else{
+      saveState("load:legacy");
+      reportActiveMismatch();
+      return;
+    }
+    if(!stored && !legacy){
+      FL.log && FL.log("I", "store: first run, seeding demo");
       FL.entries = seedDemo();
       FL.expenses = [];
       FL.reminders = [];
       FL.vehicles = [defaultVehicle()];
       FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
       syncVehicle();
+      saveState("load:seed");
+      return;
+    }
+    FL.log && FL.log("W", "store: nothing to load, staying empty (db=" + !!stored + " legacy=" + !!legacy + ")");
+  }).catch(function(err){
+    FL.log && FL.log("E", "store: load failed " + (err && err.message ? err.message : err) +
+      ", keep memory len=" + (FL.entries || []).length);
+    var legacy = readLegacy();
+    if(hasEntries(legacy) && legacy.entries.length > (FL.entries || []).length){
+      FL.log && FL.log("W", "store: fallback to legacy len=" + legacy.entries.length);
+      applyData(legacy);
     }
   });
+}
+
+function activeListCount(){
+  var n = 0;
+  (FL.entries || []).forEach(function(e){ if(e.vehicleId === FL.activeVehicleId) n++; });
+  return n;
+}
+
+function reportActiveMismatch(){
+  var all = (FL.entries || []).length;
+  if(!all) return;
+  var act = activeListCount();
+  if(act === 0){
+    var byVeh = {};
+    FL.entries.forEach(function(e){ byVeh[e.vehicleId] = (byVeh[e.vehicleId] || 0) + 1; });
+    FL.log && FL.log("W", "store: active vehicle " + FL.activeVehicleId +
+      " has 0 entries of " + all + "; by vehicle: " + JSON.stringify(byVeh));
+  }
 }
 
 FL.store = {
