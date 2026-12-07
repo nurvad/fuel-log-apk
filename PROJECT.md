@@ -267,7 +267,8 @@ adb install -r app/build/outputs/apk/release/app-release.apk
   на прямую ссылку. Токены в приложении и workflow не используются.
 - CI — `.github/workflows/build-apk.yml`: две job. `build` (права `contents: read`)
   собирает APK, `release` (права `contents: write`, environment `release`) скачивает
-  артефакт, считает `app-release.apk.sha256` и публикует релиз с тегом `v<версия>`.
+  артефакт, считает `app-release.apk.sha256` и публикует релиз с тегом `v<версия>`,
+  если релиз с таким тегом ещё не существует (существующий не перезаписывается).
   Экшены закреплены по полному SHA. Секретов в workflow нет. Пуш в `main` запускает
   сборку и публикацию автоматически.
 - Выпуск версии: поднять первую строку `version.txt`, поправить ссылку во второй
