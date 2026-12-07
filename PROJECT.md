@@ -1,0 +1,335 @@
+# «Топливо» (FuelLog) — карта проекта для работы с ИИ
+
+Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
+«Инварианты» — остановиться и спросить, а не переделывать.
+
+Пакет: `ru.multitool.fuellog`. Текущая версия: 1.7.8 (первая строка `version.txt`).
+Экран — WebView, вёрстка и логика в `js/`, нативная часть генерируется `gen.py` на Java.
+
+---
+
+## 1. Структура
+
+Исходники лежат в корне репозитория, а не в `assets/`. `gen.py` собирает из них
+gradle-проект (`app/` — сгенерированная папка, в git не попадает) и копирует
+`index.html`, `styles.css` и **все** `js/*.js` в `app/src/main/assets`.
+
+```
+корень
+  gen.py          генератор gradle-проекта, в том числе нативный Java
+  index.html      вёрстка, все id элементов, инлайн-скрипт темы в <head>
+  styles.css      оформление, CSS-переменные темы (--amber, --surface и др.)
+  version.txt     строка 1 — версия, строка 2 — ссылка на APK
+  js/
+    config.js     константы, CHANGELOG, APP_VERSION, адрес обновления  ~14,5 КБ
+    core.js       утилиты DOM, форматирование, даты                     ~2 КБ
+    store.js      данные, IndexedDB, нормализация, ревизия             ~12,5 КБ
+    parse.js      разбор текста и голоса                               ~8,5 КБ
+    analyze.js    расчёты с кэшем, сроки напоминаний                    ~8 КБ
+    charts.js     SVG-графики: линия, столбцы, спидометр               ~8,5 КБ
+    report.js     копии, экспорт JSON, PDF-отчёт, сравнение версий     ~8 КБ
+    voice.js      голосовой ввод                                       ~6,5 КБ
+    ui.js         диалоги, тосты, буфер обмена, тема                    ~5 КБ
+    entries.js    сохранение и отмена записи, демо-данные, онбординг   ~2,5 КБ
+    dashboard.js  главный экран: показатели, графики, таблица, commit ~14,5 КБ
+    screens.js    расходы, напоминания, гараж, настройки, правка записи ~12,5 КБ
+    wizard.js     мастер ввода, фото чека, справка «Как писать»        ~8 КБ
+    update.js     проверка и установка обновлений                      ~4,5 КБ
+    import.js     импорт JSON и защита от двойного чтения файла        ~3 КБ
+    events.js     все подписки на события (bindEvents)                ~17,5 КБ
+    app.js        режимы экрана и публичный API модулей (13 строк)
+    main.js       перехват логов, запуск проверки обновления, init()   ~1,5 КБ
+```
+
+Порядок подключения задан в `index.html` и важен: файл, чьи функции вызываются при
+загрузке (`app.js` присваивает `FL.*`), должен идти **после** файла с этими функциями.
+
+```
+config → core → store → parse → analyze → charts → report → voice
+       → ui → entries → dashboard → screens → wizard → update → import
+       → events → app → main
+```
+
+Добавили новый файл — добавьте его в `index.html` до `app.js`. `gen.py` подхватит его сам.
+
+## 2. Кто за что отвечает
+
+- **config.js** — `LS_KEY`, `DEFAULT_VEHICLE_ID`, `ADMIN_EMAIL` (адрес для кнопки
+  «Отправить админу»), `FUELS` (с регэкспами для голоса) и
+  `FUEL_COLORS`, `FUEL_ALIASES` (старые метки → новые), `FUEL_LIST` (варианты в мастере),
+  `EXPENSE_CATEGORIES`/`EXPENSE_BY_ID`,
+  `REMINDER_TYPES`/`REMINDER_BY_ID`, `ICON_EDIT`, `ICON_DEL`, `CHANGELOG`, `VOICE_ERRORS`,
+  `APP_VERSION`, `UPDATE_INFO_URL`. Функций нет.
+- **core.js** — `FL.el(id)`, `FL.fmt(v,d)`, `FL.esc(s)`, `FL.uid()`, `FL.num(v)`,
+  `FL.pad2(n)`, `FL.plural(n,...)`, `FL.isoLocal`, `FL.dateShort`, `FL.dateFull`,
+  `FL.dateStamp`, `FL.timeOf`, `FL.monthShort`, `FL.nfCache`.
+- **store.js** — состояние `FL.entries`, `FL.expenses`, `FL.reminders`, `FL.vehicles`,
+  `FL.activeVehicleId`, `FL.vehicle`, `FL.editingVehicleId`, `FL.storageOk`;
+  нормализация (`normalizeEntry`, `normalizeExpense`, `normalizeReminder`,
+  `normalizeVehicle(s)`, `sanitizePhoto`), `saveState`, `loadState`, `syncVehicle`,
+  `getVehicleById`, выборки (`FL.store.activeList`, `activeExpenses`, `activeReminders`,
+  `vehicleEntriesCount`, `vehicleLabel`, `expenseLabel`, `expenseColor`), `revision()`.
+  `saveState(source)` логирует размер, источник и ревизию и предупреждает о пустом
+  сохранении; `loadState` не подменяет непустые данные пустым состоянием, демо создаёт
+  только при реально первом запуске.
+  Поля напоминания: `dueDate`, `dueOdo`, `everyKm`, `everyMonths`, `lastDone`,
+  `lastOdo`, `doneDate` (подробно — §8).
+  Низкоуровневый IndexedDB спрятан в `FL._db = {open, get, put, snapshot}`.
+- **parse.js** — `parseFill(text)` → `{odo, vol, cost, ppl, fuel, full}`; числа словами,
+  склейка тысяч, относительные даты, топливо на слух.
+- **analyze.js** — `FL.analyze.analyze()` с кэшем по `store.revision()`,
+  `invalidate()`, `maxOdoValue()`, `maxTank()`, `tankEstimate(a)`, `countCosted()`,
+  `ownershipStats()`; напоминания: `reminderDue(r)` (эффективный срок),
+  `reminderStatus(r,a)`, `reminderTarget(r)`, `addMonthsIso(iso, months)`. Модель срока — §8.
+- **charts.js** — `renderLine`, `renderBars`, `renderGauge`. Режим графика живёт в
+  `FL.chartMode` (`consumption` / `price` / `odo` / `sum`), данные готовит `dashboard.js`.
+- **report.js** — `FL.report.exportJSON`, `download`, `autoBackup(force)`,
+  `canAutoBackup`, `printReport`, `compareVersions`. Копии — `Downloads/Топливо/`.
+- **voice.js** — `startVoice`, `stopVoice`, `applyVoice`, `showRec`, `setRecText`,
+  `fabState`; мост `window.AndroidVoice` либо `SpeechRecognition`. Нативные колбэки:
+  `__voiceOnStart`, `__voiceOnResult`, `__voiceOnEnd`, `__voiceOnError`.
+- **ui.js** — `FL.toast`, `FL.openDialog`, `FL.closeDialog`, `initTheme`, `applyTheme`
+  (внутренняя), `systemIsNight`, `FL.applyThemeFromSystem`, `FL.themeMode`/`FL.themeActual`,
+  `breakdownRows` (общая разбивка), `copyLegacy`, `shareText`, `emailText(to, subject, text)`
+  (мост `AndroidFiles.emailText`, иначе `mailto:`). В режиме auto `data-theme` ставится
+  по фактическому системному флагу, а не только через CSS-медиазапрос.
+- **entries.js** — `saveEntry`, `undoLast`, `recentEntries`, `lastFuel`, `lastPpl`,
+  `markOnboarded`, `dropDemo`, `maybeOnboard` (онбординг; вызывается из `main.js`).
+- **dashboard.js** — `renderAll()` и всё для главного экрана (`renderKpis`,
+  `renderTank`, `renderMainChart`, `renderMonths`, `renderBreakdown`,
+  `renderOwnership`, `renderTable`, `renderDemoBanner`, `renderReminderBanner`),
+  `commit()`. `renderTable` отличает «записей нет» от «поиск отсеял всё» и показывает
+  общее число записей.
+- **screens.js** — расходы, напоминания, гараж/авто, настройки, «Что нового»,
+  `openEdit`/`deleteEntry`; `completeReminder` переносит `lastDone`/`lastOdo` на сегодня
+  и текущий пробег и продлевает `dueDate`/`dueOdo` (или ставит `doneDate` для разовых).
+  `renderLogMeta()` (вызывается из `openSettings`) пишет рядом с кнопкой «Лог телефона»
+  число строк и размер лога.
+- **wizard.js** — `var wiz` (шаг и данные), `openWizard`, `renderWizard`, `wizNext`,
+  `closeWizard`, `readPhoto`, `openPhoto`, `helpContent`.
+- **update.js** — `checkUpdate`, `installUpdate`, `checkUpdateAtStart`,
+  `scheduleStartupUpdate`; мост `AndroidFiles`:
+  `fetchText(callback, url)` и `downloadAndInstall(url, name)` — без токена и заголовков
+  авторизации. При входе выполняется одна проверка за запуск (`scheduleStartupUpdate` →
+  `checkUpdateAtStart`): молча, после онбординга и только когда нет открытых диалогов.
+  Если версия новее, открывается `#updateDialog` с предложением обновить, установка
+  начинается по кнопке «Скачать и установить». Ручная кнопка использует тот же диалог.
+- **import.js** — `importTextFile(text)`, общий `window.__importGuard` против двойного
+  чтения (нативный мост и `<input type=file>` в одном кадре).
+- **events.js** — `bindEvents()`: FAB, мастер, экраны, формы, лог, импорт, resize;
+  в форме напоминания подставляет якоря `lastDone`/`lastOdo` (см. §8); `logMail`
+  собирает письмо админу — шапка с версией и датой плюс весь текст лога (§9).
+- **app.js** — `FL.chartMode`, `FL.tableQuery` и публичный API: `FL.openWizard`,
+  `FL.saveEntry`, `FL.renderAll`, `FL.openReminders`, `FL.bindEvents`, `FL.lastFuel`,
+  `FL.initTheme`, `FL.maybeOnboard`.
+- **main.js** — перехват `console.*`, `error`, `unhandledrejection` в `FL.log`
+  (уходит в нативный лог), `init()` по `DOMContentLoaded`; после загрузки состояния и
+  онбординга вызывает `FL.scheduleStartupUpdate()` (см. §2 update.js).
+
+## 3. Инварианты — не нарушать
+
+1. **В коде нет токенов и ключей.** Проверка обновлений и скачивание APK идут без
+   заголовков авторизации: `version.txt` и релиз публичные. Секретов в `js/`,
+   `index.html`, `gen.py` и workflow быть не должно. Ключ подписи (`signing.b64`,
+   `*.jks`) перечислен в `.gitignore`, но в этом репозитории `signing.b64` уже
+   закоммичен — его нельзя ни удалять, ни заменять (см. §7).
+2. **Диалоги открываются только через `FL.openDialog(d)`, закрываются через
+   `FL.closeDialog(d)`.** Не писать `d.showModal()`, `d.setAttribute("open","")` и
+   `d.close()` в новом коде.
+3. **Любое изменение данных идёт через `commit()`.** Он делает: `invalidate`, лог,
+   `saveState`, `renderAll`, `autoBackup`.
+4. **Правка данных без `saveState` требует `FL.analyze.invalidate()`.** Обычно это не
+   нужно: `saveState()` поднимает `revision()`, и кэш сам себя сбрасывает.
+5. **Не переименовывать** ключи `localStorage` (`fuel-log.*`), имена IndexedDB,
+   `DEFAULT_VEHICLE_ID`, id записей — это миграция пользовательских данных.
+   Метку топлива можно переименовать только через `FUEL_ALIASES` + `normalizeEntry`,
+   иначе старые записи молча станут «АИ-95».
+6. **`bindEvents` не должен падать на отсутствующем элементе.** Подписка только
+   через хелпер `on(id, ev, fn)`, который молча пропускает `null`; FAB и
+   `ResizeObserver` проверяются на наличие элемента отдельно.
+7. **Порядок веток разбора чисел в `parse.js` менять только с тестами.**
+   Приоритет: явные единицы (л / ₽ / км) → вычисление цены из суммы и объёма →
+   догадки. Неоднозначное число без единиц — цена только если объёмы уже найдены.
+8. **Нативная часть (`MainActivity`, `FilesBridge`, `VoiceBridge`, `ThemeBridge`) правок
+   из JS не требует.** Если кажется, что нужна — сначала доказать логом.
+9. **Один модуль — одна зона ответственности.** Новая функция идёт в модуль по
+   смыслу, а не в `app.js`. `app.js` — только режимы и публичный API.
+
+## 4. Хрупкие места (проверять после каждой правки)
+
+- `FL.openDialog` — был рекурсивным вызовом. Сейчас тело: `showModal`, иначе `open`.
+- `bindEvents` — список подписок должен совпадать с id в `index.html`;
+  блок FAB обёрнут в `if(fab)`, иначе падение на отсутствующем `#fab`.
+- `stopVoice` — гонка между отпусканием кнопки и колбэком завершения; защита
+  флагом `finishing` + `voiceFinal`. Не убирать без воспроизведения сценария.
+- `saveEntry` → `normalizeEntry` — запись молча отбрасывается, если `vol <= 0`.
+- Кэш `analyze()` — живёт по `revision()`, легко отдать старые цифры.
+- `reminderDue` — фиксированные `dueDate`/`dueOdo` приоритетнее интервалов; интервал без
+  якоря (`lastDone`/`lastOdo`) срока не даёт. Новое поле срока требует правки
+  `normalizeReminder`, формы, `completeReminder`, `reminderTarget` и §8.
+- `addMonthsIso` — день прижимается к концу месяца (31.01 + 1 мес → 28.02), `months <= 0`
+  возвращает `null`; не заменять на голый `setMonth`, он перекатывает день вперёд.
+- `wizNext` — между шагами держит состояние в `wiz.data`; при правке мастера
+  проверять все пять шагов, а не один.
+- `importTextFile` — защита `__importGuard` на 1,5 с; без неё файл разбирается дважды
+  (нативный мост + `input file`).
+- `gen.py` — копирует все `js/*.js` и подменяет `APP_VERSION` по `version.txt`;
+  файл, добавленный в `js/`, но не подключённый в `index.html`, просто не загрузится.
+- `gen.py:pickAssetUrl` — GitHub API отдаёт **компактный** JSON
+  (`"browser_download_url":"https://…"`). Кавычку надо искать с позиции маркера
+  (`json.indexOf('"', find)`), а не `find + 1`: иначе берётся закрывающая кавычка и
+  установка падает с `no asset in release`.
+- `installApk` — если ассет в ответе API не найден, APK качается напрямую по ссылке из
+  `version.txt`. Правки нативной загрузки действуют только после установки версии,
+  которая их содержит: починить обновление «снаружи» уже установленного APK нельзя.
+- `scheduleStartupUpdate` — одна проверка за запуск, через 1,2 с после `init()`; пока
+  открыт любой `dialog[open]`, ждёт (до 6 попыток по 1,5 с). Ошибки при старте молчат.
+  Не вызывать `checkUpdate` напрямую из `init()` — это покажет тосты и сломает «тихий»
+  сценарий. Флаг — `FL._updateChecked`.
+- `renderLogMeta` — значение рядом с кнопкой считается из `AndroidFiles.getLog()` при
+  открытии настроек и после «Очистить». `#logMeta` лежит внутри `#btnShowLog`; не
+  заменять `textContent` кнопки целиком, иначе span пропадёт.
+- `emailText` (мост) — `createChooser` без единого почтового приложения бросает
+  исключение, поэтому есть откат на `text/plain` и оба `startActivity` в try/catch.
+  Не убирать откат и не заменять прямой `startActivity` предварительным
+  `queryIntentActivities`: на Android 11+ для запроса нужен блок `<queries>`, а старт
+  `Intent` работает и без него.
+- `AndroidTheme` — мост системной темы: при смене `uiMode` Java вызывает
+  `FL.applyThemeFromSystem()`; в режиме «как в системе» атрибут `data-theme` ставится по
+  фактическому флагу. Не убирать `uiMode` из `configChanges` — без него смена темы
+  применится только после перезапуска.
+- Тема в `styles.css` — два независимых блока: `:root[data-theme="dark"]{…}` и
+  `@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){…} }`.
+  Их нельзя перечислять через запятую в одном селекторе: браузер выбрасывает весь
+  блок, и переключение темы молча перестаёт работать.
+
+## 5. Правила правки (для ИИ)
+
+- Одна задача — одна правка. Рефакторинг — отдельная задача с отдельным ревью.
+- Перед правкой прочитать функцию целиком и её вызовы через `grep` по `js/`.
+- После правки: `node --check` на каждом изменённом файле (если node нет локально —
+  проверка в CI или загрузка `index.html` в браузер без ошибок в консоли).
+- Затем: `grep -o 'FL\.el("[^"]*")' js/*.js | sort -u` и сверить с id из `index.html`.
+- После UI-правки — проверить, что обработчик в `bindEvents` действительно есть.
+- Не трогать файлы, не относящиеся к задаче. Не «попутно улучшать».
+- Если для правки нужен новый элемент в вёрстке — добавить его и в HTML, и в CSS.
+- Отвечать диффом + списком рисков. Не пересказывать весь файл.
+
+## 6. Чек-лист перед выдачей сборки
+
+1. Синтаксис всех изменённых JS: `node --check` (локально или шагом CI).
+2. `index.html` в браузере: в консоли нет `Uncaught`/`ReferenceError`, главный экран
+   отрисован (KPI, таблица, графики).
+3. Нет новых `FL.el("x")` без соответствующего id в `index.html` (кроме создаваемых
+   динамически: `wizInput`, `wizPhoto`, `btnOpenReminders`).
+4. Нет секретов: `grep -riE 'token|secret|pat_' js/ index.html gen.py .github` — совпадений
+   быть не должно (в `parse.js` встречается локальная переменная `tokens` — это не секрет).
+5. Первый запуск на чистом устройстве: онбординг открывается.
+6. Все окна открываются: расходы, сроки, авто, редактирование, лог, обновление
+   (диалог с предложением установки).
+7. Напоминание «повтор 6 мес», срок пустой → цель «до <дата + 6 мес> · +6 мес»,
+   «Готово» переносит срок на 6 месяцев от текущего дня.
+8. Напоминание «повтор 10 000 км» → цель «на <пробег + 10 000> км», при остатке ≤ 500 км
+   в списке «через N км».
+9. Мастер: пробег → литры → топливо → цена → сохранить.
+10. Голос: «41 литр, 78 рублей, 45 250» → 45250 / 41 / 78.
+11. Голос без единиц: «сорок один, семьдесят восемь» → цена 78, не объём.
+12. Тема «Тёмная» переживает перезапуск.
+13. В логе телефона нет `E uncaught`, есть `I commit: saving N entries`.
+14. Кнопка «Проверить обновление»: если версия новее, открывается диалог «Доступна
+    версия …»; после «Скачать и установить» в логе `installApk: asset …`, затем
+    `installApk: downloaded`, открывается системный установщик. Если версия актуальна —
+    тост «У вас последняя версия …».
+15. «Отправить админу» в окне лога: открывается почтовый клиент, адрес
+    `nurv_ad@mail.ru`, в теме версия и дата, в теле — весь текст лога.
+16. Запуск: проверка версии одна за запуск (`checkUpdate: startup`); при актуальной
+    версии диалога нет, при новой — диалог с предложением обновить, повторно за запуск
+    проверка не идёт.
+17. Настройки → «Лог телефона»: рядом с подписью `N строк · X КБ`, пустой лог — «пусто»,
+    после «Очистить» значение обновляется.
+
+## 7. Сборка
+
+```
+py gen.py            # Windows; в CI — python3 gen.py
+                     # создаёт app/, копирует assets, подставляет версию
+gradle :app:assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+- `gen.py` читает версию из первой строки `version.txt` и сам подставляет
+  `APP_VERSION` в `assets/js/config.js` и `versionCode` в `app/build.gradle`.
+- Подпись: `signing.b64` (base64 от keystore) → `app/keystore.jks`; без файла ключ
+  генерируется заново. В этом репозитории `signing.b64` уже закоммичен: менять его
+  нельзя — APK с другим ключом не установится поверх (данные и обновления потеряются).
+- Обновления: репозиторий и релиз публичные, проверка идёт по
+  `raw.githubusercontent.com/.../version.txt`, скачивание — через API релиза с откатом
+  на прямую ссылку. Токены в приложении и workflow не используются.
+- CI — `.github/workflows/build-apk.yml`: `python3 gen.py`, затем
+  `gradle :app:assembleRelease`, артефакт и релиз с тегом `v<версия>`. Секретов в
+  workflow нет. Пуш в `main` запускает сборку и публикацию автоматически.
+- Выпуск версии: поднять первую строку `version.txt`, поправить ссылку во второй
+  строке, добавить запись `{version, date, items}` в `CHANGELOG` (`config.js`).
+- Локально `py gen.py` работает (Python 3.15), но без Java/`keytool` пишет
+  `keystore generation failed` и `signed: False` — это нормально: подпись и APK
+  собираются в CI. `gradle`, `java`, `adb`, `node` и `git` на рабочей машине нет.
+
+## 8. Напоминания: модель срока
+
+Напоминание — запись `FL.reminders` (`vehicleId` + `type` из `REMINDER_TYPES`).
+
+Поля срока:
+
+- фиксированные: `dueDate` (`YYYY-MM-DD`), `dueOdo` (км);
+- повтор: `everyMonths`, `everyKm` (`null`/0 — повтора нет);
+- якоря цикла: `lastDone` (дата последнего ТО), `lastOdo` (пробег на момент ТО);
+- `doneDate` — только для разовых: заполнен → напоминание не попадает в статусы.
+
+`reminderDue(r)` даёт эффективный срок:
+
+```
+date = dueDate || (lastDone + everyMonths)
+odo  = dueOdo  || (lastOdo  + everyKm)
+```
+
+`reminderStatus(r, a)` сравнивает срок с `Date.now()` и `a.odoMax`: ≤ 30 дней или
+≤ 500 км — уровень 1, просрочка — 2; причины склеиваются, уровень берётся максимальный.
+`reminderTarget(r)` показывает ближайший срок и интервалы
+(«до 04.06.2027 · на 56 430 км · +6 мес · +10 000 км»), без срока — «без срока».
+
+«Готово» (`completeReminder`): `lastDone` = сегодня, `lastOdo` = текущий пробег;
+для повторяющихся `dueDate` = сегодня + `everyMonths`, `dueOdo` = текущий пробег +
+`everyKm`; у разовых ставится `doneDate`.
+
+Форма (`events.js`): если задан повтор, а фиксированного срока и якоря нет —
+`lastDone` = сегодня, `lastOdo` = `maxOdo` (для километрового повтора). Существующие
+якоря при правке не перезаписываются.
+
+Старые записи не мигрируют: отсутствующие `lastDone`/`lastOdo` нормализуются в `""`/`null`,
+цикл начинается после первого «Готово». Переименовывать существующие поля нельзя (§3.5),
+добавлять новые — можно.
+
+## 9. Лог телефона и «Отправить админу»
+
+Окно `#logDialog` (кнопка «Лог телефона» в настройках) показывает `#logText`, который
+заполняется из `AndroidFiles.getLog()`. Кнопки: «Скопировать», «Поделиться», «Очистить»,
+«Отправить админу» (`#logMail`), «Закрыть».
+
+Рядом с подписью кнопки в настройках выводится `#logMeta`: число строк и размер
+(`137 строк · 6,3 КБ`), пустой лог — «пусто», без Android-моста — пусто. Значение
+считает `renderLogMeta()` при открытии настроек и после «Очистить».
+
+`#logMail` вызывает `emailText(FL.ADMIN_EMAIL, subject, body)`:
+
+- тема — `Топливо: лог <версия> от <ДД.ММ.ГГГГ>`;
+- тело — шапка `Топливо <версия>`, дата и время, пустая строка, затем `#logText` целиком;
+- пустой лог («Логов пока нет.») — только тост, письмо не открывается.
+
+Нативно (`gen.py`) метод `emailText` моста `AndroidFiles` собирает `ACTION_SEND` с типом
+`message/rfc822` и `EXTRA_EMAIL` / `EXTRA_SUBJECT` / `EXTRA_TEXT`, запускает
+`createChooser`, при ошибке повторяет с `text/plain`. Приложение ничего не отправляет
+само: письмо уходит только после подтверждения в почтовом клиенте. SMTP-учётных данных
+в APK нет и быть не может (§3.1), поэтому отправку выполняет системное приложение.
+
+В браузере и на десктопе `emailText` уходит в `mailto:` и обрезает тело до 8000
+символов — это отладочный путь, на телефоне используется нативный мост.
