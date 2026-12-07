@@ -329,6 +329,7 @@ function bindEvents(){
       window.AndroidFiles.clearLog();
     }
     FL.el("logText").textContent = "Логов пока нет.";
+    renderLogMeta();
     FL.toast("Лог очищен");
   });
   on("logMail", "click", function(){

@@ -40,6 +40,7 @@ function init(){
   FL.store.loadState().then(function(){
     FL.renderAll();
     FL.maybeOnboard && FL.maybeOnboard();
+    FL.scheduleStartupUpdate && FL.scheduleStartupUpdate();
   });
 }
 

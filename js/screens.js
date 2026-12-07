@@ -196,8 +196,30 @@ function updateVehicleNote(){
   FL.el("vehicleNote").textContent = "Максимум под пробку: " + FL.fmt(tank + extra, 0) + " л";
 }
 
+function renderLogMeta(){
+  var host = FL.el("logMeta");
+  if(!host) return;
+  if(!(window.AndroidFiles && typeof window.AndroidFiles.getLog === "function")){
+    host.textContent = "";
+    return;
+  }
+  var t = "";
+  try{ t = window.AndroidFiles.getLog() || ""; }catch(err){}
+  t = t.trim();
+  if(!t){
+    host.textContent = "пусто";
+    return;
+  }
+  var lines = t.split(/\r?\n/).length;
+  var bytes = t.length;
+  try{ bytes = new Blob([t]).size; }catch(err){}
+  var size = bytes < 1024 ? bytes + " Б" : FL.fmt(bytes / 1024, 1) + " КБ";
+  host.textContent = lines + " " + FL.plural(lines, "строка", "строки", "строк") + " · " + size;
+}
+
 function openSettings(){
   FL.el("appVersion").textContent = FL.APP_VERSION;
+  renderLogMeta();
   initTheme();
   FL.el("autoBackupToggle").checked = localStorage.getItem("fuel-log.autoBackup") !== "0";
   FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup();

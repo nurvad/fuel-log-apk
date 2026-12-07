@@ -3,26 +3,49 @@
 
 window.FL = window.FL || {};
 
-function checkUpdate(){
+function showUpdateDialog(latest, apkUrl){
+  FL.el("updateInstall").dataset.url = apkUrl;
+  var t = FL.el("updateTitle");
+  var n = FL.el("updateText");
+  if(t) t.textContent = "Доступна версия " + latest;
+  if(n) n.textContent = "У вас установлена " + FL.APP_VERSION + ". Скачать обновление и открыть установщик?";
+  FL.log && FL.log("I", "checkUpdate: offering " + latest + " at " + apkUrl);
+  FL.openDialog(FL.el("updateDialog"));
+}
+
+function runUpdateCheck(opts){
+  opts = opts || {};
+  var silent = !!opts.silent;
   var btn = FL.el("btnUpdate");
   if(btn) btn.disabled = true;
-  var done = function(msg){ if(btn) btn.disabled = false; FL.toast(msg); };
-  if(!window.fetch && !(window.AndroidFiles && typeof window.AndroidFiles.fetchText === "function")){ done("Проверка обновлений недоступна"); return; }
+  var done = function(msg){
+    if(btn) btn.disabled = false;
+    if(!silent) FL.toast(msg);
+  };
+  var fail = function(msg){
+    if(btn) btn.disabled = false;
+    if(silent){ FL.log && FL.log("I", "checkUpdate: silent fail - " + msg); }
+    else{ FL.toast(msg); }
+  };
+  if(!window.fetch && !(window.AndroidFiles && typeof window.AndroidFiles.fetchText === "function")){ fail("Проверка обновлений недоступна"); return; }
 
   var finish = function(txt){
     try{
       var lines = String(txt || "").trim().split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean);
       var latest = lines[0] || "";
       var apkUrl = lines[1] || "";
-      if(!latest){ done("В файле обновления нет версии"); return; }
-      if(FL.report.compareVersions(latest, FL.APP_VERSION) <= 0){ FL.log && FL.log("I", "checkUpdate: already latest (" + latest + ")"); done("У вас последняя версия " + FL.APP_VERSION); return; }
-      FL.el("updateInstall").dataset.url = apkUrl;
-      installUpdate();
+      if(!latest){ fail("В файле обновления нет версии"); return; }
+      if(FL.report.compareVersions(latest, FL.APP_VERSION) <= 0){
+        FL.log && FL.log("I", "checkUpdate: already latest (" + latest + ")");
+        if(silent){ if(btn) btn.disabled = false; }
+        else{ done("У вас последняя версия " + FL.APP_VERSION); }
+        return;
+      }
+      showUpdateDialog(latest, apkUrl);
       if(btn) btn.disabled = false;
-      FL.log && FL.log("I", "checkUpdate: found " + latest + " at " + apkUrl);
     }catch(e){
       FL.log && FL.log("E", "checkUpdate-finish: " + e);
-      done("Не удалось проверить обновление");
+      fail("Не удалось проверить обновление");
     }
   };
 
@@ -30,7 +53,7 @@ function checkUpdate(){
     try{
       window.__fuLogCheck = function(text, err){
         FL.log && FL.log("I", "checkUpdate: native callback err=" + err + " textLen=" + (text ? text.length : 0));
-        if(err || text === null){ FL.log && FL.log("E", "checkUpdate: native error '" + err + "'"); done("Не удалось проверить обновление"); return; }
+        if(err || text === null){ FL.log && FL.log("E", "checkUpdate: native error '" + err + "'"); fail("Не удалось проверить обновление"); return; }
         finish(text);
       };
       window.AndroidFiles.fetchText("__fuLogCheck", FL.UPDATE_INFO_URL);
@@ -40,13 +63,37 @@ function checkUpdate(){
 
   var ctrl = window.AbortController ? new AbortController() : null;
   var timer = setTimeout(function(){ if(ctrl) ctrl.abort(); }, 8000);
-  var opts = {cache: "no-store"};
-  if(ctrl) opts.signal = ctrl.signal;
-  fetch(FL.UPDATE_INFO_URL + "?t=" + Date.now(), opts)
+  var fetchOpts = {cache: "no-store"};
+  if(ctrl) fetchOpts.signal = ctrl.signal;
+  fetch(FL.UPDATE_INFO_URL + "?t=" + Date.now(), fetchOpts)
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.text(); })
     .then(function(txt){ clearTimeout(timer); finish(txt); })
-    .catch(function(err){ clearTimeout(timer); FL.log && FL.log("E", "checkUpdate-js-fetch: " + err); done("Не удалось проверить обновление"); });
+    .catch(function(err){ clearTimeout(timer); FL.log && FL.log("E", "checkUpdate-js-fetch: " + err); fail("Не удалось проверить обновление"); });
 }
+
+function checkUpdate(){ runUpdateCheck({}); }
+
+function checkUpdateAtStart(){
+  if(FL._updateChecked) return;
+  FL._updateChecked = true;
+  FL.log && FL.log("I", "checkUpdate: startup");
+  runUpdateCheck({silent: true});
+}
+
+function scheduleStartupUpdate(){
+  var tries = 0;
+  var tick = function(){
+    if(FL._updateChecked) return;
+    var busy = document.querySelector("dialog[open]");
+    if(busy && tries < 6){ tries++; setTimeout(tick, 1500); return; }
+    if(busy){ FL._updateChecked = true; FL.log && FL.log("I", "checkUpdate: skipped, dialog busy"); return; }
+    checkUpdateAtStart();
+  };
+  setTimeout(tick, 1200);
+}
+
+FL.scheduleStartupUpdate = scheduleStartupUpdate;
+
 function installUpdate(){
   var url = FL.el("updateInstall").dataset.url;
   if(!url){ FL.log && FL.log("W", "installUpdate: no apk url"); FL.toast("Ссылка на APK не найдена"); return; }

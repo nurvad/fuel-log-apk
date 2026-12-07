@@ -324,6 +324,7 @@ tbody tr:last-child td{border-bottom:0}
 .log-view{font-family:monospace;font-size:11px;line-height:1.4;white-space:pre-wrap;word-break:break-all;background:var(--surface);border:1px solid var(--line-2);border-radius:8px;padding:10px;max-height:50vh;overflow:auto;margin:0 0 12px;color:var(--ink-2)}
 .log-actions{flex-wrap:wrap}
 .set-note{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
+.log-meta{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (max-width:1023px){
   .shell{padding:14px 14px 96px}
 }
