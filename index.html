@@ -425,6 +425,18 @@
     </div>
   </div>
 </dialog>
+<dialog class="dialog" id="keyMigrationDialog" aria-labelledby="keyMigrationTitle">
+  <div class="dialog-body">
+    <h3 id="keyMigrationTitle">Смена ключа подписи</h3>
+    <p class="dialog-note">В версии 2.0 приложение будет подписано новым ключом. Обновление «поверх» не установится.</p>
+    <p class="dialog-note">1. Экспортируйте данные кнопкой ниже.<br>2. Удалите приложение.<br>3. Установите 2.0 и импортируйте файл из резервной копии.</p>
+    <p class="dialog-note"><b>Без экспорта записи будут потеряны.</b></p>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="keyMigrationLater">Позже</button>
+      <button type="button" class="primary" id="keyMigrationExport">Экспортировать данные</button>
+    </div>
+  </div>
+</dialog>
 
 <dialog class="dialog" id="logDialog" aria-labelledby="logTitle">
   <div class="dialog-body">

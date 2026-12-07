@@ -56,3 +56,24 @@ function maybeOnboard(){
     FL.openDialog(d);
   }catch(err){}
 }
+
+function maybeKeyMigration(){
+  try{
+    if(FL.APP_VERSION !== "1.7.9") return;
+    if(localStorage.getItem("fuel-log.keyMigrationDone") === "1") return;
+    var hasData = (FL.entries || []).some(function(e){ return !e.demo; }) ||
+      (FL.expenses || []).length > 0 || (FL.reminders || []).length > 0;
+    if(!hasData) return;
+    var tries = 0;
+    var tick = function(){
+      if(localStorage.getItem("fuel-log.keyMigrationDone") === "1") return;
+      if(document.querySelector("dialog[open]")){
+        if(tries < 6){ tries++; setTimeout(tick, 1500); }
+        return;
+      }
+      FL.openDialog(FL.el("keyMigrationDialog"));
+    };
+    setTimeout(tick, 1200);
+  }catch(err){}
+}
+

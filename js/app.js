@@ -14,3 +14,4 @@ FL.bindEvents = bindEvents;
 FL.lastFuel = lastFuel;
 FL.initTheme = initTheme;
 FL.maybeOnboard = maybeOnboard;
+FL.maybeKeyMigration = maybeKeyMigration;

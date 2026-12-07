@@ -79,6 +79,12 @@ function bindEvents(){
   on("btnUpdate", "click", checkUpdate);
   on("updateCancel", "click", function(){ FL.closeDialog(FL.el("updateDialog")); });
   on("updateInstall", "click", installUpdate);
+  on("keyMigrationLater", "click", function(){ FL.closeDialog(FL.el("keyMigrationDialog")); });
+  on("keyMigrationExport", "click", function(){
+    FL.report.exportJSON();
+    FL.closeDialog(FL.el("keyMigrationDialog"));
+    FL.toast("Файл сохранён. Удалите приложение и установите 2.0");
+  });
   on("btnHelp", "click", function(){
     FL.el("sheetTitle").textContent = "Как писать";
     FL.el("wizDots").innerHTML = "";
