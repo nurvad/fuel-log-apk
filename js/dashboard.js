@@ -7,8 +7,8 @@ function renderVehicle(){
   var parts = [FL.vehicle.name, FL.vehicle.model].filter(function(x){ return x && x.trim(); });
   FL.el("brandSub").textContent = parts.length ? parts.join(" · ") : "журнал заправок и расхода";
 }
-function renderTank(a){
-  var est = FL.analyze.tankEstimate(a);
+function renderTank(a, value){
+  var est = FL.analyze.tankEstimate(a, value);
   var line = FL.el("tankLine");
   if(!est){ line.hidden = true; return; }
   line.hidden = false;
@@ -23,6 +23,7 @@ function renderTank(a){
   FL.el("tankLine").title = "Бак " + FL.fmt(FL.vehicle.tank, 0) + " л по паспорту, до " + FL.fmt(est.cap, 0) + " л под пробку. Оценка по последним заправкам.";
 }
 function renderKpis(a){
+  FL.lastAnalyze = a;
   FL.el("kpiConsumption").textContent = a.avg === null ? "—" : FL.fmt(a.avg, 2);
   FL.el("methodNote").textContent = a.avg === null ? "нужно минимум две заправки с пробегом" : (a.method === "full" ? "по методу полного бака" : "по всем отрезкам (нет двух полных баков)");
 
@@ -54,6 +55,31 @@ function renderKpis(a){
 
   FL.charts.renderGauge(a.avg);
 }
+function applyGaugePreview(a){
+  var v = FL.gaugeValue;
+  if(typeof v !== "number") return;
+  if(FL.el("kpiConsumption")) FL.el("kpiConsumption").textContent = FL.fmt(v, 2);
+  var d = FL.el("consumptionDelta");
+  if(d){ d.className = "pill"; d.textContent = "примерка"; }
+  if(FL.el("methodNote")) FL.el("methodNote").textContent = "данные не меняются";
+  if(FL.el("kpiPerKm")) FL.el("kpiPerKm").textContent = a.avgPrice === null ? "—" : FL.fmt(a.avgPrice * v / 100, 2);
+  renderTank(a, v);
+  FL.charts.renderGauge(a.avg);
+}
+function setGaugePreview(v){
+  var a = FL.lastAnalyze;
+  if(!a) return;
+  if(v === null){
+    FL.gaugeValue = null;
+    renderKpis(a);
+    renderTank(a);
+    return;
+  }
+  if(!isFinite(v)) return;
+  FL.gaugeValue = v;
+  applyGaugePreview(a);
+}
+FL.setGaugePreview = setGaugePreview;
 function renderMainChart(a){
   var host = FL.el("chartMain");
   var pts = [], foot = "";
@@ -445,6 +471,7 @@ function renderByStyle(){
   var a = FL.analyze.analyze();
   var style = FL.styleMode || FL.DEFAULT_STYLE || "classic";
   var classic = FL.el("dashClassic"), alt = FL.el("dashAlt");
+  if(style !== "classic") FL.gaugeValue = null;
   if(style === "classic"){
     if(classic) classic.hidden = false;
     if(alt) alt.hidden = true;
@@ -476,6 +503,7 @@ function renderAll(){
 
 function commit(){
   FL.analyze.invalidate();
+  FL.gaugeValue = null;
   FL.log && FL.log("I", "commit: saving " + FL.entries.length + " entries, vehicle=" + FL.vehicle.id);
   FL.store.saveState("commit");
   renderAll();

@@ -114,6 +114,23 @@ function bindEvents(){
     })(segBtns[si]);
   }
 
+  var gaugeRange = FL.el("gaugeRange");
+  if(gaugeRange){
+    gaugeRange.addEventListener("input", function(){
+      FL.setGaugePreview(parseFloat(gaugeRange.value));
+    });
+    gaugeRange.addEventListener("change", function(){
+      FL.log && FL.log("I", "gauge: slider " + gaugeRange.value);
+    });
+  }
+  var gaugeReset = FL.el("btnGaugeReset");
+  if(gaugeReset){
+    gaugeReset.addEventListener("click", function(){
+      FL.setGaugePreview(null);
+      FL.log && FL.log("I", "gauge: reset");
+    });
+  }
+
   on("tableBody", "click", function(ev){
     var thumb = ev.target.closest("img[data-photo]");
     if(thumb){

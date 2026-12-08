@@ -91,7 +91,7 @@ function computeAnalyze(){
 
 function maxTank(){ return (FL.num(FL.vehicle.tank) || 60) + (FL.num(FL.vehicle.extra) || 0); }
 
-function tankEstimate(a){
+function tankEstimate(a, avgOverride){
   var src = FL.store.activeList();
   if(!src.length) return null;
   var cap = maxTank();
@@ -107,7 +107,8 @@ function tankEstimate(a){
     for(var i = 0; i < list.length; i++){ if(list[i].odo !== null && list[i].odo > top) top = list[i].odo; }
     dist = Math.max(0, top - last.odo);
   }
-  var perKm = a.avg !== null ? a.avg / 100 : null;
+  var avg = (avgOverride === undefined || avgOverride === null) ? a.avg : avgOverride;
+  var perKm = avg !== null ? avg / 100 : null;
   var now = perKm !== null ? Math.max(0, level - dist * perKm) : level;
   return {
     level: now,
