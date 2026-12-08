@@ -368,6 +368,9 @@ tbody tr:last-child td{border-bottom:0}
 /* ===== Стили главного экрана (2.0.1): Слои, Баки, Диагностика, Сравнение, Пульт ===== */
 #dashAlt{display:flex;flex-direction:column;gap:14px}
 #dashAlt .panel{width:100%;box-sizing:border-box}
+/* атрибут hidden (display:none) должен побеждать display:flex у контейнеров стилей,
+   иначе скрытый контент остаётся видимым поверх классики и перехватывает клики */
+#dashAlt[hidden],#dashClassic[hidden]{display:none !important}
 
 /* общие плитки стилей */
 .st-tile{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:13px 15px}
