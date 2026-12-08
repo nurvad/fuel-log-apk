@@ -55,6 +55,36 @@ function bindEvents(){
 
   on("btnSettings", "click", openSettings);
   on("settingsBack", "click", closeSettings);
+
+  on("donateBtnMain", "click", openDonate);
+  on("donateBtnSettings", "click", openDonate);
+  on("donateBtnReminders", "click", openDonate);
+  on("donateBtnExpenses", "click", openDonate);
+  on("donateClose", "click", closeDonate);
+  on("donateSbp", "click", openDonateSbp);
+  on("donateDialog", "click", function(ev){
+    var d = FL.el("donateDialog");
+    if(!d || ev.target !== d) return;
+    var r = d.getBoundingClientRect();
+    if(ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom){ closeDonate(); }
+  });
+  on("donateReqs", "click", function(ev){
+    var copy = ev.target.closest("[data-copy]");
+    if(copy){
+      var bank = (FL.DONATE.banks || [])[+copy.getAttribute("data-copy")];
+      if(!bank) return;
+      FL.copyText(donateBankText(bank), "Реквизиты " + bank.name + " скопированы. Вставьте в банке: Перевод → По реквизитам");
+      closeDonate();
+      return;
+    }
+    var head = ev.target.closest(".donate-bank-btn");
+    if(!head) return;
+    var body = head.parentNode.querySelector(".donate-req");
+    if(!body) return;
+    var opened = body.hidden;
+    body.hidden = !opened;
+    head.setAttribute("aria-expanded", opened ? "true" : "false");
+  });
   on("themeSelect", "change", function(ev){ applyTheme(ev.target.value); });
   on("styleSelect", "change", function(ev){
     FL.styleMode = ev.target.value;

@@ -178,6 +178,13 @@
         </div>
       </section>
       </div>
+      <footer class="donate-foot">
+        <p class="donate-note">Приложение бесплатное, но его развитие и создание нового контента возможны благодаря поддержке сообщества. Если вам нравится то, что вы делаете, вы можете поддержать автора — это добровольный жест благодарности</p>
+        <button class="donate-btn" type="button" id="donateBtnMain">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S4 15.4 4 9.9A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.9c0 5.5-8 10.6-8 10.6z"/></svg>
+          Поддержать проект
+        </button>
+      </footer>
     </div>
 
   </div>
@@ -270,6 +277,13 @@
       <button class="ghost wide" type="button" id="btnUndo">Отменить последнюю запись</button>
       <button class="ghost wide danger" type="button" id="btnReset">Сбросить всё</button>
     </section>
+    <footer class="donate-foot">
+      <p class="donate-note">Приложение бесплатное, но его развитие и создание нового контента возможны благодаря поддержке сообщества. Если вам нравится то, что вы делаете, вы можете поддержать автора — это добровольный жест благодарности</p>
+      <button class="donate-btn" type="button" id="donateBtnSettings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S4 15.4 4 9.9A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.9c0 5.5-8 10.6-8 10.6z"/></svg>
+        Поддержать проект
+      </button>
+    </footer>
   </div>
 </div>
 
@@ -366,6 +380,13 @@
       <h3>Как это работает</h3>
       <p class="set-note">Укажите дату и/или пробег. Приложение предупредит на главной, когда срок подойдёт. Кнопка «Готово» сдвигает срок по периодичности.</p>
     </section>
+    <footer class="donate-foot">
+      <p class="donate-note">Приложение бесплатное, но его развитие и создание нового контента возможны благодаря поддержке сообщества. Если вам нравится то, что вы делаете, вы можете поддержать автора — это добровольный жест благодарности</p>
+      <button class="donate-btn" type="button" id="donateBtnReminders">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S4 15.4 4 9.9A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.9c0 5.5-8 10.6-8 10.6z"/></svg>
+        Поддержать проект
+      </button>
+    </footer>
   </div>
 </div>
 
@@ -395,6 +416,13 @@
       </div>
       <div class="empty-state" id="expEmpty" hidden><b>Расходов пока нет</b>Добавьте ТО, ремонт, страховку и другие траты.</div>
     </section>
+    <footer class="donate-foot">
+      <p class="donate-note">Приложение бесплатное, но его развитие и создание нового контента возможны благодаря поддержке сообщества. Если вам нравится то, что вы делаете, вы можете поддержать автора — это добровольный жест благодарности</p>
+      <button class="donate-btn" type="button" id="donateBtnExpenses">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5S4 15.4 4 9.9A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.9c0 5.5-8 10.6-8 10.6z"/></svg>
+        Поддержать проект
+      </button>
+    </footer>
   </div>
 </div>
 
@@ -413,6 +441,22 @@
       <button type="submit" class="primary">Сохранить</button>
     </div>
   </form>
+</dialog>
+
+<dialog class="donate-sheet" id="donateDialog" tabindex="-1" aria-labelledby="donateTitle">
+  <div class="donate-head">
+    <h3 id="donateTitle">Поддержать автора</h3>
+    <button class="icon-btn" type="button" id="donateClose" aria-label="Закрыть">✕</button>
+  </div>
+  <p class="donate-sub">Сумму задаёте в банке перед подтверждением. Приложение платёж не проводит.</p>
+  <button class="donate-sbp" type="button" id="donateSbp">
+    <span class="dm">СБП</span>
+    <span class="dw"><b>Перевести через СБП</b><small>Выбор банка: Сбер, Т-Банк, Альфа, ВТБ и другие</small></span>
+    <span class="da">→</span>
+  </button>
+  <div class="donate-or">или по реквизитам</div>
+  <div id="donateReqs"></div>
+  <p class="donate-legal">Перевод идёт напрямую между вами и автором. Приложение не получает и не хранит данные карты. Поддержка добровольная и ничего не меняет в работе приложения.</p>
 </dialog>
 
 <dialog class="dialog" id="voiceAnswerDialog" aria-labelledby="voiceAnswerTitle">

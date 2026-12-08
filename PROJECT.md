@@ -3,10 +3,11 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.8 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.9 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
-2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи) следить по `CHANGELOG` в `config.js`.
+2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
+2.0.9 — поддержка автора) следить по `CHANGELOG` в `config.js`.
 Экран — WebView, вёрстка и логика в `js/`, нативная часть генерируется `gen.py` на Java.
 
 ---
@@ -65,7 +66,9 @@ config → core → store → parse → analyze → charts → report → voice
   `EXPENSE_CATEGORIES`/`EXPENSE_BY_ID`,
 `REMINDER_TYPES`/`REMINDER_BY_ID`, `ICON_EDIT`, `ICON_DEL`, `CHANGELOG`, `VOICE_ERRORS`,
   `APP_VERSION`, `UPDATE_INFO_URL`, `DEFAULT_STYLE`, `STYLES` (массив `{id, name, desc}`:
-  `classic`, `gauges`, `buckets`, `diagnostic`, `compare`, `panel`). Функций нет.
+  `classic`, `gauges`, `buckets`, `diagnostic`, `compare`, `panel`),
+  `DONATE` (ссылка СБП `sbp`, получатель `recipient` и `banks` — `{id, name, mark,
+  account, bik, corr, bank}` для перевода по реквизитам). Функций нет.
 - **core.js** — `FL.el(id)`, `FL.fmt(v,d)`, `FL.esc(s)`, `FL.uid()`, `FL.num(v)`,
   `FL.pad2(n)`, `FL.plural(n,...)`, `FL.isoLocal`, `FL.dateShort`, `FL.dateFull`,
   `FL.dateStamp`, `FL.timeOf`, `FL.monthShort`, `FL.nfCache`.
@@ -96,7 +99,8 @@ config → core → store → parse → analyze → charts → report → voice
   `__voiceOnStart`, `__voiceOnResult`, `__voiceOnEnd`, `__voiceOnError`.
 - **ui.js** — `FL.toast`, `FL.openDialog`, `FL.closeDialog`, `initTheme`, `applyTheme`
   (внутренняя), `systemIsNight`, `FL.applyThemeFromSystem`, `FL.themeMode`/`FL.themeActual`,
-  `breakdownRows` (общая разбивка), `copyLegacy`, `shareText`, `emailText(to, subject, text)`
+  `breakdownRows` (общая разбивка), `copyLegacy`, `FL.copyText` (буфер с откатом на
+  `execCommand`), `shareText`, `emailText(to, subject, text)`
   (мост `AndroidFiles.emailText`, иначе `mailto:`). В режиме auto `data-theme` ставится
   по фактическому системному флагу, а не только через CSS-медиазапрос.
   `initStyle` читает `localStorage["fuel-log.style"]`, проверяет id по `FL.STYLES` и
@@ -126,6 +130,9 @@ config → core → store → parse → analyze → charts → report → voice
   `renderLogMeta()` (вызывается из `openSettings`) пишет рядом с кнопкой «Лог телефона»
   число строк и размер лога. `openSettings` также вызывает `renderStyleSelect()`:
   `#styleSelect` заполняется из `FL.STYLES`, текущий — `FL.styleMode`.
+  Поддержка автора: `openDonate`/`closeDonate` (шторка `#donateDialog` через
+  `FL.openDialog`), `renderDonate` (реквизиты из `FL.DONATE.banks`), `openDonateSbp`
+  (мост `AndroidFiles.openUrl`, иначе `window.open`), `donateBankText`.
 - **wizard.js** — `var wiz` (шаг и данные), `openWizard`, `renderWizard`, `wizNext`,
   `closeWizard`, `readPhoto`, `openPhoto`, `helpContent`.
 - **update.js** — `checkUpdate`, `installUpdate`, `checkUpdateAtStart`,
@@ -342,6 +349,13 @@ config → core → store → parse → analyze → charts → report → voice
 21. Настройки → «Импорт CSV»: файл `дата;пробег;литры;топливо;полный бак;сумма`
     (десятичная запятая допустима) добавляет записи, дубли по vol+date+odo
     пропускаются, в логе `I importCsv: added=N skipped=M`.
+22. «Поддержать проект» есть внизу главного экрана и на экранах «Расходы», «Сроки»,
+    «Настройки»; на главной кнопка не пересекается с FAB. Шторка открывается поверх
+    любого экрана и в любой теме; «Перевести через СБП» открывает страницу СБП
+    в браузере (`AndroidFiles.openUrl`), в логе `I screen: donate`.
+    По нажатию на банк раскрываются реквизиты, «Скопировать реквизиты» кладёт блок
+    в буфер и закрывает шторку с тостом. Футер остаётся видимым при смене стиля
+    главного экрана (`#dashClassic`/`#dashAlt` не должны его скрывать).
 
 ## 7. Сборка
 

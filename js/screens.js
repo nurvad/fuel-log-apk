@@ -273,6 +273,55 @@ function renderStyleSelect(){
   }).join("");
 }
 function closeSettings(){ FL.el("settingsScreen").hidden = true; }
+
+/* ---- Поддержка автора: шторка с СБП и реквизитами ---- */
+function donateBankText(b){
+  return "Получатель: " + FL.DONATE.recipient + "\n" +
+    "Счёт: " + b.account + "\n" +
+    "БИК: " + b.bik + "\n" +
+    "Корсчёт: " + b.corr + "\n" +
+    "Банк: " + b.bank;
+}
+function renderDonate(){
+  var host = FL.el("donateReqs");
+  if(!host) return;
+  var banks = (FL.DONATE && FL.DONATE.banks) || [];
+  host.innerHTML = banks.map(function(b, i){
+    return '<div class="donate-bank">' +
+      '<button class="donate-bank-btn" type="button" aria-expanded="false">' +
+        '<span class="dm">' + FL.esc(b.mark) + '</span>' +
+        '<span class="nm">' + FL.esc(b.name) + '<small>Перевод по реквизитам</small></span>' +
+        '<span class="chev">▼</span>' +
+      '</button>' +
+      '<div class="donate-req" hidden>' +
+        '<dl>' +
+          '<dt>Получатель</dt><dd>' + FL.esc(FL.DONATE.recipient) + '</dd>' +
+          '<dt>Счёт</dt><dd>' + FL.esc(b.account) + '</dd>' +
+          '<dt>БИК</dt><dd>' + FL.esc(b.bik) + '</dd>' +
+          '<dt>Корсчёт</dt><dd>' + FL.esc(b.corr) + '</dd>' +
+          '<dt>Банк</dt><dd>' + FL.esc(b.bank) + '</dd>' +
+        '</dl>' +
+        '<button class="donate-copy" type="button" data-copy="' + i + '">Скопировать реквизиты</button>' +
+      '</div>' +
+    '</div>';
+  }).join("");
+}
+function openDonate(){
+  renderDonate();
+  FL.log && FL.log("I", "screen: donate");
+  var d = FL.el("donateDialog");
+  FL.openDialog(d);
+  if(d && typeof d.focus === "function"){ try{ d.focus(); }catch(err){} }
+}
+function closeDonate(){ FL.closeDialog(FL.el("donateDialog")); }
+function openDonateSbp(){
+  var url = FL.DONATE && FL.DONATE.sbp;
+  if(!url){ FL.toast("Ссылка на СБП не настроена"); return; }
+  if(window.AndroidFiles && typeof window.AndroidFiles.openUrl === "function"){
+    try{ window.AndroidFiles.openUrl(url); return; }catch(err){}
+  }
+  try{ window.open(url, "_blank"); }catch(err){}
+}
 function openEdit(id){
   var e = null;
   FL.entries.forEach(function(x){ if(x.id === id) e = x; });

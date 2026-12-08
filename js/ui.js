@@ -58,6 +58,27 @@ function copyLegacy(text){
   document.body.removeChild(ta);
   FL.toast(ok ? "Лог скопирован" : "Не удалось скопировать — выделите текст вручную");
 }
+
+FL.copyText = function(text, okText){
+  function done(){ FL.toast(okText || "Скопировано"); }
+  function legacy(){
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try{ ok = document.execCommand("copy"); }catch(err){}
+    document.body.removeChild(ta);
+    if(ok){ done(); } else { FL.toast("Не удалось скопировать — выделите текст вручную"); }
+  }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, legacy);
+  }else{
+    legacy();
+  }
+};
 function shareText(title, text){
   if(window.AndroidFiles && typeof window.AndroidFiles.shareText === "function"){
     try{ window.AndroidFiles.shareText(title, text); return; }catch(err){}
