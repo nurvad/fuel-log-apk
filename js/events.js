@@ -514,3 +514,4 @@ function bindEvents(){
     window.addEventListener("resize", onResize);
   }
 }
+
