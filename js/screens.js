@@ -221,6 +221,7 @@ function openSettings(){
   FL.el("appVersion").textContent = FL.APP_VERSION;
   renderLogMeta();
   initTheme();
+  renderStyleSelect();
   FL.el("autoBackupToggle").checked = localStorage.getItem("fuel-log.autoBackup") !== "0";
   FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup();
   FL.el("changelog").innerHTML = FL.CHANGELOG.map(function(g, i){
@@ -251,6 +252,15 @@ function openSettings(){
     }
   };
   FL.el("settingsScreen").hidden = false;
+}
+function renderStyleSelect(){
+  var sel = FL.el("styleSelect");
+  if(!sel) return;
+  var cur = FL.styleMode || FL.DEFAULT_STYLE || "classic";
+  sel.innerHTML = (FL.STYLES || []).map(function(s){
+    return '<option value="' + s.id + '"' + (s.id === cur ? " selected" : "") + '>' +
+      FL.esc(s.name) + ' — ' + FL.esc(s.desc) + '</option>';
+  }).join("");
 }
 function closeSettings(){ FL.el("settingsScreen").hidden = true; }
 function openEdit(id){

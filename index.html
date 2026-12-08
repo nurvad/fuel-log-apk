@@ -60,6 +60,8 @@
 
   <div class="grid">
     <div class="col-main">
+      <div id="dashAlt" hidden></div>
+      <div id="dashClassic">
       <section class="panel hero" aria-labelledby="heroLabel">
         <div class="hero-copy">
           <div class="eyebrow" id="heroLabel">Средний расход</div>
@@ -175,6 +177,7 @@
           Нажмите «+» в правом нижнем углу и введите пробег, литры, топливо и цену.
         </div>
       </section>
+      </div>
     </div>
 
   </div>
@@ -223,6 +226,10 @@
           <option value="dark">Тёмная</option>
         </select>
       </div>
+      <div class="set-row"><span>Стиль главного экрана</span>
+        <select id="styleSelect"></select>
+      </div>
+      <p class="set-note">Стиль применяется мгновенно и запоминается. Меняется только представление, данные журнала не затрагиваются.</p>
       <div class="set-row"><span>Версия</span><b id="appVersion">—</b></div>
       <button class="primary wide" type="button" id="btnUpdate">Проверить обновление</button>
       <p class="set-note">Приложение проверит последнюю версию и предложит скачать APK, если она новее.</p>

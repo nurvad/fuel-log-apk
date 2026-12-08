@@ -37,6 +37,7 @@ function init(){
   if(searchEl) searchEl.value = "";
   FL.bindEvents();
   FL.initTheme && FL.initTheme();
+  FL.initStyle && FL.initStyle();
   FL.store.loadState().then(function(){
     FL.renderAll();
     FL.maybeOnboard && FL.maybeOnboard();

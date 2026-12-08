@@ -50,8 +50,16 @@ FL.ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-G100", "ДТ", "Газ"];
 
-FL.APP_VERSION = "2.0.0";
+FL.APP_VERSION = "2.0.1";
 FL.CHANGELOG = [
+  {
+    version: "2.0.1",
+    date: "2026-12-08",
+    items: [
+      "В настройках появился выбор стиля главного экрана: Классика, Слои, Баки, Диагностика, Сравнение и Пульт",
+      "Стиль применяется мгновенно и запоминается между запусками. Данные журнала не меняются."
+    ]
+  },
   {
     version: "2.0.0",
     date: "2026-12-07",
@@ -252,6 +260,16 @@ FL.CHANGELOG = [
 ];
 
 FL.UPDATE_INFO_URL = "https://raw.githubusercontent.com/nurvad/fuel-log-apk/main/version.txt";
+
+FL.DEFAULT_STYLE = "classic";
+FL.STYLES = [
+  { id: "classic",    name: "Классика",    desc: "Стрелка, бак, плитки" },
+  { id: "gauges",     name: "Слои",        desc: "Прошлый и текущий, разбивка" },
+  { id: "buckets",    name: "Баки",        desc: "Сожжено в баках по 60 л" },
+  { id: "diagnostic", name: "Диагностика", desc: "Подсказки при росте расхода" },
+  { id: "compare",    name: "Сравнение",   desc: "Два периода рядом с дельтой" },
+  { id: "panel",      name: "Пульт",       desc: "Три ответа: норма / дорого / сроки" }
+];
 
 FL.VOICE_ERRORS = {
   "1": "Распознаванию нужен интернет — проверьте связь.",

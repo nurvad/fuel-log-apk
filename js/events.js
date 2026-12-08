@@ -56,6 +56,11 @@ function bindEvents(){
   on("btnSettings", "click", openSettings);
   on("settingsBack", "click", closeSettings);
   on("themeSelect", "change", function(ev){ applyTheme(ev.target.value); });
+  on("styleSelect", "change", function(ev){
+    FL.styleMode = ev.target.value;
+    try{ localStorage.setItem("fuel-log.style", ev.target.value); }catch(err){}
+    FL.renderByStyle();
+  });
   on("changelogRootBtn", "click", function(){
     var rootBody = FL.el("changelogRootBody");
     var rootBtn = FL.el("changelogRootBtn");

@@ -135,3 +135,16 @@ function initTheme(){
     }catch(err){}
   }
 }
+
+/* Стиль главного экрана (2.0.1): хранится только в localStorage fuel-log.style */
+function initStyle(){
+  var saved = null;
+  try{ saved = localStorage.getItem("fuel-log.style"); }catch(err){}
+  var cur = FL.DEFAULT_STYLE || "classic";
+  if(FL.STYLES){
+    for(var i = 0; i < FL.STYLES.length; i++){
+      if(FL.STYLES[i].id === saved){ cur = saved; break; }
+    }
+  }
+  FL.styleMode = cur;
+}
