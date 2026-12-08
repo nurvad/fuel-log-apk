@@ -98,6 +98,12 @@ config → core → store → parse → analyze → charts → report → voice
 - **voice.js** — `startVoice`, `stopVoice`, `applyVoice`, `showRec`, `setRecText`,
   `fabState`; мост `window.AndroidVoice` либо `SpeechRecognition`. Нативные колбэки:
   `__voiceOnStart`, `__voiceOnResult`, `__voiceOnEnd`, `__voiceOnError`.
+  Ошибки распознавания нормализуются через `voiceErr(code)` — словарь поверх
+  `FL.VOICE_ERRORS` (коды «6»/«7»/«8» → «доступ запрещён/речь не обнаружена/
+  микрофон недоступен»). В `applyVoice`, если распознан объём, но не пробег,
+  пробег авто-подставляется из `FL.analyze.maxOdoValue()` (история, без `commit()`).
+  Диалог ответа (`showVoiceAnswer`) открывается через `FL.openDialog` (§3.2),
+  безопасный перезапуск `onend` — только при `listening && !finishing`.
 - **ui.js** — `FL.toast`, `FL.openDialog`, `FL.closeDialog`, `initTheme`, `applyTheme`
   (внутренняя), `systemIsNight`, `FL.applyThemeFromSystem`, `FL.themeMode`/`FL.themeActual`,
   `breakdownRows` (общая разбивка), `copyLegacy`, `FL.copyText` (буфер с откатом на
@@ -153,6 +159,10 @@ config → core → store → parse → analyze → charts → report → voice
   даты `ГГГГ-ММ-ДД` и `ДД.ММ.ГГГГ`, десятичная запятая, `да/1/true` для полного бака.
   Дубликаты (vol+date+odo) пропускаются.
 - **events.js** — `bindEvents()`: FAB, мастер, экраны, формы, лог, импорт, resize;
+  FAB-жест изолирован в объекте `fabTag = {timer, pressing, recording}` (короткий тап →
+  `openWizard(null)`, удержание 520 мс → `FL.voice.startVoice()`, отпускание/`pointercancel`/
+  `pointerleave` → `FL.voice.stopVoice()`); при `visibilitychange` (hidden) и `blur` окна
+  запись голоса сбрасывается, чтобы распознавание не зависло фоновым;
   `#styleSelect` (change) пишет `FL.styleMode` и `localStorage["fuel-log.style"]`,
   логирует `style: -> <id>` и вызывает `FL.renderByStyle()` — без `commit()`;
   в форме напоминания подставляет якоря `lastDone`/`lastOdo` (см. §8); `logMail`
@@ -210,6 +220,11 @@ config → core → store → parse → analyze → charts → report → voice
 - `FL.openDialog` — был рекурсивным вызовом. Сейчас тело: `showModal`, иначе `open`.
 - `bindEvents` — список подписок должен совпадать с id в `index.html`;
   блок FAB обёрнут в `if(fab)`, иначе падение на отсутствующем `#fab`.
+- FAB-жест — состояние в `fabTag = {timer, pressing, recording}`; долгое нажатие (520 мс)
+  стартует голос, отпускание/`pointercancel`/`pointerleave` останавливают и НЕ открывают
+  мастер, короткий тап открывает `openWizard(null)`. Сброс записи при `visibilitychange`
+  (hidden) и `window blur`. Не возвращать простой `setTimeout` без флага `recording` —
+  иначе долгий тап откроет мастер после отпускания.
 - `stopVoice` — гонка между отпусканием кнопки и колбэком завершения; защита
   флагом `finishing` + `voiceFinal`. Не убирать без воспроизведения сценария.
 - `saveEntry` → `normalizeEntry` — запись молча отбрасывается, если `vol <= 0`.
@@ -324,8 +339,15 @@ config → core → store → parse → analyze → charts → report → voice
 8. Напоминание «повтор 10 000 км» → цель «на <пробег + 10 000> км», при остатке ≤ 500 км
    в списке «через N км».
 9. Мастер: пробег → литры → топливо → цена → сохранить.
+9а. FAB: короткий тап открывает мастер заправки; удержание (≈520 мс) запускает голос,
+    отпускание останавливает и НЕ открывает мастер; сворачивание приложения во время
+    записи не оставляет голос висеть (сброс по `visibilitychange`).
 10. Голос: «41 литр, 78 рублей, 45 250» → 45250 / 41 / 78.
 11. Голос без единиц: «сорок один, семьдесят восемь» → цена 78, не объём.
+11а. Голос без пробега («41 литр 78 рублей аи 95») → пробег авто-подставлен из истории
+    (`odo = maxOdoValue`), мастер открывается с заполненным пробегом и объёмом.
+11б. Голос-команды: «сколько я потратил» → сводка, «когда замена масла» → напоминания;
+    мастер при этом не открывается.
 12. Тема «Тёмная» переживает перезапуск.
 13. Настройки → «Стиль главного экрана»: переключение на «Слои», «Баки», «Диагностика»,
     «Сравнение», «Пульт» сразу меняет главный экран; возврат в «Классику» показывает

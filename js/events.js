@@ -10,29 +10,40 @@ function bindEvents(){
     if(!node){ FL.log && FL.log("W", "bind: element #" + id + " not found"); return; }
     node.addEventListener(ev, fn);
   };
-  var fab = FL.el("fab"), fabTimer = null, pressing = false, recording = false;
+  var fab = FL.el("fab"), fabTag = null;
   if(fab){
+    // Состояние жеста изолировано в объекте fabTag (§4: защита гонки долгого/короткого нажатия).
+    fabTag = { timer: null, pressing: false, recording: false };
+    var fabClearTimer = function(){
+      if(fabTag.timer){ clearTimeout(fabTag.timer); fabTag.timer = null; }
+    };
+    var fabStopRec = function(){ fabClearTimer(); if(fabTag.recording){ fabTag.recording = false; FL.voice.stopVoice(); } };
+    var fabRelease = function(){
+      fabTag.pressing = false;
+      fabClearTimer();
+      if(fabTag.recording){ fabTag.recording = false; FL.voice.stopVoice(); return; }
+      openWizard(null);
+    };
     fab.addEventListener("pointerdown", function(e){
       e.preventDefault();
-      pressing = true;
-      fabTimer = setTimeout(function(){
-        if(!pressing) return;
-        recording = true;
+      fabTag.pressing = true;
+      fabTag.timer = setTimeout(function(){
+        if(!fabTag.pressing) return;
+        fabTag.recording = true;
+        FL.log && FL.log("I", "fab: long press -> startVoice");
         FL.voice.startVoice();
       }, 520);
     });
-    function release(){
-      pressing = false;
-      clearTimeout(fabTimer);
-      if(recording){ recording = false; FL.voice.stopVoice(); return; }
-      openWizard(null);
-    }
-    fab.addEventListener("pointerup", release);
-    fab.addEventListener("pointercancel", function(){
-      pressing = false; clearTimeout(fabTimer);
-      if(recording){ recording = false; FL.voice.stopVoice(); }
+    fab.addEventListener("pointerup", function(){
+      FL.log && FL.log("I", "fab: release " + (fabTag.recording ? "-> stopVoice" : "-> openWizard"));
+      fabRelease();
     });
+    fab.addEventListener("pointerleave", function(){ fabStopRec(); });
+    fab.addEventListener("pointercancel", function(){ fabStopRec(); });
     fab.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    // Сброс записи при сворачивании/потере фокуса, чтобы распознавание не зависло фоновым.
+    document.addEventListener("visibilitychange", function(){ if(document.hidden) fabStopRec(); });
+    window.addEventListener("blur", function(){ fabStopRec(); });
   }
 
   on("sheetClose", "click", closeWizard);

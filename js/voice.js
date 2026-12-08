@@ -4,9 +4,29 @@
 window.FL = window.FL || {};
 
 FL._voice = FL._voice || {};
-var rec = null, listening = false, voiceFinal = "", finishing = false;
+
+// Словарь читаемых сообщений об ошибках (нормализуются в нижний регистр).
+var voiceErrors = FL.VOICE_ERRORS || {
+  "no-speech": "Речь не обнаружена",
+  "audio-capture": "Микрофон недоступен",
+  "not-allowed": "Доступ к микрофону запрещен",
+  "network": "Ошибка сети",
+  "aborted": "Распознавание отменено",
+  "not-supported": "Голосовой ввод недоступен на этом устройстве"
+};
+function voiceErr(key){
+  var k = String(key);
+  if(key === "6") return voiceErrors["not-allowed"] || "Доступ к микрофону запрещен";
+  if(key === "7") return voiceErrors["no-speech"] || "Речь не обнаружена";
+  if(key === "8") return voiceErrors["audio-capture"] || "Микрофон недоступен";
+  return voiceErrors[k] || (String(key).toLowerCase().indexOf("network") >= 0 ? (voiceErrors["network"] || "Ошибка сети") : "Распознавание не сработало");
+}
+
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 var nativeVoice = (typeof window.AndroidVoice !== "undefined" && window.AndroidVoice) ? window.AndroidVoice : null;
+
+// === Состояние, изолированное в модуле (без глобальных переменных window) ===
+var rec = null, listening = false, voiceFinal = "", finishing = false;
 
 function showRec(show){ FL.el("rec").hidden = !show; }
 function setRecText(t){ FL.el("recText").textContent = t || ""; }
@@ -28,12 +48,14 @@ function initWebVoice(){
     }
     setRecText((voiceFinal + interim).trim());
   };
+  // Ошибки нормализуются в читаемый ключ; штатные прерывания пропускаются.
   rec.onerror = function(ev){
     if(ev.error === "aborted" || ev.error === "no-speech") return;
-    stopVoice(FL.VOICE_ERRORS[ev.error] || "Распознавание не сработало");
+    stopVoice(voiceErr(ev.error));
   };
+  // Безопасный перезапуск: только если сессия активна и без ошибки.
   rec.onend = function(){
-    if(listening){ try{ rec.start(); }catch(e){} }
+    if(listening && !finishing){ try{ rec.start(); }catch(e){ stopVoice(voiceErr("not-supported")); } }
   };
 }
 function startVoice(){
@@ -52,6 +74,7 @@ function startVoice(){
   try{ rec.start(); }catch(e){ stopVoice("Не удалось включить микрофон"); }
 }
 function stopVoice(err){
+  // Защита от гонки отпускания кнопки и колбэка завершения (инвариант §4).
   if(finishing){ return; }
   finishing = true;
   listening = false;
@@ -74,12 +97,12 @@ function speakText(text){
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
     }
-  }catch(err){}
+  }catch(err){ FL.log && FL.log("E", "voice: TTS error"); }
 }
 function showVoiceAnswer(text){
   FL.el("voiceAnswerText").textContent = text;
-  var d = FL.el("voiceAnswerDialog");
-  if(d.showModal) d.showModal(); else d.setAttribute("open", "");
+  // Инвариант §3.2: диалоги только через FL.openDialog/closeDialog.
+  if(FL.openDialog){ FL.openDialog(FL.el("voiceAnswerDialog")); }
   speakText(text);
 }
 function voiceSummary(){
@@ -99,13 +122,24 @@ function voiceReminders(){
   if(!list.length){ showVoiceAnswer("Ближайших сроков нет."); return; }
   showVoiceAnswer("Скоро: " + list.map(function(r){ return r.title + " — " + FL.analyze.reminderStatus(r, a).text; }).join("; ") + ".");
 }
+// Автоподстановка текущего пробега, если распознан объём, но не пробег.
 function applyVoice(text){
   var low = String(text).toLowerCase();
-  if(/сколько.*(потрат|расход|стоил)|отч[её]т|сводк/.test(low)){ FL.log && FL.log("I", "voice: command summary"); voiceSummary(); return; }
-  if(/когда.*(масло|техобслуж|страховк|налог|замен)|напомин/.test(low)){ FL.log && FL.log("I", "voice: command reminders"); voiceReminders(); return; }
+  // Команды зафиксированы рабочими регэкспами (.* — любое количество символов).
+  if(/сколько.*(потрат|расход|стоил)|отч[её]т|сводк/.test(low)){
+    FL.log && FL.log("I", "voice: command summary"); voiceSummary(); return;
+  }
+  if(/когда.*(масло|техобслуж|страховк|налог|замен)|напомин/.test(low)){
+    FL.log && FL.log("I", "voice: command reminders"); voiceReminders(); return;
+  }
   var p = FL.parse.parseFill(text);
   FL.log && FL.log("I", "voice: parsed {" + "odo=" + p.odo + ", vol=" + p.vol + ", cost=" + p.cost + ", ppl=" + p.ppl + ", fuel=" + p.fuel + ", full=" + p.full + "}");
+  // Автоподстановка пробега по умолчанию (если назван объём, но не пробег).
   var odo = p.odo;
+  if(odo === null && p.vol !== null && FL.analyze && FL.analyze.maxOdoValue){
+    var lastOdo = FL.analyze.maxOdoValue();
+    if(lastOdo !== null){ odo = lastOdo; FL.log && FL.log("I", "voice: odo auto-filled from history " + lastOdo); }
+  }
   var ppl = p.ppl !== null ? p.ppl : (p.vol ? (p.cost !== null ? p.cost / p.vol : null) : null);
   if(odo !== null || p.vol !== null){
     FL.openWizard && FL.openWizard({
@@ -124,6 +158,7 @@ function applyVoice(text){
   }
 }
 
+// === Нативные колбэки (VoiceBridge) — сигнатуры сохранены ===
 window.__voiceOnStart = function(){ FL.log && FL.log("I", "voice: native started"); listening = true; };
 window.__voiceOnResult = function(text, isFinal){
   text = text || "";
@@ -135,9 +170,10 @@ window.__voiceOnEnd = function(){ FL.log && FL.log("I", "voice: native end"); st
 window.__voiceOnError = function(code){
   if(code === "6" || code === "7" || code === "8"){ return; }
   FL.log && FL.log("E", "voice: native error code=" + code);
-  stopVoice(FL.VOICE_ERRORS[String(code)] || "Распознавание не сработало");
+  stopVoice(voiceErr(code));
 };
 
+// === Публичный API — контракты сохранены (events.js вызывает startVoice/stopVoice) ===
 FL.voice = {
   startVoice: startVoice,
   stopVoice: stopVoice,
