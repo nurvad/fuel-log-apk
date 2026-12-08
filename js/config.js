@@ -10,6 +10,7 @@ FL.ADMIN_EMAIL = "nurv_ad@mail.ru";
 /* ---- Поддержка автора: СБП-ссылка и реквизиты ---- */
 FL.DONATE = {
   sbp: "https://c2c.cbrpay.ru/AS1I002SRCPG5SJ68O1RJTNCLVI5JCPR",
+  sbpSber: "https://www.sberbank.ru/ru/choise_bank?requisiteNumber=79154308547&bankCode=100000000111",
   recipient: "Нестеров Кирилл Андреевич",
   banks: [
     { id:"sber",  name:"Сбербанк",   mark:"С", account:"40817810138255131957",
@@ -64,8 +65,16 @@ FL.ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-G100", "ДТ", "Газ"];
 
-FL.APP_VERSION = "2.0.9";
+FL.APP_VERSION = "2.0.10";
 FL.CHANGELOG = [
+  {
+    version: "2.0.10",
+    date: "2026-12-08",
+    items: [
+      "Сбербанк добавлен в «Поддержать автора» отдельной строкой: страница СБП не показывает Сбер в списке банков",
+      "Вторая строка «Другой банк» ведёт на общую СБП-страницу с Альфа-Банком, Т-Банком, ВТБ, Газпромбанком и МТС-Банком"
+    ]
+  },
   {
     version: "2.0.9",
     date: "2026-12-08",

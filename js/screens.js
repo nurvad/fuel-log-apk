@@ -314,14 +314,15 @@ function openDonate(){
   if(d && typeof d.focus === "function"){ try{ d.focus(); }catch(err){} }
 }
 function closeDonate(){ FL.closeDialog(FL.el("donateDialog")); }
-function openDonateSbp(){
-  var url = FL.DONATE && FL.DONATE.sbp;
-  if(!url){ FL.toast("Ссылка на СБП не настроена"); return; }
+function openDonateUrl(url){
+  if(!url){ FL.toast("Ссылка на перевод не настроена"); return; }
   if(window.AndroidFiles && typeof window.AndroidFiles.openUrl === "function"){
     try{ window.AndroidFiles.openUrl(url); return; }catch(err){}
   }
   try{ window.open(url, "_blank"); }catch(err){}
 }
+function openDonateSbp(){ openDonateUrl(FL.DONATE && FL.DONATE.sbp); }
+function openDonateSber(){ openDonateUrl(FL.DONATE && FL.DONATE.sbpSber); }
 function openEdit(id){
   var e = null;
   FL.entries.forEach(function(x){ if(x.id === id) e = x; });

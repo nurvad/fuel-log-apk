@@ -3,11 +3,11 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.9 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.10 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
 2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
-2.0.9 — поддержка автора) следить по `CHANGELOG` в `config.js`.
+2.0.9 — поддержка автора, 2.0.10 — Сбер отдельной строкой) следить по `CHANGELOG` в `config.js`.
 Экран — WebView, вёрстка и логика в `js/`, нативная часть генерируется `gen.py` на Java.
 
 ---
@@ -67,7 +67,8 @@ config → core → store → parse → analyze → charts → report → voice
 `REMINDER_TYPES`/`REMINDER_BY_ID`, `ICON_EDIT`, `ICON_DEL`, `CHANGELOG`, `VOICE_ERRORS`,
   `APP_VERSION`, `UPDATE_INFO_URL`, `DEFAULT_STYLE`, `STYLES` (массив `{id, name, desc}`:
   `classic`, `gauges`, `buckets`, `diagnostic`, `compare`, `panel`),
-  `DONATE` (ссылка СБП `sbp`, получатель `recipient` и `banks` — `{id, name, mark,
+  `DONATE` (ссылки `sbp` — общая СБП-страница и `sbpSber` — страница Сбера по номеру
+  телефона, получатель `recipient` и `banks` — `{id, name, mark,
   account, bik, corr, bank}` для перевода по реквизитам). Функций нет.
 - **core.js** — `FL.el(id)`, `FL.fmt(v,d)`, `FL.esc(s)`, `FL.uid()`, `FL.num(v)`,
   `FL.pad2(n)`, `FL.plural(n,...)`, `FL.isoLocal`, `FL.dateShort`, `FL.dateFull`,
@@ -131,8 +132,9 @@ config → core → store → parse → analyze → charts → report → voice
   число строк и размер лога. `openSettings` также вызывает `renderStyleSelect()`:
   `#styleSelect` заполняется из `FL.STYLES`, текущий — `FL.styleMode`.
   Поддержка автора: `openDonate`/`closeDonate` (шторка `#donateDialog` через
-  `FL.openDialog`), `renderDonate` (реквизиты из `FL.DONATE.banks`), `openDonateSbp`
-  (мост `AndroidFiles.openUrl`, иначе `window.open`), `donateBankText`.
+  `FL.openDialog`), `renderDonate` (реквизиты из `FL.DONATE.banks`), `openDonateUrl`
+  (мост `AndroidFiles.openUrl`, иначе `window.open`) с обёртками `openDonateSber`
+  (`FL.DONATE.sbpSber`) и `openDonateSbp` (`FL.DONATE.sbp`), `donateBankText`.
 - **wizard.js** — `var wiz` (шаг и данные), `openWizard`, `renderWizard`, `wizNext`,
   `closeWizard`, `readPhoto`, `openPhoto`, `helpContent`.
 - **update.js** — `checkUpdate`, `installUpdate`, `checkUpdateAtStart`,
@@ -351,8 +353,9 @@ config → core → store → parse → analyze → charts → report → voice
     пропускаются, в логе `I importCsv: added=N skipped=M`.
 22. «Поддержать проект» есть внизу главного экрана и на экранах «Расходы», «Сроки»,
     «Настройки»; на главной кнопка не пересекается с FAB. Шторка открывается поверх
-    любого экрана и в любой теме; «Перевести через СБП» открывает страницу СБП
-    в браузере (`AndroidFiles.openUrl`), в логе `I screen: donate`.
+    любого экрана и в любой теме; «Сбербанк» открывает страницу Сбера, «Другой банк» —
+    общую страницу СБП (`AndroidFiles.openUrl`), в логе `I screen: donate`.
+    В общей СБП-странице Сбера нет — не убирать отдельную строку Сбербанка.
     По нажатию на банк раскрываются реквизиты, «Скопировать реквизиты» кладёт блок
     в буфер и закрывает шторку с тостом. Футер остаётся видимым при смене стиля
     главного экрана (`#dashClassic`/`#dashAlt` не должны его скрывать).
