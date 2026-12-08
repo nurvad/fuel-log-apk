@@ -105,17 +105,7 @@ input,select,textarea{font:inherit;color:inherit}
 .pill.down{background:rgba(94,214,148,.15);color:#7ee0a4}
 .pill.up{background:rgba(240,169,42,.16);color:#f4bd63}
 .hero-gauge{position:relative;z-index:1;justify-self:end;width:300px;max-width:100%}
-.hero-gauge svg{width:100%;height:auto;display:block;cursor:grab;touch-action:pan-y}
-.hero-gauge svg:active{cursor:grabbing}
-.gauge-tune{position:relative;z-index:1;display:flex;align-items:center;gap:8px;margin:2px 2px 0}
-.gauge-tune input[type="range"]{flex:1;min-width:0;height:24px;margin:0;padding:0;background:transparent;accent-color:#f0a92a}
-.gauge-hint{position:relative;z-index:1;margin-top:2px;font-size:12px;line-height:1.35;color:#93a094;text-align:center}
-.tune-reset{
-  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#e8eee6;
-  font:600 12px/1 inherit;padding:6px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;
-}
-.tune-reset:hover{background:rgba(255,255,255,.12)}
-.tune-reset:active{transform:translateY(1px)}
+.hero-gauge svg{width:100%;height:auto;display:block;cursor:pointer}
 .g-tick{font:600 11px ui-monospace,Consolas,monospace;fill:#7d8a80}
 .tankline{margin-top:18px;max-width:330px}
 .tankline-row{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#a9b5ac;margin-bottom:7px;flex-wrap:wrap}

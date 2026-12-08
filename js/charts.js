@@ -131,67 +131,14 @@ function renderBars(host, items, o){
   s += "</svg>";
   host.innerHTML = s;
 }
-function gaugeValueAt(host, ev){
-  var sc = FL._gaugeScale;
-  if(!sc) return null;
-  var r = host.getBoundingClientRect();
-  if(!r.width || !r.height) return null;
-  var x = (ev.clientX - r.left) / r.width * 300;
-  var y = (ev.clientY - r.top) / r.height * 172;
-  var a = Math.atan2(y - 148, x - 150);
-  if(a < 0) a += Math.PI * 2;
-  var v = sc.min + (a - Math.PI) / Math.PI * (sc.max - sc.min);
-  if(!isFinite(v)) return null;
-  v = Math.max(sc.min, Math.min(sc.max, v));
-  return Math.round(v * 100) / 100;
-}
-function bindGaugePointer(host){
+function bindGaugeClick(host){
   if(host._gaugeBound) return;
   host._gaugeBound = true;
-  var id = null;
-  var move = function(ev){
-    var v = gaugeValueAt(host, ev);
-    if(v !== null && FL.setGaugePreview) FL.setGaugePreview(v);
-  };
-  host.addEventListener("pointerdown", function(ev){
-    if(!FL.lastAnalyze || FL.lastAnalyze.avg === null) return;
-    id = ev.pointerId;
-    if(host.setPointerCapture){ try{ host.setPointerCapture(id); }catch(e){} }
-    if(ev.preventDefault) ev.preventDefault();
-    move(ev);
+  host.addEventListener("click", function(){
+    if(FL.animateGauge) FL.animateGauge();
   });
-  host.addEventListener("pointermove", function(ev){
-    if(id === null || ev.pointerId !== id) return;
-    move(ev);
-  });
-  var end = function(ev){
-    if(id === null || ev.pointerId !== id) return;
-    id = null;
-    if(host.releasePointerCapture){ try{ host.releasePointerCapture(ev.pointerId); }catch(e){} }
-    FL.log && FL.log("I", "gauge: preview " + (FL.gaugeValue === null ? "off" : FL.fmt(FL.gaugeValue, 2)));
-  };
-  host.addEventListener("pointerup", end);
-  host.addEventListener("pointercancel", end);
 }
-function syncGaugeUi(avg, shown, MIN, MAX){
-  var tune = FL.el("gaugeTune"), range = FL.el("gaugeRange"),
-      reset = FL.el("btnGaugeReset"), hint = FL.el("gaugeHint");
-  var on = avg !== null && isFinite(avg);
-  if(tune) tune.hidden = !on;
-  if(hint) hint.hidden = !on;
-  if(reset) reset.hidden = !(on && typeof FL.gaugeValue === "number");
-  if(!on || !range) return;
-  range.min = MIN;
-  range.max = MAX;
-  range.step = 0.01;
-  range.value = shown === null ? MIN : shown;
-  if(hint){
-    hint.textContent = typeof FL.gaugeValue === "number"
-      ? "примерка " + FL.fmt(FL.gaugeValue, 2) + " л/100 км"
-      : "потяните стрелку или ползунок — прибор пересчитается";
-  }
-}
-function renderGauge(avg){
+function renderGauge(avg, shown){
   var host = FL.el("gauge");
   if(!host) return;
   var W = 300, H = 172, cx = 150, cy = 148, R = 108;
@@ -202,8 +149,7 @@ function renderGauge(avg){
     MAX = Math.ceil((avg + pad) / 2) * 2;
     if(MAX - MIN < 4) MAX = MIN + 4;
   }
-  var live = (typeof FL.gaugeValue === "number" && isFinite(FL.gaugeValue)) ? FL.gaugeValue : null;
-  var shown = live !== null ? live : avg;
+  var live = (typeof shown === "number" && isFinite(shown)) ? shown : avg;
   var step = Math.max(2, Math.ceil((MAX - MIN) / 10) * 2);
   var ang = function(v){
     var c = Math.min(Math.max(v, MIN), MAX);
@@ -216,12 +162,11 @@ function renderGauge(avg){
     return "M" + r1(p1[0]) + " " + r1(p1[1]) + " A" + r + " " + r + " 0 " + large + " 1 " + r1(p2[0]) + " " + r1(p2[1]);
   };
   var label = avg === null ? "Расход ещё не рассчитан"
-    : (live !== null ? "Примерка " + FL.fmt(shown, 1) + " литра на 100 километров"
-      : "Средний расход " + FL.fmt(avg, 1) + " литра на 100 километров");
+    : "Средний расход " + FL.fmt(avg, 1) + " литра на 100 километров";
   var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + label + '">';
   s += '<path d="' + arc(Math.PI, 2 * Math.PI, R) + '" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="13" stroke-linecap="round"/>';
-  if(shown !== null && isFinite(shown)){
-    var a = ang(shown);
+  if(live !== null && isFinite(live)){
+    var a = ang(live);
     s += '<path d="' + arc(Math.PI, a, R) + '" fill="none" stroke="#f0a92a" stroke-width="13" stroke-linecap="round"/>';
     var n = pt(a, R - 26);
     s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + r1(n[0]) + '" y2="' + r1(n[1]) + '" stroke="#f0a92a" stroke-width="2.4" stroke-linecap="round"/>';
@@ -236,9 +181,7 @@ function renderGauge(avg){
   }
   s += "</svg>";
   host.innerHTML = s;
-  FL._gaugeScale = {min: MIN, max: MAX};
-  bindGaugePointer(host);
-  syncGaugeUi(avg, shown, MIN, MAX);
+  bindGaugeClick(host);
 }
 FL.charts = {
   renderLine: renderLine,

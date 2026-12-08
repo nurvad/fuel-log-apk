@@ -1,2 +1,2 @@
-2.0.6
-https://github.com/nurvad/fuel-log-apk/releases/download/v2.0.6/app-release.apk
+2.0.7
+https://github.com/nurvad/fuel-log-apk/releases/download/v2.0.7/app-release.apk

@@ -7,8 +7,8 @@ function renderVehicle(){
   var parts = [FL.vehicle.name, FL.vehicle.model].filter(function(x){ return x && x.trim(); });
   FL.el("brandSub").textContent = parts.length ? parts.join(" · ") : "журнал заправок и расхода";
 }
-function renderTank(a, value){
-  var est = FL.analyze.tankEstimate(a, value);
+function renderTank(a){
+  var est = FL.analyze.tankEstimate(a);
   var line = FL.el("tankLine");
   if(!est){ line.hidden = true; return; }
   line.hidden = false;
@@ -55,31 +55,35 @@ function renderKpis(a){
 
   FL.charts.renderGauge(a.avg);
 }
-function applyGaugePreview(a){
-  var v = FL.gaugeValue;
-  if(typeof v !== "number") return;
+var _gaugeAnim = null;
+function paintGaugeValue(a, v){
   if(FL.el("kpiConsumption")) FL.el("kpiConsumption").textContent = FL.fmt(v, 2);
-  var d = FL.el("consumptionDelta");
-  if(d){ d.className = "pill"; d.textContent = "примерка"; }
-  if(FL.el("methodNote")) FL.el("methodNote").textContent = "данные не меняются";
   if(FL.el("kpiPerKm")) FL.el("kpiPerKm").textContent = a.avgPrice === null ? "—" : FL.fmt(a.avgPrice * v / 100, 2);
-  renderTank(a, v);
-  FL.charts.renderGauge(a.avg);
+  FL.charts.renderGauge(a.avg, v);
 }
-function setGaugePreview(v){
+function animateGauge(){
   var a = FL.lastAnalyze;
-  if(!a) return;
-  if(v === null){
-    FL.gaugeValue = null;
-    renderKpis(a);
-    renderTank(a);
-    return;
-  }
-  if(!isFinite(v)) return;
-  FL.gaugeValue = v;
-  applyGaugePreview(a);
+  if(!a || a.avg === null || !isFinite(a.avg)) return;
+  if(_gaugeAnim) _gaugeAnim();
+  var now = function(){ return (window.performance && performance.now) ? performance.now() : Date.now(); };
+  var start = now(), timer = 0, stopped = false, to = a.avg;
+  var step = function(){
+    if(stopped) return;
+    var p = Math.min(1, (now() - start) / 900);
+    var e = 1 - Math.pow(1 - p, 3);
+    paintGaugeValue(a, to * e);
+    if(p < 1){
+      timer = setTimeout(step, 16);
+    }else{
+      stopped = true;
+      paintGaugeValue(a, to);
+      FL.log && FL.log("I", "gauge: animate -> " + FL.fmt(to, 2));
+    }
+  };
+  _gaugeAnim = function(){ stopped = true; clearTimeout(timer); };
+  step();
 }
-FL.setGaugePreview = setGaugePreview;
+FL.animateGauge = animateGauge;
 function renderMainChart(a){
   var host = FL.el("chartMain");
   var pts = [], foot = "";
@@ -471,7 +475,6 @@ function renderByStyle(){
   var a = FL.analyze.analyze();
   var style = FL.styleMode || FL.DEFAULT_STYLE || "classic";
   var classic = FL.el("dashClassic"), alt = FL.el("dashAlt");
-  if(style !== "classic") FL.gaugeValue = null;
   if(style === "classic"){
     if(classic) classic.hidden = false;
     if(alt) alt.hidden = true;
@@ -503,7 +506,6 @@ function renderAll(){
 
 function commit(){
   FL.analyze.invalidate();
-  FL.gaugeValue = null;
   FL.log && FL.log("I", "commit: saving " + FL.entries.length + " entries, vehicle=" + FL.vehicle.id);
   FL.store.saveState("commit");
   renderAll();
