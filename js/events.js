@@ -101,15 +101,18 @@ function bindEvents(){
     wiz.help = true;
   });
 
-  document.querySelectorAll(".seg button").forEach(function(b){
-    b.addEventListener("click", function(){
-      FL.chartMode = b.dataset.mode;
-      document.querySelectorAll(".seg button").forEach(function(x){
-        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+  var segBtns = document.querySelectorAll(".seg button");
+  for(var si = 0; si < segBtns.length; si++){
+    (function(b){
+      b.addEventListener("click", function(){
+        FL.chartMode = b.getAttribute("data-mode");
+        var all = document.querySelectorAll(".seg button");
+        for(var i = 0; i < all.length; i++) all[i].setAttribute("aria-pressed", all[i] === b ? "true" : "false");
+        FL.log && FL.log("I", "chart: -> " + FL.chartMode);
+        renderMainChart(FL.analyze.analyze());
       });
-      renderMainChart(FL.analyze.analyze());
-    });
-  });
+    })(segBtns[si]);
+  }
 
   on("tableBody", "click", function(ev){
     var thumb = ev.target.closest("img[data-photo]");

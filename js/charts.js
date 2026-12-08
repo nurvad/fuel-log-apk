@@ -133,7 +133,15 @@ function renderBars(host, items, o){
 }
 function renderGauge(avg){
   var host = FL.el("gauge");
-  var W = 300, H = 172, cx = 150, cy = 148, R = 108, MIN = 4, MAX = 16;
+  var W = 300, H = 172, cx = 150, cy = 148, R = 108;
+  var MIN = 4, MAX = 16;
+  if(avg !== null && isFinite(avg)){
+    var pad = Math.max(2, avg * 0.3);
+    MIN = Math.max(0, Math.floor((avg - pad) / 2) * 2);
+    MAX = Math.ceil((avg + pad) / 2) * 2;
+    if(MAX - MIN < 4) MAX = MIN + 4;
+  }
+  var step = Math.max(2, Math.ceil((MAX - MIN) / 10) * 2);
   var ang = function(v){
     var c = Math.min(Math.max(v, MIN), MAX);
     return Math.PI + (c - MIN) / (MAX - MIN) * Math.PI;
@@ -154,7 +162,7 @@ function renderGauge(avg){
     s += '<circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="#f0a92a"/>';
     s += '<circle cx="' + cx + '" cy="' + cy + '" r="2" fill="#0f1410"/>';
   }
-  for(var v = MIN; v <= MAX; v += 2){
+  for(var v = MIN; v <= MAX + 1e-6; v += step){
     var ta = ang(v);
     var t1 = pt(ta, R + 3), t2 = pt(ta, R + 11), tl = pt(ta, R + 25);
     s += '<line x1="' + r1(t1[0]) + '" y1="' + r1(t1[1]) + '" x2="' + r1(t2[0]) + '" y2="' + r1(t2[1]) + '" stroke="rgba(255,255,255,.24)" stroke-width="1.4"/>';
