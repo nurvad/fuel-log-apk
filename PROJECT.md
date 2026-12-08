@@ -3,7 +3,8 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.0 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.3 (первая строка `version.txt`).
+За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи) следить по `CHANGELOG` в `config.js`.
 Экран — WebView, вёрстка и логика в `js/`, нативная часть генерируется `gen.py` на Java.
 
 ---
@@ -16,28 +17,30 @@ gradle-проект (`app/` — сгенерированная папка, в gi
 
 ```
 корень
-  gen.py          генератор gradle-проекта, в том числе нативный Java
-  index.html      вёрстка, все id элементов, инлайн-скрипт темы в <head>
-  styles.css      оформление, CSS-переменные темы (--amber, --surface и др.)
+gen.py          генератор gradle-проекта, в том числе нативный Java
+  index.html      вёрстка, все id элементов, инлайн-скрипт темы в <head>;
+                  главный экран — два контейнера: #dashClassic и #dashAlt
+  styles.css      оформление, CSS-переменные темы (--amber, --surface и др.),
+                  стили главного экрана (2.0.1)
   version.txt     строка 1 — версия, строка 2 — ссылка на APK
   js/
-    config.js     константы, CHANGELOG, APP_VERSION, адрес обновления  ~15,5 КБ
+    config.js     константы, CHANGELOG, APP_VERSION, адрес обновления, STYLES  ~18 КБ
     core.js       утилиты DOM, форматирование, даты                     ~2 КБ
-    store.js      данные, IndexedDB, нормализация, ревизия             ~12,5 КБ
+    store.js      данные, IndexedDB, нормализация, ревизия             ~13 КБ
     parse.js      разбор текста и голоса                               ~8,5 КБ
     analyze.js    расчёты с кэшем, сроки напоминаний                    ~8 КБ
     charts.js     SVG-графики: линия, столбцы, спидометр               ~8,5 КБ
-    report.js     копии, экспорт JSON, PDF-отчёт, сравнение версий     ~8 КБ
+    report.js     копии, экспорт JSON, PDF-отчёт, сравнение версий     ~8,7 КБ
     voice.js      голосовой ввод                                       ~6,5 КБ
-    ui.js         диалоги, тосты, буфер обмена, тема                    ~5 КБ
+    ui.js         диалоги, тосты, буфер обмена, тема, initStyle        ~5,5 КБ
     entries.js    сохранение и отмена записи, демо-данные, онбординг    ~3 КБ
-    dashboard.js  главный экран: показатели, графики, таблица, commit ~14,5 КБ
-    screens.js    расходы, напоминания, гараж, настройки, правка записи ~12,5 КБ
+    dashboard.js  главный экран: renderByStyle и стили (2.0.1)         ~29 КБ
+    screens.js    расходы, напоминания, гараж, настройки, правка записи ~14 КБ
     wizard.js     мастер ввода, фото чека, справка «Как писать»        ~8 КБ
     update.js     проверка и установка обновлений                      ~4,5 КБ
     import.js     импорт JSON и защита от двойного чтения файла        ~3 КБ
-    events.js     все подписки на события (bindEvents)                 ~18 КБ
-    app.js        режимы экрана и публичный API модулей (17 строк)
+    events.js     все подписки на события (bindEvents)                ~18,8 КБ
+    app.js        режимы экрана и публичный API модулей                  ~0,6 КБ
     main.js       перехват логов, запуск проверки обновления, init()   ~1,6 КБ
 ```
 
@@ -58,8 +61,9 @@ config → core → store → parse → analyze → charts → report → voice
   «Отправить админу»), `FUELS` (с регэкспами для голоса) и
   `FUEL_COLORS`, `FUEL_ALIASES` (старые метки → новые), `FUEL_LIST` (варианты в мастере),
   `EXPENSE_CATEGORIES`/`EXPENSE_BY_ID`,
-  `REMINDER_TYPES`/`REMINDER_BY_ID`, `ICON_EDIT`, `ICON_DEL`, `CHANGELOG`, `VOICE_ERRORS`,
-  `APP_VERSION`, `UPDATE_INFO_URL`. Функций нет.
+`REMINDER_TYPES`/`REMINDER_BY_ID`, `ICON_EDIT`, `ICON_DEL`, `CHANGELOG`, `VOICE_ERRORS`,
+  `APP_VERSION`, `UPDATE_INFO_URL`, `DEFAULT_STYLE`, `STYLES` (массив `{id, name, desc}`:
+  `classic`, `gauges`, `buckets`, `diagnostic`, `compare`, `panel`). Функций нет.
 - **core.js** — `FL.el(id)`, `FL.fmt(v,d)`, `FL.esc(s)`, `FL.uid()`, `FL.num(v)`,
   `FL.pad2(n)`, `FL.plural(n,...)`, `FL.isoLocal`, `FL.dateShort`, `FL.dateFull`,
   `FL.dateStamp`, `FL.timeOf`, `FL.monthShort`, `FL.nfCache`.
@@ -93,20 +97,30 @@ config → core → store → parse → analyze → charts → report → voice
   `breakdownRows` (общая разбивка), `copyLegacy`, `shareText`, `emailText(to, subject, text)`
   (мост `AndroidFiles.emailText`, иначе `mailto:`). В режиме auto `data-theme` ставится
   по фактическому системному флагу, а не только через CSS-медиазапрос.
+  `initStyle` читает `localStorage["fuel-log.style"]`, проверяет id по `FL.STYLES` и
+  пишет результат в `FL.styleMode` (по умолчанию `FL.DEFAULT_STYLE`).
 - **entries.js** — `saveEntry`, `undoLast`, `recentEntries`, `lastFuel`, `lastPpl`,
   `markOnboarded`, `dropDemo`, `maybeOnboard` (онбординг; вызывается из `main.js`),
   `maybeKeyMigration` — предупреждение о смене ключа подписи; работает только в 1.7.9
   и только при наличии реальных записей (не демо).
-- **dashboard.js** — `renderAll()` и всё для главного экрана (`renderKpis`,
-  `renderTank`, `renderMainChart`, `renderMonths`, `renderBreakdown`,
-  `renderOwnership`, `renderTable`, `renderDemoBanner`, `renderReminderBanner`),
+- **dashboard.js** — `renderAll()` → `renderByStyle()` и всё для главного экрана.
+  `renderByStyle()` переключает контейнеры `#dashClassic`/`#dashAlt` через `hidden`:
+  для `classic` вызывает полный набор блоков (`renderVehicle`, `renderKpis`,
+  `renderTank`, `renderOwnership`, `renderMainChart`, `renderMonths`, `renderBreakdown`,
+  `renderTable`); для остальных стилей — рендер одного из вариантов:
+  `renderGaugesStyle` (Слои), `renderBucketsStyle` (Баки), `renderDiagnosticStyle`
+  (Диагностика), `renderCompareStyle` (Сравнение), `renderPanelStyle` (Пульт),
+  плюс хелперы `stTile`, `maxTankCap`, `stylePrev`.
+  Также `renderKpis`, `renderTank`, `renderMainChart`, `renderMonths`, `renderBreakdown`,
+  `renderOwnership`, `renderTable`, `renderDemoBanner`, `renderReminderBanner`,
   `commit()`. `renderTable` отличает «записей нет» от «поиск отсеял всё» и показывает
   общее число записей.
 - **screens.js** — расходы, напоминания, гараж/авто, настройки, «Что нового»,
   `openEdit`/`deleteEntry`; `completeReminder` переносит `lastDone`/`lastOdo` на сегодня
   и текущий пробег и продлевает `dueDate`/`dueOdo` (или ставит `doneDate` для разовых).
   `renderLogMeta()` (вызывается из `openSettings`) пишет рядом с кнопкой «Лог телефона»
-  число строк и размер лога.
+  число строк и размер лога. `openSettings` также вызывает `renderStyleSelect()`:
+  `#styleSelect` заполняется из `FL.STYLES`, текущий — `FL.styleMode`.
 - **wizard.js** — `var wiz` (шаг и данные), `openWizard`, `renderWizard`, `wizNext`,
   `closeWizard`, `readPhoto`, `openPhoto`, `helpContent`.
 - **update.js** — `checkUpdate`, `installUpdate`, `checkUpdateAtStart`,
@@ -119,17 +133,21 @@ config → core → store → parse → analyze → charts → report → voice
 - **import.js** — `importTextFile(text)`, общий `window.__importGuard` против двойного
   чтения (нативный мост и `<input type=file>` в одном кадре).
 - **events.js** — `bindEvents()`: FAB, мастер, экраны, формы, лог, импорт, resize;
+  `#styleSelect` (change) пишет `FL.styleMode` и `localStorage["fuel-log.style"]`,
+  логирует `style: -> <id>` и вызывает `FL.renderByStyle()` — без `commit()`;
   в форме напоминания подставляет якоря `lastDone`/`lastOdo` (см. §8); `logMail`
   собирает письмо админу — шапка с версией и датой плюс весь текст лога (§9);
   `keyMigrationExport`/`keyMigrationLater` — экспорт JSON и закрытие предупреждения
-  о смене ключа.
+  о смене ключа. С 2.0.3 точечно логирует действия: добавление/правку/удаление
+  записи, расхода и напоминания, смену авто, экспорт и автобэкап.
 - **app.js** — `FL.chartMode`, `FL.tableQuery` и публичный API: `FL.openWizard`,
   `FL.saveEntry`, `FL.renderAll`, `FL.openReminders`, `FL.bindEvents`, `FL.lastFuel`,
-  `FL.initTheme`, `FL.maybeOnboard`, `FL.maybeKeyMigration`.
+  `FL.initTheme`, `FL.initStyle`, `FL.renderByStyle`, `FL.renderStyleSelect`,
+  `FL.maybeOnboard`, `FL.maybeKeyMigration`.
 - **main.js** — перехват `console.*`, `error`, `unhandledrejection` в `FL.log`
-  (уходит в нативный лог), `init()` по `DOMContentLoaded`; после загрузки состояния и
-  онбординга вызывает `FL.maybeKeyMigration()` (только 1.7.9) и
-  `FL.scheduleStartupUpdate()` (см. §2 update.js).
+  (уходит в нативный лог), `init()` по `DOMContentLoaded`; после `bindEvents`,
+  `initTheme` и `initStyle` загружает состояние и после онбординга вызывает
+  `FL.maybeKeyMigration()` (только 1.7.9) и `FL.scheduleStartupUpdate()` (см. §2 update.js).
 
 ## 3. Инварианты — не нарушать
 
@@ -161,6 +179,11 @@ config → core → store → parse → analyze → charts → report → voice
    из JS не требует.** Если кажется, что нужна — сначала доказать логом.
 9. **Один модуль — одна зона ответственности.** Новая функция идёт в модуль по
    смыслу, а не в `app.js`. `app.js` — только режимы и публичный API.
+10. **Стиль главного экрана — только представление.** Хранится в
+    `localStorage["fuel-log.style"]` + `FL.styleMode`, переключается через
+    `renderByStyle()` и никогда не трогает данные: не вызывать `commit()` при смене
+    стиля. Видимость контейнеров задаёт только `hidden`; не менять `display` напрямую
+    (см. §4).
 
 ## 4. Хрупкие места (проверять после каждой правки)
 
@@ -217,6 +240,16 @@ config → core → store → parse → analyze → charts → report → voice
   `@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){…} }`.
   Их нельзя перечислять через запятую в одном селекторе: браузер выбрасывает весь
   блок, и переключение темы молча перестаёт работать.
+- Контрастные переменные (2.0.3) — `--row-hover`, `--row-hover-2`, `--track-bg`,
+  `--seg-bg`, `--ghost-hover`, `--ghost-hover-bd`, `--icon`, `--icon-hover`,
+  `--danger-hover`, `--badge-part-bg`, `--badge-full-bd`, `--axis`, `--grid-stroke` —
+  продублированы в светлой `:root`, тёмной `:root[data-theme="dark"]` и медиаблоке.
+  При правке менять во всех трёх местах, иначе одна из тем потеряет контраст.
+- Стили главного экрана (2.0.1) — `#dashAlt{display:flex}` перебивает атрибут
+  `hidden`, поэтому нужен жёсткий `#dashAlt[hidden],#dashClassic[hidden]{display:none!important}`.
+  Без него скрытый контейнер остаётся видимым поверх другого и перехватывает клики
+  (фикс 2.0.2). Ширину спидометра ограничивают media-правила `.hero-gauge` (260/240 px) —
+  не убирать, иначе он заезжает на блоки «Пробег» и «Залито».
 
 ## 5. Правила правки (для ИИ)
 
@@ -250,22 +283,26 @@ config → core → store → parse → analyze → charts → report → voice
 10. Голос: «41 литр, 78 рублей, 45 250» → 45250 / 41 / 78.
 11. Голос без единиц: «сорок один, семьдесят восемь» → цена 78, не объём.
 12. Тема «Тёмная» переживает перезапуск.
-13. В логе телефона нет `E uncaught`, есть `I commit: saving N entries`.
-14. Кнопка «Проверить обновление»: если версия новее, открывается диалог «Доступна
+13. Настройки → «Стиль главного экрана»: переключение на «Слои», «Баки», «Диагностика»,
+    «Сравнение», «Пульт» сразу меняет главный экран; возврат в «Классику» показывает
+    полный экран без остатков другого стиля; выбор переживает перезапуск, данные не меняются.
+14. В логе телефона нет `E uncaught`, есть `I commit: saving N entries` и
+    `I style: -> <id>` после смены стиля.
+15. Кнопка «Проверить обновление»: если версия новее, открывается диалог «Доступна
     версия …»; после «Скачать и установить» в логе `installApk: asset …`, затем
     `installApk: downloaded`, открывается системный установщик. Если версия актуальна —
     тост «У вас последняя версия …». В релизе рядом с APK лежит `app-release.apk.sha256`.
-15. «Отправить админу» в окне лога: открывается почтовый клиент, адрес
+16. «Отправить админу» в окне лога: открывается почтовый клиент, адрес
     `nurv_ad@mail.ru`, в теме версия и дата, в теле — весь текст лога.
-16. Запуск: проверка версии одна за запуск (`checkUpdate: startup`); при актуальной
+17. Запуск: проверка версии одна за запуск (`checkUpdate: startup`); при актуальной
     версии диалога нет, при новой — диалог с предложением обновить, повторно за запуск
     проверка не идёт.
-17. Настройки → «Лог телефона»: рядом с подписью `N строк · X КБ`, пустой лог — «пусто»,
+18. Настройки → «Лог телефона»: рядом с подписью `N строк · X КБ`, пустой лог — «пусто»,
     после «Очистить» значение обновляется.
-18. 1.7.9: при реальных записях открывается «Смена ключа подписи», кнопка
+19. 1.7.9: при реальных записях открывается «Смена ключа подписи», кнопка
     «Экспортировать данные» сохраняет JSON, «Позже» закрывает; при следующем запуске
     предупреждение появляется снова.
-19. 2.0.0 не устанавливается поверх 1.7.9 (разная подпись). После удаления 1.7.9 и
+20. 2.0.0 не устанавливается поверх 1.7.9 (разная подпись). После удаления 1.7.9 и
     установки 2.0.0 онбординг предлагает «Восстановить из файла» и импорт JSON.
 
 ## 7. Сборка
