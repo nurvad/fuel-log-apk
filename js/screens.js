@@ -91,8 +91,11 @@ function openExpense(id){
   FL.openDialog(d);
 }
 function deleteExpense(id){
+  var victim = null;
+  FL.expenses.forEach(function(x){ if(x.id === id) victim = x; });
   FL.expenses = FL.expenses.filter(function(x){ return x.id !== id; });
   commit();
+  FL.log && FL.log("I", "deleteExpense: id=" + id + (victim ? " amount=" + victim.amount + " cat=" + victim.category : "") + ", total=" + FL.expenses.length);
   renderExpensesScreen();
 }
 function openReminders(){ fillReminderTypes(); renderRemindersScreen(); FL.el("remindersScreen").hidden = false; }
@@ -139,12 +142,16 @@ function completeReminder(id){
     if(!byDate && !byOdo) r.doneDate = today;
   });
   commit();
+  FL.log && FL.log("I", "completeReminder: id=" + id);
   renderRemindersScreen();
   FL.toast("Отмечено готовым");
 }
 function deleteReminder(id){
+  var victim = null;
+  FL.reminders.forEach(function(r){ if(r.id === id) victim = r; });
   FL.reminders = FL.reminders.filter(function(r){ return r.id !== id; });
   commit();
+  FL.log && FL.log("I", "deleteReminder: id=" + id + (victim ? " title=" + victim.title : "") + ", total=" + FL.reminders.length);
   renderRemindersScreen();
 }
 
@@ -173,6 +180,7 @@ function setActiveVehicle(id){
   FL.activeVehicleId = id;
   FL.store.syncVehicle();
   commit();
+  FL.log && FL.log("I", "vehicle: switch -> " + id + " (" + FL.store.vehicleLabel(FL.vehicle) + ")");
   renderGarage();
   FL.toast("Авто: " + FL.store.vehicleLabel(FL.vehicle));
 }
@@ -279,6 +287,9 @@ function openEdit(id){
   FL.openDialog(dlg);
 }
 function deleteEntry(id){
+  var victim = null;
+  FL.entries.forEach(function(e){ if(e.id === id) victim = e; });
   FL.entries = FL.entries.filter(function(e){ return e.id !== id; });
   commit();
+  FL.log && FL.log("I", "deleteEntry: id=" + id + (victim ? " vol=" + victim.vol + " fuel=" + victim.fuel + " odo=" + victim.odo : "") + ", total=" + FL.entries.length);
 }

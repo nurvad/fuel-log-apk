@@ -59,6 +59,7 @@ function bindEvents(){
   on("styleSelect", "change", function(ev){
     FL.styleMode = ev.target.value;
     try{ localStorage.setItem("fuel-log.style", ev.target.value); }catch(err){}
+    FL.log && FL.log("I", "style: -> " + ev.target.value);
     FL.renderByStyle();
   });
   on("changelogRootBtn", "click", function(){
@@ -160,6 +161,7 @@ function bindEvents(){
     }
     f.dataset.editId = "";
     commit();
+    FL.log && FL.log("I", "expense: " + (editId ? "edit id=" + editId : "add id=" + (payload.id || "?")) + " amount=" + amount + " cat=" + payload.category + " date=" + d);
     renderExpensesScreen();
     FL.closeDialog(FL.el("expenseDialog"));
     FL.toast("Расход сохранён");
@@ -210,6 +212,7 @@ function bindEvents(){
     }
     f.dataset.editId = "";
     commit();
+    FL.log && FL.log("I", "reminder: " + (editId ? "edit id=" + editId : "add id=" + (payload.id || "?")) + " type=" + payload.type + " title=" + payload.title);
     renderRemindersScreen();
     FL.closeDialog(FL.el("reminderDialog"));
     FL.toast("Напоминание сохранено");
@@ -291,6 +294,7 @@ function bindEvents(){
       target.full = !!f.elements.full.checked;
       delete target.demo;
       commit();
+      FL.log && FL.log("I", "editEntry: id=" + FL.editingId + " vol=" + target.vol + " fuel=" + target.fuel + " odo=" + target.odo + " full=" + target.full);
     }
     FL.closeDialog(FL.el("editDialog"));
   });

@@ -41,6 +41,7 @@ function undoLast(){
   var victim = list[0];
   FL.entries = FL.entries.filter(function(e){ return e.id !== victim.id; });
   commit();
+  FL.log && FL.log("I", "undoLast: removed id=" + victim.id + " vol=" + victim.vol + " fuel=" + victim.fuel + ", total=" + FL.entries.length);
   FL.toast("Удалено: " + FL.dateShort(victim.date) + " · " + FL.fmt(victim.vol, 1) + " л " + victim.fuel);
 }
 function markOnboarded(){ try{ localStorage.setItem("fuel-log.onboarded", "1"); }catch(err){} }

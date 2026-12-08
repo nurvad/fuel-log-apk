@@ -34,6 +34,7 @@ function backupPayload(){
 }
 function exportJSON(){
   download("fuel-log.json", backupPayload());
+  FL.log && FL.log("I", "exportJSON: fuel-log.json (" + FL.entries.length + " entries, " + FL.expenses.length + " exp, " + FL.reminders.length + " rem)");
 }
 function canAutoBackup(){
   return !!(window.AndroidFiles && typeof window.AndroidFiles.saveToDownloads === "function");
@@ -55,10 +56,14 @@ function autoBackup(force){
     var okJson = writeToDownloads("fuel-log-" + stamp + ".json", backupPayload(), "application/json");
     if(okJson){
       localStorage.setItem("fuel-log.lastBackup", stamp);
+      FL.log && FL.log("I", "autoBackup: wrote fuel-log-" + stamp + ".json (" + FL.entries.length + " entries)");
       FL.toast && FL.toast("Копия сохранена в Downloads");
       return true;
     }
-    if(force) FL.toast && FL.toast("Не удалось сохранить копию");
+    if(force){
+      FL.log && FL.log("W", "autoBackup: failed to write fuel-log-" + stamp + ".json");
+      FL.toast && FL.toast("Не удалось сохранить копию");
+    }
     return false;
   }catch(err){
     return false;
@@ -125,6 +130,7 @@ function buildReportHtml(period){
 function printReport(){
   var period = (FL.el("reportPeriod") || {}).value || "month";
   var html = buildReportHtml(period);
+  FL.log && FL.log("I", "printReport: period=" + period);
   if(window.AndroidFiles && typeof window.AndroidFiles.printHtml === "function"){
     try{ window.AndroidFiles.printHtml(toBase64(html)); return; }catch(err){}
   }
