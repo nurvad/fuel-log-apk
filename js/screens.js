@@ -73,7 +73,7 @@ function renderRemindersScreen(){
       '</span></div>';
   }).join("");
 }
-function openExpenses(){ fillExpenseCategories(); renderExpensesScreen(); FL.el("expensesScreen").hidden = false; }
+function openExpenses(){ FL.log && FL.log("I", "screen: expenses"); fillExpenseCategories(); renderExpensesScreen(); FL.el("expensesScreen").hidden = false; }
 function closeExpenses(){ FL.el("expensesScreen").hidden = true; }
 function openExpense(id){
   fillExpenseCategories();
@@ -98,7 +98,7 @@ function deleteExpense(id){
   FL.log && FL.log("I", "deleteExpense: id=" + id + (victim ? " amount=" + victim.amount + " cat=" + victim.category : "") + ", total=" + FL.expenses.length);
   renderExpensesScreen();
 }
-function openReminders(){ fillReminderTypes(); renderRemindersScreen(); FL.el("remindersScreen").hidden = false; }
+function openReminders(){ FL.log && FL.log("I", "screen: reminders"); fillReminderTypes(); renderRemindersScreen(); FL.el("remindersScreen").hidden = false; }
 function closeReminders(){ FL.el("remindersScreen").hidden = true; }
 function fillReminderTypes(){
   var sel = FL.el("reminderForm").elements.type;
@@ -156,6 +156,7 @@ function deleteReminder(id){
 }
 
 function openGarage(){
+  FL.log && FL.log("I", "screen: garage");
   renderGarage();
   var d = FL.el("garageDialog");
   FL.openDialog(d);
@@ -226,6 +227,7 @@ function renderLogMeta(){
 }
 
 function openSettings(){
+  FL.log && FL.log("I", "screen: settings");
   FL.el("appVersion").textContent = FL.APP_VERSION;
   renderLogMeta();
   initTheme();

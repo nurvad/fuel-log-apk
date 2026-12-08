@@ -315,6 +315,26 @@ function bindEvents(){
   });
   on("btnUndo", "click", function(){ undoLast(); closeSettings(); });
   on("btnImport", "click", function(){ FL.el("fileImport").click(); });
+  on("btnImportCsv", "click", function(){ FL.el("fileImportCsv").click(); });
+  function readImportFile(file, done){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var text = String(reader.result || "");
+      if(text.indexOf("\ufffd") >= 0){
+        var alt = new FileReader();
+        alt.onload = function(){ done(String(alt.result || "")); };
+        alt.onerror = function(){ done(text); };
+        alt.readAsText(file, "windows-1251");
+        return;
+      }
+      done(text);
+    };
+    reader.onerror = function(){
+      FL.log && FL.log("E", "import: read failed");
+      FL.toast("Не удалось открыть файл");
+    };
+    reader.readAsText(file, "utf-8");
+  }
   on("btnShowLog", "click", function(){
     if(window.AndroidFiles && typeof window.AndroidFiles.getLog === "function"){
       var t = window.AndroidFiles.getLog();
@@ -385,6 +405,7 @@ function bindEvents(){
       FL.entries = [];
       FL.expenses = [];
       FL.reminders = [];
+      FL.log && FL.log("I", "reset: cleared " + total + " records, vehicle=" + FL.vehicle.id);
       commit();
       closeSettings();
       FL.toast("Все записи удалены");
@@ -401,18 +422,39 @@ function bindEvents(){
     var now = Date.now();
     if(window.__importGuard && now - window.__importGuard < 1500){ ev.target.value = ""; return; }
     window.__importGuard = now;
-    var reader = new FileReader();
-    reader.onload = function(){
-      try{ importTextFile(String(reader.result)); }catch(err){ FL.toast("Не получилось прочитать файл — нужен JSON из этого приложения"); }
+    readImportFile(file, function(text){
+      try{ importAnyText(String(text)); }
+      catch(err){
+        FL.log && FL.log("W", "import: failed " + (err && err.message ? err.message : err));
+        FL.toast("Не получилось прочитать файл — нужен JSON или CSV");
+      }
       ev.target.value = "";
-    };
-    reader.readAsText(file, "utf-8");
+    });
+  });
+  on("fileImportCsv", "change", function(ev){
+    var file = ev.target.files && ev.target.files[0];
+    if(!file) return;
+    var now = Date.now();
+    if(window.__importGuard && now - window.__importGuard < 1500){ ev.target.value = ""; return; }
+    window.__importGuard = now;
+    readImportFile(file, function(text){
+      try{ importCsvText(String(text)); }
+      catch(err){
+        FL.log && FL.log("W", "importCsv: failed " + (err && err.message ? err.message : err));
+        FL.toast("Не получилось прочитать CSV — проверьте колонки и разделитель");
+      }
+      ev.target.value = "";
+    });
   });
   window.__fuLogImportText = function(text){
     var now = Date.now();
     if(window.__importGuard && now - window.__importGuard < 1500){ FL.log && FL.log("D", "import: duplicate native import skipped"); return; }
     window.__importGuard = now;
-    try{ importTextFile(String(text)); }catch(err){ FL.toast("Не получилось прочитать файл — нужен JSON из этого приложения"); }
+    try{ importAnyText(String(text)); }
+    catch(err){
+      FL.log && FL.log("W", "import: native failed " + (err && err.message ? err.message : err));
+      FL.toast("Не получилось прочитать файл — нужен JSON или CSV");
+    }
   };
   var resizeTimer = null, lastW = 0;
   var onResize = function(){

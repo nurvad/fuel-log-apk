@@ -78,3 +78,105 @@ function importTextFile(text){
   markOnboarded();
   try{ FL.closeDialog(FL.el("onboardingDialog")); }catch(err){}
 }
+function splitCsvLine(line, delim){
+  var out = [], cur = "", quote = false;
+  for(var i = 0; i < line.length; i++){
+    var ch = line.charAt(i);
+    if(ch === '"'){
+      if(quote && line.charAt(i + 1) === '"'){ cur += '"'; i++; }
+      else quote = !quote;
+    }else if(ch === delim && !quote){
+      out.push(cur); cur = "";
+    }else{
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out.map(function(x){ return x.trim(); });
+}
+function csvNum(v){
+  if(v === null || v === undefined) return null;
+  var s = String(v).replace(/\u00a0/g, " ").replace(/\s+/g, "").replace(",", ".");
+  if(!s) return null;
+  var n = parseFloat(s);
+  return isFinite(n) ? n : null;
+}
+function csvDate(v){
+  var s = String(v || "").trim();
+  if(!s) return "";
+  var m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ]?(\d{2})?:?(\d{2})?/);
+  if(m) return m[1] + "-" + m[2] + "-" + m[3] + "T" + (m[4] || "09") + ":" + (m[5] || "00");
+  m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+  if(m){
+    var y = m[3].length === 2 ? "20" + m[3] : m[3];
+    return y + "-" + FL.pad2(+m[2]) + "-" + FL.pad2(+m[1]) + "T09:00";
+  }
+  return "";
+}
+function csvBool(v){
+  return /^(1|да|yes|true|полный|полная|\+)$/i.test(String(v || "").trim());
+}
+function csvColumnIndex(head){
+  var idx = {date:-1, odo:-1, vol:-1, fuel:-1, full:-1, cost:-1};
+  head.forEach(function(h, i){
+    var k = String(h).toLowerCase().replace(/[ё]/g, "е");
+    if(idx.date < 0 && /дата|date/.test(k)) idx.date = i;
+    else if(idx.odo < 0 && /пробег|odo|километр/.test(k)) idx.odo = i;
+    else if(idx.vol < 0 && /объем|литр|vol|количество/.test(k)) idx.vol = i;
+    else if(idx.fuel < 0 && /топлив|fuel|бензин|марка/.test(k)) idx.fuel = i;
+    else if(idx.full < 0 && /полн|full/.test(k)) idx.full = i;
+    else if(idx.cost < 0 && /сумм|стоим|цена|cost|руб|₽/.test(k)) idx.cost = i;
+  });
+  return idx;
+}
+function importCsvText(text){
+  var raw = String(text || "").replace(/^\ufeff/, "").trim();
+  if(!raw) throw new Error("empty");
+  var lines = raw.split(/\r?\n/).filter(function(l){ return l.trim(); });
+  if(!lines.length) throw new Error("empty");
+  var delim = [";", "\t", ","].map(function(d){
+    return {d: d, n: lines[0].split(d).length};
+  }).sort(function(a, b){ return b.n - a.n; })[0].d;
+  var rows = lines.map(function(l){ return splitCsvLine(l, delim); });
+  if(!rows.length) throw new Error("empty");
+  var idx = csvColumnIndex(rows[0]);
+  var hasHead = idx.date >= 0 && idx.vol >= 0;
+  if(hasHead) rows.shift();
+  if(!hasHead) idx = {date:0, odo:1, vol:2, fuel:3, full:4, cost:5};
+  var added = 0, skipped = 0;
+  rows.forEach(function(cells){
+    var vol = csvNum(cells[idx.vol]);
+    var date = csvDate(cells[idx.date]);
+    if(!(vol > 0) || !date){ skipped++; return; }
+    var e = FL.store.normalizeEntry({
+      vehicleId: FL.activeVehicleId,
+      date: date,
+      odo: idx.odo >= 0 ? csvNum(cells[idx.odo]) : null,
+      vol: vol,
+      fuel: idx.fuel >= 0 ? cells[idx.fuel] : "",
+      full: idx.full >= 0 ? csvBool(cells[idx.full]) : false,
+      cost: idx.cost >= 0 ? csvNum(cells[idx.cost]) : null,
+      photo: ""
+    });
+    if(!e){ skipped++; return; }
+    var dup = FL.entries.some(function(x){
+      return x.vehicleId === e.vehicleId && x.vol === e.vol && x.date === e.date && x.odo === e.odo;
+    });
+    if(dup){ skipped++; return; }
+    FL.entries.push(e);
+    added++;
+  });
+  commit();
+  var msg = "CSV: добавлено " + added + (skipped ? ", пропущено " + skipped : "");
+  FL.toast(msg);
+  FL.log && FL.log("I", "importCsv: added=" + added + " skipped=" + skipped + " delim='" + (delim === "\t" ? "tab" : delim) + "'");
+  return {added: added, skipped: skipped};
+}
+function importAnyText(text){
+  var raw = String(text || "").replace(/^\ufeff/, "").trim();
+  if(!raw) throw new Error("empty");
+  if(raw.charAt(0) === "{" || raw.charAt(0) === "[") return importTextFile(raw);
+  return importCsvText(raw);
+}
+FL.importCsvText = importCsvText;
+FL.importAnyText = importAnyText;

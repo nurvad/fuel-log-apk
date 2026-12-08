@@ -287,9 +287,41 @@ function renderDemoBanner(){
 
 /* ===== Стили главного экрана (2.0.1) ===== */
 function maxTankCap(){ return FL.analyze.maxTank ? FL.analyze.maxTank() : 60; }
+function segStats(a, segs){
+  var list = FL.store.activeList().slice().sort(function(x, y){ return FL.timeOf(x) - FL.timeOf(y); });
+  var vol = 0, dist = 0, cost = 0, costVol = 0, fills = 0;
+  segs.forEach(function(s){
+    vol += s.vol;
+    dist += s.dist;
+    var i0 = list.indexOf(s.from), i1 = list.indexOf(s.to);
+    for(var k = i0 + 1; i0 >= 0 && k <= i1; k++){
+      var e = list[k];
+      if(!e) break;
+      fills++;
+      if(e.cost !== null){ cost += e.cost; costVol += e.vol; }
+    }
+  });
+  return {
+    vol: vol, dist: dist, fills: fills,
+    l100: dist > 0 ? vol / dist * 100 : null,
+    ppl: costVol > 0 ? cost / costVol : null,
+    cost: cost > 0 ? cost : null,
+    perKm: (dist > 0 && cost > 0) ? cost / dist : null
+  };
+}
+function prevStats(a){
+  if(!a.ff.length) return null;
+  var segs = a.ff.slice(0, a.ff.length - 1);
+  if(!segs.length) return null;
+  return segStats(a, segs);
+}
+function curStats(a){
+  if(!a.ff.length) return null;
+  return segStats(a, [a.ff[a.ff.length - 1]]);
+}
 function stylePrev(a){
-  // «прошлый отрезок»: суммарный период делим на две равные половины
-  return a.avg !== null ? a.avg + (a.delta === null ? 0 : a.delta) : null;
+  var p = prevStats(a);
+  return p && p.l100 !== null ? p.l100 : null;
 }
 
 function esc(s){ return FL.esc(s); }
@@ -311,7 +343,7 @@ function renderGaugesStyle(a){
   var avgHtml = a.avg === null ? "—" : FL.fmt(a.avg, 2);
   var legend = "";
   if(a.avg !== null){
-    legend = "<div class='st-layers-legend'><span><s style='background:#6c7363'></s>прошлый " + FL.fmt(prev, 2) + "</span>" +
+    legend = "<div class='st-layers-legend'><span><s style='background:#6c7363'></s>прошлый " + (prev === null ? "—" : FL.fmt(prev, 2)) + "</span>" +
       "<span><s style='background:#e8c547'></s>текущий " + avgHtml + "</span></div>";
   }
   host.innerHTML =
@@ -377,16 +409,22 @@ function renderDiagnosticStyle(a){
   var avgHtml = a.avg === null ? "—" : FL.fmt(a.avg, 2);
   var prev = stylePrev(a);
   var growPct = (prev && a.avg !== null && prev > 0) ? (a.avg - prev) / prev * 100 : 0;
-  var warn = (a.avg !== null && prev !== null && growPct > 12) || (a.avg !== null && a.avg > 12.0);
+  var warn = a.avg !== null && ((prev !== null && growPct > 12) || a.avg > 12.0);
   var alerts = "";
   if(warn){
-    alerts += "<div class='st-alert warn'><div class='at'>Расход вырос на " + FL.fmt(Math.max(growPct, 15), 0) + "%</div>" +
-      "При том же пробеге и цене литра. Проверьте давление в шинах и воздушный фильтр — частые причины роста." +
+    alerts += "<div class='st-alert warn'><div class='at'>Расход вырос на " + FL.fmt(growPct > 0 ? growPct : 0, 0) + "%</div>" +
+      "Проверьте давление в шинах и воздушный фильтр — частые причины роста." +
       "<div class='af'>Сейчас " + avgHtml + " л/100км" + (prev !== null ? " · против " + FL.fmt(prev, 2) : "") + "</div></div>";
+  }else if(a.avg !== null){
+    alerts += "<div class='st-alert info'><div class='at'>Расход на уровне прошлого периода</div>" +
+      "Сейчас " + avgHtml + " л/100км" + (prev !== null ? " · прошлые отрезки " + FL.fmt(prev, 2) : "") + ".</div>";
   }
+  alerts += "<div class='st-alert info'><div class='at'>Короткие поездки и зимний прогрев</div>" +
+    "Дорога короче 5 км и долгий прогрев на месте поднимают средний расход на 1–3 л/100 км: двигатель не успевает выйти на рабочую температуру. Зимой это нормально." +
+    "<div class='af'>Совет: не грейте долго на месте, начинайте движение плавно.</div></div>";
   alerts += "<div class='st-alert info'><div class='at'>Цена литра " + (a.avgPrice === null ? "—" : FL.fmt(a.avgPrice, 2)) + " ₽/л</div>" +
     "Средний чек " + FL.fmt(Math.round(a.totalCost || 0), 0) + " ₽ за период." +
-    "<div class='af'>" + a.fills + " заправок с ценой</div></div>";
+    "<div class='af'>" + a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") + " с ценой</div></div>";
   host.innerHTML =
     "<section class='panel'>" +
       "<div class='hero-copy' style='padding:16px 18px'>" +
@@ -397,7 +435,7 @@ function renderDiagnosticStyle(a){
     "</section>" +
     "<div class='st-grid'>" +
       stTile("Пробег", a.totalDist === null || a.totalDist <= 0 ? "—" : FL.fmt(a.totalDist), "км", a.odoMin !== null ? FL.fmt(a.odoMin) + " → " + FL.fmt(a.odoMax) + " км" : "укажите пробег") +
-      stTile("Залито", a.fills ? FL.fmt(a.totalVol, 1) : "—", "л", a.fills ? a.fills + " заправок" : "пока пусто") +
+      stTile("Залито", a.fills ? FL.fmt(a.totalVol, 1) : "—", "л", a.fills ? a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") : "пока пусто") +
       stTile("Расходы", a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—", "₽", "чеков " + FL.analyze.countCosted()) +
       stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "средняя " + FL.fmt(a.avgPrice, 2) + " ₽/л") +
     "</div>";
@@ -405,40 +443,31 @@ function renderDiagnosticStyle(a){
 
 function renderCompareStyle(a){
   var host = FL.el("dashAlt");
-  var prev2 = {c: null, p: null, m: null, k: null, km: null};
-  // «позапрошлый» период нет в анализе — строим условно: первая половина записей, «прошлый» — вторая
-  var list = FL.store.activeList().slice().sort(function(x, y){ return FL.timeOf(x) - FL.timeOf(y); });
-  var half = Math.floor(list.length / 2);
-  var first = list.slice(0, half), second = list.slice(half);
-  function stats(arr){
-    var vol = 0, cost = 0, costVol = 0, dmin = null, dmax = null;
-    arr.forEach(function(e){
-      vol += e.vol; if(e.cost !== null){ cost += e.cost; costVol += e.vol; }
-      if(e.odo !== null){ if(dmin === null || e.odo < dmin) dmin = e.odo; if(dmax === null || e.odo > dmax) dmax = e.odo; }
-    });
-    var dist = (dmin !== null && dmax !== null) ? dmax - dmin : null;
-    return {c: dist > 0 ? vol / dist * 100 : null, p: costVol > 0 ? cost / costVol : null, m: cost, k: dist, km: dist > 0 ? cost / dist : null, fills: arr.length};
-  }
-  var segA = stats(first), segB = stats(second);
-  var fullA = a.avg !== null ? a.avg : (a.totalDist && a.totalDist > 0 ? segB.c : null);
+  var past = prevStats(a), now = curStats(a);
   function cmpRow(name, valA, valB, fmt2){
     var A = (valA === null || valA === undefined) ? "—" : (fmt2 ? fmt2(valA) : FL.fmt(valA, 2));
     var B = (valB === null || valB === undefined) ? "—" : (fmt2 ? fmt2(valB) : FL.fmt(valB, 2));
-    var d = (valA !== null && valB !== null) ? valB - valA : null;
+    var d = (valA !== null && valA !== undefined && valB !== null && valB !== undefined) ? valB - valA : null;
     var cls = d === null ? "" : (d >= 0 ? "st-delta-up" : "st-delta-down");
     var sym = d === null ? "" : (d >= 0 ? "▲ " : "▼ ");
-    return "<div class='st-cmp-row'><span>" + esc(name) + "</span><b>" + A + "</b><b>" + B + "</b><b class='" + cls + "'>" + sym + (d === null ? "" : (Math.abs(d) >= 1000 ? FL.fmt(Math.round(Math.abs(d)/1000)) + "к" : FL.fmt(Math.round(Math.abs(d)*100)/100))) + "</b></div>";
+    var txt = d === null ? "" : (Math.abs(d) >= 1000 ? FL.fmt(Math.round(Math.abs(d) / 1000)) + "к" : FL.fmt(Math.round(Math.abs(d) * 100) / 100, Math.abs(d) < 10 ? 2 : 0));
+    return "<div class='st-cmp-row'><span>" + esc(name) + "</span><b>" + A + "</b><b>" + B + "</b><b class='" + cls + "'>" + sym + txt + "</b></div>";
   }
-  var rows = cmpRow("Расход", segA.c, fullA) + cmpRow("Цена литра", segA.p, a.avgPrice) + cmpRow("Траты", segA.m, a.totalCost, function(v){ return FL.fmt(Math.round(v/1000)) + "к ₽"; }) + cmpRow("Пробег", segA.k, a.totalDist, function(v){ return FL.fmt(v) + " км"; }) + cmpRow("Цена км", segA.km, a.costPerKm);
+  var rows = cmpRow("Расход", past && past.l100, now && now.l100) +
+    cmpRow("Цена литра", past && past.ppl, now && now.ppl) +
+    cmpRow("Траты", past && past.cost, now && now.cost, function(v){ return FL.fmt(Math.round(v / 1000)) + "к ₽"; }) +
+    cmpRow("Пробег", past && past.dist, now && now.dist, function(v){ return FL.fmt(v) + " км"; }) +
+    cmpRow("Цена км", past && past.perKm, now && now.perKm);
+  var note = (past && now) ? "прошлые отрезки ↦ последний" : "нужно два отрезка полного бака";
   host.innerHTML =
     "<div class='panel'>" +
-      "<div class='panel-head'><h2>Сравнение периодов</h2><span class='aside-note'>первая ↦ вторая половина журнала</span></div>" +
+      "<div class='panel-head'><h2>Сравнение периодов</h2><span class='aside-note'>" + note + "</span></div>" +
       "<div class='st-cmp-head'><span>Показатель</span><b>ранее</b><b>сейчас</b><b>Δ</b></div>" +
       "<div class='st-cmp-rows'>" + rows + "</div>" +
       "</div>" +
     "<div class='st-grid'>" +
-      stTile("Записей сейчас", String(segB.fills), "", "в первой половине " + segA.fills) +
-      stTile("Средний расход", a.avg === null ? "—" : FL.fmt(a.avg, 2), "л/100", a.delta === null ? "" : (a.delta > 0 ? "▲ " : "▼ ") + FL.fmt(Math.abs(a.delta), 2) + " к прошлому") +
+      stTile("Заправок сейчас", String(now ? now.fills : 0), "", past ? "в прошлом периоде " + past.fills : "нет прошлого периода") +
+      stTile("Средний расход", a.avg === null ? "—" : FL.fmt(a.avg, 2), "л/100", "за всё время") +
       stTile("Средняя цена", a.avgPrice === null ? "—" : FL.fmt(a.avgPrice, 2), "₽/л", "по полным бакам") +
       stTile("Цена километра", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", "всего " + FL.fmt(a.totalCost ? Math.round(a.totalCost) : 0, 0) + " ₽") +
     "</div>";
@@ -448,12 +477,13 @@ function renderPanelStyle(a){
   var host = FL.el("dashAlt");
   var out = "";
   var prev = stylePrev(a);
+  var drift = (prev !== null && a.avg !== null) ? a.avg - prev : null;
   var pls = [];
   if(a.avg === null){
     pls.push({cls:"ok", title:"Нет данных о расходе", d:"Добавьте две заправки с пробегом — появится оценка."});
-  }else if(a.delta !== null && a.delta < 0){
-    pls.push({cls:"ok", title:"Расход в норме", d:"Сейчас " + FL.fmt(a.avg, 2) + " л/100км · ниже прошлого на " + FL.fmt(Math.abs(a.delta), 2)});
-  }else if(a.delta !== null && a.delta > 12 * 0.01 * prev){
+  }else if(drift !== null && drift < 0){
+    pls.push({cls:"ok", title:"Расход в норме", d:"Сейчас " + FL.fmt(a.avg, 2) + " л/100км · ниже прошлого на " + FL.fmt(Math.abs(drift), 2)});
+  }else if(drift !== null && drift > 12 * 0.01 * prev){
     pls.push({cls:"bad", title:"Расход растёт", d:"Сейчас " + FL.fmt(a.avg, 2) + " л/100км против " + FL.fmt(prev, 2)});
   }else{
     pls.push({cls:"warn", title:"Расход средний", d:"Сейчас " + FL.fmt(a.avg, 2) + " л/100км — следите"});
