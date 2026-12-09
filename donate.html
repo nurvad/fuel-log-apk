@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<title>Поддержать автора — Топливо</title>
+<style>
+  :root{--bg:#E9EBE4;--surface:#fff;--ink:#0F1410;--muted:#6d776e;--line:#d7ddd7;--accent:#146c4a;--accent-soft:#e3efe8;--amber:#F0A92A;--amber-soft:#fdf1d8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 16px calc(28px + env(safe-area-inset-bottom))}
+  h1{font-size:22px;margin:0 0 6px}
+  .lead{color:var(--muted);font-size:13.5px;margin:0 0 18px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  h2{font-size:15px;margin:0 0 10px}
+  .btn{display:flex;align-items:center;gap:11px;width:100%;text-align:left;text-decoration:none;border:1px solid var(--accent);background:var(--accent-soft);border-radius:12px;padding:11px 12px;color:var(--ink)}
+  .btn .mark{width:34px;height:34px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center;background:var(--surface);color:var(--accent);font-size:11px;font-weight:800}
+  .btn .txt{flex:1;min-width:0;line-height:1.3}
+  .btn .txt b{display:block;font-size:14px}
+  .btn .txt small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .btn .arr{color:var(--accent);font-size:16px}
+  .btn.alt{border-color:var(--line);background:var(--bg)}
+  .btn.alt .mark{background:var(--surface);color:var(--amber)}
+  .btn.alt .arr{color:var(--muted)}
+  dl{margin:0 0 10px;display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:13px}
+  dt{color:var(--muted)}
+  dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;word-break:break-all}
+  .copy{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:9px;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink);font-family:inherit}
+  .copy:hover{border-color:var(--amber)}
+  .copy.done{border-color:var(--accent);color:var(--accent)}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.45;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+  .sub{font-size:12px;color:var(--muted);margin:0 0 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Поддержать автора</h1>
+  <p class="lead">Приложение бесплатное. Поддержка добровольная и ничего не меняет в его работе.</p>
+
+  <div class="card">
+    <h2>Перевод через СБП</h2>
+    <a class="btn" href="https://c2c.cbrpay.ru/AS1I002SRCPG5SJ68O1RJTNCLVI5JCPR">
+      <span class="mark">СБП</span>
+      <span class="txt"><b>Открыть страницу перевода</b><small>Банк и сумму выбираете в приложении банка</small></span>
+      <span class="arr">→</span>
+    </a>
+  </div>
+
+  <div class="card">
+    <h2>Сбербанк — по номеру телефона</h2>
+    <p class="sub">+7 915 430-85-47 · Нестеров Кирилл Андреевич</p>
+    <a class="btn alt" href="https://www.sberbank.ru/ru/choise_bank?requisiteNumber=79154308547&amp;bankCode=100000000111">
+      <span class="mark">С</span>
+      <span class="txt"><b>Перевести в Сбербанке</b><small>Сумму задаёте перед подтверждением</small></span>
+      <span class="arr">→</span>
+    </a>
+  </div>
+
+  <div class="card">
+    <h2>По реквизитам</h2>
+    <p class="sub">Получатель: Нестеров Кирилл Андреевич</p>
+
+    <p class="sub"><b>Сбербанк</b></p>
+    <dl>
+      <dt>Счёт</dt><dd>40817810138255131957</dd>
+      <dt>БИК</dt><dd>044525225</dd>
+      <dt>Корсчёт</dt><dd>30101810400000000225</dd>
+      <dt>Банк</dt><dd>ПАО Сбербанк</dd>
+    </dl>
+    <button class="copy" type="button" data-copy="Нестеров Кирилл Андреевич, счёт 40817810138255131957, БИК 044525225, корсчёт 30101810400000000225, ПАО Сбербанк">Скопировать реквизиты</button>
+
+    <p class="sub" style="margin-top:14px"><b>Альфа-Банк</b></p>
+    <dl>
+      <dt>Счёт</dt><dd>40817810406450040612</dd>
+      <dt>БИК</dt><dd>044525593</dd>
+      <dt>Корсчёт</dt><dd>30101810200000000593</dd>
+      <dt>Банк</dt><dd>АО «Альфа-Банк»</dd>
+    </dl>
+    <button class="copy" type="button" data-copy="Нестеров Кирилл Андреевич, счёт 40817810406450040612, БИК 044525593, корсчёт 30101810200000000593, АО «Альфа-Банк»">Скопировать реквизиты</button>
+
+    <p class="sub" style="margin-top:14px"><b>Т-Банк</b></p>
+    <dl>
+      <dt>Счёт</dt><dd>40817810200132834071</dd>
+      <dt>БИК</dt><dd>044525974</dd>
+      <dt>Корсчёт</dt><dd>30101810145250000974</dd>
+      <dt>Банк</dt><dd>АО «ТБанк»</dd>
+    </dl>
+    <button class="copy" type="button" data-copy="Нестеров Кирилл Андреевич, счёт 40817810200132834071, БИК 044525974, корсчёт 30101810145250000974, АО «ТБанк»">Скопировать реквизиты</button>
+  </div>
+
+  <p class="note">Перевод идёт напрямую между вами и автором. Приложение не проводит платежи, не получает и не хранит данные карты. Поддержка добровольная.</p>
+</div>
+
+<script>
+document.addEventListener("click", function(ev){
+  var btn = ev.target.closest("[data-copy]");
+  if(!btn) return;
+  var text = btn.getAttribute("data-copy");
+  var done = function(){
+    btn.classList.add("done");
+    var old = btn.textContent;
+    btn.textContent = "Скопировано";
+    setTimeout(function(){ btn.classList.remove("done"); btn.textContent = old; }, 1800);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(text, done); });
+  }else{
+    fallback(text, done);
+  }
+});
+function fallback(text, done){
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  var ok = false;
+  try{ ok = document.execCommand("copy"); }catch(e){}
+  document.body.removeChild(ta);
+  if(ok) done();
+}
+</script>
+</body>
+</html>

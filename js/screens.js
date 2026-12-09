@@ -274,40 +274,10 @@ function renderStyleSelect(){
 }
 function closeSettings(){ FL.el("settingsScreen").hidden = true; }
 
-/* ---- Поддержка автора: шторка с СБП и реквизитами ---- */
-function donateBankText(b){
-  return "Получатель: " + FL.DONATE.recipient + "\n" +
-    "Счёт: " + b.account + "\n" +
-    "БИК: " + b.bik + "\n" +
-    "Корсчёт: " + b.corr + "\n" +
-    "Банк: " + b.bank;
-}
-function renderDonate(){
-  var host = FL.el("donateReqs");
-  if(!host) return;
-  var banks = (FL.DONATE && FL.DONATE.banks) || [];
-  host.innerHTML = banks.map(function(b, i){
-    return '<div class="donate-bank">' +
-      '<button class="donate-bank-btn" type="button" aria-expanded="false">' +
-        '<span class="dm">' + FL.esc(b.mark) + '</span>' +
-        '<span class="nm">' + FL.esc(b.name) + '<small>Перевод по реквизитам</small></span>' +
-        '<span class="chev">▼</span>' +
-      '</button>' +
-      '<div class="donate-req" hidden>' +
-        '<dl>' +
-          '<dt>Получатель</dt><dd>' + FL.esc(FL.DONATE.recipient) + '</dd>' +
-          '<dt>Счёт</dt><dd>' + FL.esc(b.account) + '</dd>' +
-          '<dt>БИК</dt><dd>' + FL.esc(b.bik) + '</dd>' +
-          '<dt>Корсчёт</dt><dd>' + FL.esc(b.corr) + '</dd>' +
-          '<dt>Банк</dt><dd>' + FL.esc(b.bank) + '</dd>' +
-        '</dl>' +
-        '<button class="donate-copy" type="button" data-copy="' + i + '">Скопировать реквизиты</button>' +
-      '</div>' +
-    '</div>';
-  }).join("");
-}
+/* ---- Поддержка автора: СБП в приложении, остальные способы — на странице проекта ---- */
 function openDonate(){
-  renderDonate();
+  var more = FL.el("donateMore");
+  if(more) more.hidden = !(FL.DONATE && FL.DONATE.moreUrl);
   FL.log && FL.log("I", "screen: donate");
   var d = FL.el("donateDialog");
   FL.openDialog(d);
@@ -322,7 +292,7 @@ function openDonateUrl(url){
   try{ window.open(url, "_blank"); }catch(err){}
 }
 function openDonateSbp(){ openDonateUrl(FL.DONATE && FL.DONATE.sbp); }
-function openDonateSber(){ openDonateUrl(FL.DONATE && FL.DONATE.sbpSber); }
+function openDonateMore(){ openDonateUrl(FL.DONATE && FL.DONATE.moreUrl); }
 function openEdit(id){
   var e = null;
   FL.entries.forEach(function(x){ if(x.id === id) e = x; });

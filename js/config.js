@@ -7,19 +7,10 @@ FL.LS_KEY = "fuel-log.v2";
 FL.DEFAULT_VEHICLE_ID = "v1";
 FL.ADMIN_EMAIL = "nurv_ad@mail.ru";
 
-/* ---- Поддержка автора: СБП-ссылка и реквизиты ---- */
+/* ---- Поддержка автора: только СБП-ссылка. Остальные способы — на странице проекта ---- */
 FL.DONATE = {
   sbp: "https://c2c.cbrpay.ru/AS1I002SRCPG5SJ68O1RJTNCLVI5JCPR",
-  sbpSber: "https://www.sberbank.ru/ru/choise_bank?requisiteNumber=79154308547&bankCode=100000000111",
-  recipient: "Нестеров Кирилл Андреевич",
-  banks: [
-    { id:"sber",  name:"Сбербанк",   mark:"С", account:"40817810138255131957",
-      bik:"044525225", corr:"30101810400000000225", bank:"ПАО Сбербанк" },
-    { id:"alfa",  name:"Альфа-Банк", mark:"А", account:"40817810406450040612",
-      bik:"044525593", corr:"30101810200000000593", bank:"АО «Альфа-Банк»" },
-    { id:"tbank", name:"Т-Банк",     mark:"Т", account:"40817810200132834071",
-      bik:"044525974", corr:"30101810145250000974", bank:"АО «ТБанк»" }
-  ]
+  moreUrl: ""
 };
 
 FL.FUELS = [
