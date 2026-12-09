@@ -139,18 +139,27 @@ function bindGaugeClick(host){
     if(FL.animateGauge) FL.animateGauge();
   });
 }
-function renderGauge(avg, shown){
+/* baseAvg — фиксированная шкала (целевой расход основного вида, чтобы при
+   анимации не прыгала), shown1/shown2 — положения стрелок. */
+/* primary — расход основного вида (большая янтарная стрелка),
+   secondary — второго вида (меньшая синяя стрелка); одна общая шкала. */
+function renderGauge(primary, secondary){
   var host = FL.el("gauge");
   if(!host) return;
   var W = 300, H = 172, cx = 150, cy = 148, R = 108;
+  var s1 = (typeof primary === "number" && isFinite(primary)) ? primary : null;
+  var s2 = (typeof secondary === "number" && isFinite(secondary)) ? secondary : null;
+  var refs = [];
+  if(s1 !== null) refs.push(s1);
+  if(s2 !== null) refs.push(s2);
   var MIN = 4, MAX = 16;
-  if(avg !== null && isFinite(avg)){
-    var pad = Math.max(2, avg * 0.3);
-    MIN = Math.max(0, Math.floor((avg - pad) / 2) * 2);
-    MAX = Math.ceil((avg + pad) / 2) * 2;
+  if(refs.length){
+    var lo = Math.min.apply(null, refs), hi = Math.max.apply(null, refs);
+    var pad = Math.max(2, hi * 0.3);
+    MIN = Math.max(0, Math.floor((lo - pad) / 2) * 2);
+    MAX = Math.ceil((hi + pad) / 2) * 2;
     if(MAX - MIN < 4) MAX = MIN + 4;
   }
-  var live = (typeof shown === "number" && isFinite(shown)) ? shown : avg;
   var step = Math.max(2, Math.ceil((MAX - MIN) / 10) * 2);
   var ang = function(v){
     var c = Math.min(Math.max(v, MIN), MAX);
@@ -162,18 +171,28 @@ function renderGauge(avg, shown){
     var large = (b - a) > Math.PI ? 1 : 0;
     return "M" + r1(p1[0]) + " " + r1(p1[1]) + " A" + r + " " + r + " 0 " + large + " 1 " + r1(p2[0]) + " " + r1(p2[1]);
   };
-  var label = avg === null ? "Расход ещё не рассчитан"
-    : "Средний расход " + FL.fmt(avg, 1) + " литра на 100 километров";
+  var label = (s1 === null)
+    ? "Расход ещё не рассчитан"
+    : "Средний расход " + FL.fmt(s1, 1) + " литра на 100 километров" + (s2 !== null ? ", газа " + FL.fmt(s2, 1) : "");
   var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + label + '">';
   s += '<path d="' + arc(Math.PI, 2 * Math.PI, R) + '" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="13" stroke-linecap="round"/>';
-  if(live !== null && isFinite(live)){
-    var a = ang(live);
-    s += '<path d="' + arc(Math.PI, a, R) + '" fill="none" stroke="#f0a92a" stroke-width="13" stroke-linecap="round"/>';
-    var n = pt(a, R - 26);
-    s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + r1(n[0]) + '" y2="' + r1(n[1]) + '" stroke="#f0a92a" stroke-width="2.4" stroke-linecap="round"/>';
-    s += '<circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="#f0a92a"/>';
-    s += '<circle cx="' + cx + '" cy="' + cy + '" r="2" fill="#0f1410"/>';
+
+  function needle(v, color, radius, width){
+    var a = ang(v);
+    var n = pt(a, radius);
+    return '<path d="' + arc(Math.PI, a, R) + '" fill="none" stroke="' + color + '" stroke-width="' + width + '" stroke-linecap="round"/>' +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + r1(n[0]) + '" y2="' + r1(n[1]) + '" stroke="' + color + '" stroke-width="' + width + '" stroke-linecap="round"/>';
   }
+  if(s1 !== null){
+    s += needle(s1, "#f0a92a", R - 26, 3);
+  }
+  if(s2 !== null){
+    // второй вид — меньшая (короче) стрелка, другой цвет
+    s += needle(s2, "#4aa3df", R - 38, 2.2);
+  }
+  s += '<circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="#f0a92a"/>';
+  s += '<circle cx="' + cx + '" cy="' + cy + '" r="2" fill="#0f1410"/>';
+
   for(var v = MIN; v <= MAX + 1e-6; v += step){
     var ta = ang(v);
     var t1 = pt(ta, R + 3), t2 = pt(ta, R + 11), tl = pt(ta, R + 25);

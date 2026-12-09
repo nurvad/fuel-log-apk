@@ -108,7 +108,7 @@ function stTile(l, v, u, sub){
 function renderBucketsStyle(a){
   var host = FL.el("dashAlt");
   var cap = maxTankCap();
-  var litres = a.totalEq || 0;
+  var litres = a.totalLitres || a.totalVol || 0;
   var money = Math.round(a.totalCost || 0);
   var full = Math.floor(litres / cap), rem = litres - full * cap;
   var tanks = [];
@@ -120,12 +120,13 @@ function renderBucketsStyle(a){
     var cls = w > 0.9 ? "on" : (w > 0 ? "p" : "");
     return "<i class='" + cls + "' title='Бак " + (idx + 1) + " · " + FL.fmt(w * cap, 1) + " л'></i>";
   }).join("");
-  var avgHtml = a.avg === null ? "—" : FL.fmt(a.avg, 2);
+  var primary = a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
+  var avgHtml = primary && primary.avg !== null ? FL.fmt(primary.avg, 2) : "—";
   host.innerHTML =
     "<section class='panel'>" +
       "<div class='hero-copy' style='padding:16px 18px'>" +
         "<div class='eyebrow'>Сожжено за период</div>" +
-        "<div class='st-big'>" + FL.fmt(litres / cap, 1) + " <small>бака · " + FL.fmt(a.totalLitres || a.totalVol || 0, 1) + " л</small></div>" +
+        "<div class='st-big'>" + FL.fmt(litres / cap, 1) + " <small>бака · " + FL.fmt(litres, 1) + " л</small></div>" +
         "<span class='st-pill'>≈ " + FL.fmt(money, 0) + " ₽</span>" +
         "<div class='st-tanks'>" + barRows + "</div>" +
         "<div class='hero-meta'><span id='methodNote3'>Бак " + FL.fmt(cap, 0) + " л · средний расход " + avgHtml + " л/100 км</span></div>" +
@@ -134,7 +135,7 @@ function renderBucketsStyle(a){
     "<div class='st-grid'>" +
       stTile("Полных баков", String(full), "", rem > 0.05 ? "и ещё " + FL.fmt(rem, 1) + " л" : "ровно по баку") +
       stTile("Дорога до дачи", "≈ " + FL.fmt(cap, 0) + " л", "", "1 бак · ≈ " + FL.fmt(Math.round(cap * (a.avgPrice || 0)), 0) + " ₽") +
-      stTile("До работы и обратно", "≈ " + FL.fmt(Math.max(3.4, (a.avg || 0) / 100 * 40), 1), "л", "на день") +
+      stTile("До работы и обратно", "≈ " + FL.fmt(Math.max(3.4, (primary ? primary.avg : 0) / 100 * 40), 1), "л", "на день") +
       stTile("Стоимость", FL.fmt(money, 0), "₽", "за " + a.fills + " " + FL.plural(a.fills, "заправку", "заправки", "заправок")) +
     "</div>" + basisNoteHtml();
 }

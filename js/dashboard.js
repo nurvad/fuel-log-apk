@@ -19,8 +19,7 @@ function emptyJournal(a){
 function basisNote(){
   var note = "Расход и ₽/км — по полным отрезкам; пробег, литры, траты и цена — по всем заправкам.";
   if(FL.vehicle && FL.vehicle.fuel2){
-    note += " Второе топливо (" + FL.vehicle.fuel2 + ") приведено к " + FL.vehicle.fuel +
-      " с коэффициентом " + FL.fmt(FL.analyze.fuelRatio(), 2) + ".";
+    note += " Второе топливо (" + FL.vehicle.fuel2 + ") учитывается отдельно.";
   }
   return note;
 }
@@ -41,7 +40,11 @@ function renderTank(a){
   var line2 = FL.el("tankLine2");
   if(!est){ line.hidden = true; if(line2) line2.hidden = true; return; }
   line.hidden = false;
-  FL.el("tankNow").innerHTML = "В баке ≈ <b>" + FL.fmt(est.level, 1) + " л</b>";
+  var fuelMeta = [];
+  if(est.fuel) fuelMeta.push(est.fuel);
+  if(est.fuel2) fuelMeta.push(est.fuel2);
+  var who = fuelMeta.length ? " (" + fuelMeta.join(" + ") + ")" : "";
+  FL.el("tankNow").innerHTML = "В баке ≈ <b>" + FL.fmt(est.level, 1) + " л</b>" + who;
   if(est.range !== null && est.level > 1){
     FL.el("tankRange").textContent = "хватит на ~" + FL.fmt(Math.round(est.range / 10) * 10) + " км";
   }else{
@@ -52,10 +55,10 @@ function renderTank(a){
   var title = "Бак " + FL.fmt(FL.vehicle.tank, 0) + " л по паспорту, до " + FL.fmt(est.cap, 0) + " л под пробку.";
   if(est.cap2 > 0 && line2){
     line2.hidden = false;
-    if(FL.el("tankNow2")) FL.el("tankNow2").innerHTML = "Газ ≈ <b>" + FL.fmt(est.level2, 1) + " л</b>";
+    if(FL.el("tankNow2")) FL.el("tankNow2").innerHTML = (est.fuel2 || "Газ") + " ≈ <b>" + FL.fmt(est.level2, 1) + " л</b>";
     if(FL.el("tankFill2")) FL.el("tankFill2").style.width = Math.max(1.5, Math.min(100, est.pct2)).toFixed(1) + "%";
     if(FL.el("tankMark2")) FL.el("tankMark2").style.left = Math.min(98, Math.max(2, (FL.num(FL.vehicle.tank2) || 0) / est.cap2 * 100)).toFixed(1) + "%";
-    title += " Газ " + FL.fmt(FL.vehicle.tank2, 0) + " л, до " + FL.fmt(est.cap2, 0) + " л.";
+    title += " " + (est.fuel2 || "Газ") + " " + FL.fmt(FL.vehicle.tank2, 0) + " л.";
   }else if(line2){
     line2.hidden = true;
   }
@@ -63,23 +66,25 @@ function renderTank(a){
 }
 function renderKpis(a){
   FL.lastAnalyze = a;
-  FL.el("kpiConsumption").textContent = a.avg === null ? "—" : FL.fmt(a.avg, 2);
-  var method = a.avg === null ? "нужно минимум две заправки с пробегом" : (a.method === "full" ? "по полным отрезкам" : "по всем отрезкам (нет двух полных баков)");
-  if(FL.vehicle && FL.vehicle.fuel2 && a.avg !== null){
-    method += " · " + FL.vehicle.fuel2 + " ×" + FL.fmt(a.ratio, 2);
-  }
+  var primary = a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
+  var secondary = a.byFuel && a.byFuel[1] ? a.byFuel[1] : null;
+  var avg = primary && primary.avg !== null ? primary.avg : null;
+  FL.el("kpiConsumption").textContent = avg === null ? "—" : FL.fmt(avg, 2);
+  var method = avg === null ? "нужно минимум две заправки с пробегом"
+    : (a.byFuel.length <= 1 ? (primary.method === "full" ? "по полным отрезкам" : "по всем отрезкам (нет двух полных баков)")
+       : "бензин и газ — по своим полным отрезкам");
   FL.el("methodNote").textContent = method;
 
   var dEl = FL.el("consumptionDelta");
   dEl.className = "pill";
-  if(a.delta === null){
-    dEl.textContent = a.ff.length ? "первый замер" : "нет данных";
-  }else if(a.delta <= 0){
+  if(primary.delta === null){
+    dEl.textContent = primary.ff.length ? "первый замер" : "нет данных";
+  }else if(primary.delta <= 0){
     dEl.className = "pill down";
-    dEl.textContent = "▼ " + FL.fmt(Math.abs(a.delta), 2) + " к прошлому отрезку";
+    dEl.textContent = "▼ " + FL.fmt(Math.abs(primary.delta), 2) + " к прошлому отрезку";
   }else{
     dEl.className = "pill up";
-    dEl.textContent = "▲ " + FL.fmt(a.delta, 2) + " к прошлому отрезку";
+    dEl.textContent = "▲ " + FL.fmt(primary.delta, 2) + " к прошлому отрезку";
   }
 
   FL.el("kpiDistance").textContent = a.totalDist === null || a.totalDist <= 0 ? "—" : FL.fmt(a.totalDist);
@@ -89,9 +94,7 @@ function renderKpis(a){
 
   FL.el("kpiVolume").textContent = a.fills ? FL.fmt(a.totalLitres, 1) : "—";
   var fillsText = a.fills ? a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") : "пока пусто";
-  if(a.fills && a.totalVol2 > 0){
-    fillsText += " · " + FL.vehicle.fuel2 + " " + FL.fmt(a.totalVol2, 1) + " л";
-  }
+  if(secondary) fillsText += " · " + secondary.label + " " + FL.fmt(secondary.totalVol, 1) + " л";
   FL.el("kpiFills").textContent = fillsText;
 
   FL.el("kpiCost").textContent = a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—";
@@ -104,31 +107,37 @@ function renderKpis(a){
   var bn = FL.el("basisNote");
   if(bn) bn.textContent = basisNote();
 
-  FL.charts.renderGauge(a.avg);
+  FL.charts.renderGauge(avg, secondary ? secondary.avg : null);
 }
 var _gaugeAnim = null;
-function paintGaugeValue(a, v){
-  if(FL.el("kpiConsumption")) FL.el("kpiConsumption").textContent = FL.fmt(v, 2);
-  if(FL.el("kpiPerKm")) FL.el("kpiPerKm").textContent = a.avgPrice === null ? "—" : FL.fmt(a.avgPrice * v / 100, 2);
-  FL.charts.renderGauge(a.avg, v);
+function paintGaugeValue(a, v1, v2){
+  var primary = a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
+  if(FL.el("kpiConsumption")) FL.el("kpiConsumption").textContent = FL.fmt(v1, 2);
+  if(FL.el("kpiPerKm") && primary && primary.avgPrice !== null){
+    FL.el("kpiPerKm").textContent = FL.fmt((a.avgPrice !== null ? a.avgPrice : primary.avgPrice) * v1 / 100, 2);
+  }
+  FL.charts.renderGauge(v1, v2);
 }
 function animateGauge(){
   var a = FL.lastAnalyze;
-  if(!a || a.avg === null || !isFinite(a.avg)) return;
+  var primary = a && a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
+  var secondary = a && a.byFuel && a.byFuel[1] ? a.byFuel[1] : null;
+  if(!a || !primary || primary.avg === null || !isFinite(primary.avg)) return;
   if(_gaugeAnim) _gaugeAnim();
   var now = function(){ return (window.performance && performance.now) ? performance.now() : Date.now(); };
-  var start = now(), timer = 0, stopped = false, to = a.avg;
+  var start = now(), timer = 0, stopped = false;
+  var to1 = primary.avg, to2 = secondary ? secondary.avg : null;
   var step = function(){
     if(stopped) return;
     var p = Math.min(1, (now() - start) / 900);
     var e = 1 - Math.pow(1 - p, 3);
-    paintGaugeValue(a, to * e);
+    paintGaugeValue(a, to1 * e, to2 !== null ? to2 * e : null);
     if(p < 1){
       timer = setTimeout(step, 16);
     }else{
       stopped = true;
-      paintGaugeValue(a, to);
-      FL.log && FL.log("I", "gauge: animate -> " + FL.fmt(to, 2));
+      paintGaugeValue(a, to1, to2);
+      FL.log && FL.log("I", "gauge: animate -> " + FL.fmt(to1, 2) + (to2 !== null ? " / " + FL.fmt(to2, 2) : ""));
     }
   };
   _gaugeAnim = function(){ stopped = true; clearTimeout(timer); };

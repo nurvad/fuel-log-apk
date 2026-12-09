@@ -169,7 +169,7 @@ function vehicleFuelsLine(v){
   var cap1 = (FL.num(v.tank) || 0) + (FL.num(v.extra) || 0);
   var text = FL.esc(v.fuel || "АИ-95") + " · бак " + FL.fmt(cap1, 0) + " л";
   if(v.fuel2){
-    var cap2 = (FL.num(v.tank2) || 0) + (FL.num(v.extra2) || 0);
+    var cap2 = FL.num(v.tank2) || 0;
     text += " + " + FL.esc(v.fuel2) + " " + FL.fmt(cap2, 0) + " л";
   }
   return text;
@@ -199,7 +199,7 @@ function setActiveVehicle(id){
 }
 function openVehicle(id){
   FL.editingVehicleId = id && FL.store.getVehicleById(id) ? id : null;
-  var v = FL.editingVehicleId ? FL.store.getVehicleById(FL.editingVehicleId) : {name:"", model:"", tank:60, extra:8, tank2:0, extra2:0, fuel:"АИ-95", fuel2:"", ratio:1};
+  var v = FL.editingVehicleId ? FL.store.getVehicleById(FL.editingVehicleId) : {name:"", model:"", tank:60, extra:8, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
   var f = FL.el("vehicleForm");
   FL.el("vehicleTitle").textContent = FL.editingVehicleId ? "Изменить авто" : "Новое авто";
   f.elements.name.value = v.name || "";
@@ -209,7 +209,6 @@ function openVehicle(id){
   if(f.elements.fuel) f.elements.fuel.value = v.fuel || "АИ-95";
   if(f.elements.fuel2) f.elements.fuel2.value = v.fuel2 || "";
   if(f.elements.tank2) f.elements.tank2.value = v.tank2 || 0;
-  if(f.elements.extra2) f.elements.extra2.value = v.extra2 || 0;
   if(f.elements.ratio) f.elements.ratio.value = v.ratio || 1;
   updateVehicleNote();
   var d = FL.el("vehicleDialog");
@@ -222,11 +221,10 @@ function updateVehicleNote(){
   var fuel = f.elements.fuel ? f.elements.fuel.value : "АИ-95";
   var fuel2 = f.elements.fuel2 ? f.elements.fuel2.value : "";
   var tank2 = FL.num(f.elements.tank2 ? f.elements.tank2.value : 0) || 0;
-  var extra2 = FL.num(f.elements.extra2 ? f.elements.extra2.value : 0) || 0;
   var ratio = FL.num(f.elements.ratio ? f.elements.ratio.value : 1) || 1;
   var text = "Основное топливо: до " + FL.fmt(tank + extra, 0) + " л под пробку.";
   if(fuel2){
-    text += " " + fuel2 + ": до " + FL.fmt(tank2 + extra2, 0) + " л, 1 л = " +
+    text += " " + fuel2 + ": до " + FL.fmt(tank2, 0) + " л, 1 л = " +
       FL.fmt(ratio, 2) + " л " + fuel + ".";
   }else{
     text += " Второе топливо не выбрано — поля ниже не учитываются.";

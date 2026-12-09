@@ -287,7 +287,6 @@ function bindEvents(){
     var tank = FL.num(f.elements.tank.value);
     var extra = FL.num(f.elements.extra.value);
     var tank2 = FL.num(f.elements.tank2.value);
-    var extra2 = FL.num(f.elements.extra2.value);
     var ratio = FL.num(f.elements.ratio.value);
     var fuel = FL.store.normalizeFuel(f.elements.fuel.value) || "АИ-95";
     var fuel2 = FL.store.normalizeFuel(f.elements.fuel2.value);
@@ -298,7 +297,6 @@ function bindEvents(){
       tank: tank !== null && tank > 0 ? tank : 60,
       extra: extra !== null && extra >= 0 ? extra : 0,
       tank2: fuel2 && tank2 !== null && tank2 > 0 ? tank2 : 0,
-      extra2: fuel2 && extra2 !== null && extra2 >= 0 ? extra2 : 0,
       fuel: fuel,
       fuel2: fuel2,
       ratio: FL.store.normalizeRatio(ratio)
@@ -310,12 +308,11 @@ function bindEvents(){
       v.tank = data.tank;
       v.extra = data.extra;
       v.tank2 = data.tank2;
-      v.extra2 = data.extra2;
       v.fuel = data.fuel;
       v.fuel2 = data.fuel2;
       v.ratio = data.ratio;
     }else{
-      var nv = FL.store.normalizeVehicle({id:"v" + Date.now().toString(36) + Math.random().toString(36).slice(2,4), name:data.name, model:data.model, tank:data.tank, extra:data.extra, tank2:data.tank2, extra2:data.extra2, fuel:data.fuel, fuel2:data.fuel2, ratio:data.ratio});
+      var nv = FL.store.normalizeVehicle({id:"v" + Date.now().toString(36) + Math.random().toString(36).slice(2,4), name:data.name, model:data.model, tank:data.tank, extra:data.extra, tank2:data.tank2, fuel:data.fuel, fuel2:data.fuel2, ratio:data.ratio});
       FL.vehicles.push(nv);
       FL.activeVehicleId = nv.id;
     }

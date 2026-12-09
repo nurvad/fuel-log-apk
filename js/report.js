@@ -133,7 +133,7 @@ function buildReportHtml(period){
     "<div class=\"kpi\">₽/км<b>" + (perKm === null ? "—" : FL.fmt(perKm, 2)) + "</b><small>по полным отрезкам</small></div>" +
     "</div>" +
     "<div class=\"muted\" style=\"margin-top:8px\">Расход и ₽/км — по отрезкам «полный бак → полный бак». Пробег, литры, траты и цена литра — по всем заправкам периода." +
-    (FL.vehicle && FL.vehicle.fuel2 ? " Второе топливо (" + FL.esc(FL.vehicle.fuel2) + ") приведено к " + FL.esc(FL.vehicle.fuel) + " с коэффициентом " + FL.fmt(FL.analyze.fuelRatio(), 2) + "." : "") + "</div>" +
+    (FL.vehicle && FL.vehicle.fuel2 ? " Второе топливо (" + FL.esc(FL.vehicle.fuel2) + ") учитывается отдельно." : "") + "</div>" +
     "<h2>Заправки</h2>" +
     (list.length ? "<table><thead><tr><th>Дата</th><th>Пробег</th><th>Литры</th><th>Топливо</th><th>Бак</th><th>₽/л</th><th>Сумма</th></tr></thead><tbody>" + rows + "</tbody></table>" : "<div class=\"muted\">Нет заправок за период.</div>") +
     "<h2>Прочие расходы</h2>" +

@@ -8,7 +8,7 @@ FL.expenses = [];
 FL.reminders = [];
 FL.vehicles = [];
 FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
-FL.vehicle = {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8, tank2:0, extra2:0, fuel:"АИ-95", fuel2:"", ratio:1};
+FL.vehicle = {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
 FL.editingVehicleId = null;
 FL.storageOk = true;
 
@@ -93,7 +93,7 @@ function readLegacy(){
 }
 
 function defaultVehicle(){
-  return {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8, tank2:0, extra2:0, fuel:"АИ-95", fuel2:"", ratio:1};
+  return {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
 }
 /* Метка топлива из файла/формы: только известные значения, старые алиасы — по таблице. */
 function normalizeFuel(v){
@@ -111,7 +111,7 @@ function normalizeVehicle(v){
   var base = defaultVehicle();
   if(!v || typeof v !== "object") return base;
   var tank = FL.num(v.tank), extra = FL.num(v.extra);
-  var tank2 = FL.num(v.tank2), extra2 = FL.num(v.extra2);
+  var tank2 = FL.num(v.tank2);
   var fuel = normalizeFuel(v.fuel) || base.fuel;
   var fuel2 = normalizeFuel(v.fuel2);
   if(fuel2 === fuel) fuel2 = "";
@@ -122,7 +122,6 @@ function normalizeVehicle(v){
     tank: tank !== null && tank > 0 ? tank : base.tank,
     extra: extra !== null && extra >= 0 ? extra : base.extra,
     tank2: tank2 !== null && tank2 >= 0 ? tank2 : 0,
-    extra2: extra2 !== null && extra2 >= 0 ? extra2 : 0,
     fuel: fuel,
     fuel2: fuel2,
     ratio: normalizeRatio(v.ratio)

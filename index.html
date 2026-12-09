@@ -370,12 +370,9 @@
       <label>Бак по паспорту, л<input type="number" name="tank" min="10" max="300" step="0.5"></label>
       <label>После отсечки, л<input type="number" name="extra" min="0" max="60" step="0.5"></label>
     </div>
-    <div class="two">
-      <label>Бак второго топлива, л<input type="number" name="tank2" min="0" max="300" step="0.5" value="0"></label>
-      <label>После отсечки 2, л<input type="number" name="extra2" min="0" max="60" step="0.5" value="0"></label>
-    </div>
+    <label>Бак второго топлива, л<input type="number" name="tank2" min="0" max="300" step="0.5" value="0"></label>
     <label>Коэффициент: 1 л второго = K л основного
-      <input type="number" name="ratio" min="0.3" max="3" step="0.05" value="1">
+      <input type="number" name="ratio" inputmode="decimal" min="0.3" max="3" step="0.05" value="1">
     </label>
     <p class="dialog-note" id="vehicleNote">Основное топливо: до 68 л под пробку.</p>
     <div class="dialog-actions">
