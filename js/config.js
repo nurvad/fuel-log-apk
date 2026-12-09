@@ -9,7 +9,7 @@ FL.ADMIN_EMAIL = "nurv_ad@mail.ru";
 
 /* ---- Поддержка автора: все способы перевода — на странице проекта ---- */
 FL.DONATE = {
-  pageUrl: "",
+  payUrl: "https://www.sberbank.ru/ru/choise_bank?requisiteNumber=79154308547&bankCode=100000000111",
   sbp: "https://c2c.cbrpay.ru/AS1I002SRCPG5SJ68O1RJTNCLVI5JCPR"
 };
 
@@ -58,8 +58,15 @@ FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-G100", "ДТ"
 
 FL.ANOMALY = { marginPct: 25, minL100: 10 };
 
-FL.APP_VERSION = "2.0.14";
+FL.APP_VERSION = "2.0.15";
 FL.CHANGELOG = [
+  {
+    version: "2.0.15",
+    date: "2026-12-09",
+    items: [
+      "Кнопка поддержки проекта открывает перевод по номеру телефона в Сбербанке"
+    ]
+  },
   {
     version: "2.0.14",
     date: "2026-12-09",

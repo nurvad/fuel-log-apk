@@ -290,7 +290,7 @@ function openDonateUrl(url){
   try{ window.open(url, "_blank"); }catch(err){}
 }
 function openDonatePay(){
-  var url = (FL.DONATE && (FL.DONATE.pageUrl || FL.DONATE.sbp)) || "";
+  var url = (FL.DONATE && (FL.DONATE.payUrl || FL.DONATE.sbp)) || "";
   if(!url){ FL.toast("Способы перевода пока не настроены"); return; }
   openDonateUrl(url);
 }
