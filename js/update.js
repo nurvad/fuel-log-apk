@@ -3,6 +3,19 @@
 
 window.FL = window.FL || {};
 
+/* APK скачивается по ссылке из version.txt. Файл лежит в публичном репозитории,
+   поэтому ссылку проверяем: только https и только хост GitHub. Иначе подменённый
+   version.txt (или MITM) отправил бы установщик на чужой сервер. */
+var UPDATE_HOSTS = ["github.com", "objects.githubusercontent.com", "raw.githubusercontent.com"];
+function safeUpdateUrl(url){
+  var u = String(url == null ? "" : url).trim();
+  var m = u.match(/^https:\/\/([^\/?#]+)(?:[\/?#]|$)/i);
+  if(!m) return "";
+  var host = m[1].toLowerCase().replace(/:\d+$/, "");
+  for(var i = 0; i < UPDATE_HOSTS.length; i++){ if(host === UPDATE_HOSTS[i]) return u; }
+  return "";
+}
+
 function showUpdateDialog(latest, apkUrl){
   FL.el("updateInstall").dataset.url = apkUrl;
   var t = FL.el("updateTitle");
@@ -41,7 +54,13 @@ function runUpdateCheck(opts){
         else{ done("У вас последняя версия " + FL.APP_VERSION); }
         return;
       }
-      showUpdateDialog(latest, apkUrl);
+      var safeUrl = safeUpdateUrl(apkUrl);
+      if(!safeUrl){
+        FL.log && FL.log("E", "checkUpdate: refused apk url '" + apkUrl + "'");
+        fail("Ссылка на обновление ведёт не на GitHub — обновление отменено");
+        return;
+      }
+      showUpdateDialog(latest, safeUrl);
       if(btn) btn.disabled = false;
     }catch(e){
       FL.log && FL.log("E", "checkUpdate-finish: " + e);
@@ -95,8 +114,8 @@ function scheduleStartupUpdate(){
 FL.scheduleStartupUpdate = scheduleStartupUpdate;
 
 function installUpdate(){
-  var url = FL.el("updateInstall").dataset.url;
-  if(!url){ FL.log && FL.log("W", "installUpdate: no apk url"); FL.toast("Ссылка на APK не найдена"); return; }
+  var url = safeUpdateUrl(FL.el("updateInstall").dataset.url);
+  if(!url){ FL.log && FL.log("W", "installUpdate: apk url missing or not allowed"); FL.toast("Ссылка на APK не найдена"); return; }
   FL.log && FL.log("I", "installUpdate: requesting download of " + url);
   if(window.AndroidFiles && typeof window.AndroidFiles.downloadAndInstall === "function"){
     try{

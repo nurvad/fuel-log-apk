@@ -13,6 +13,16 @@ function analyze(){
   _cache.result = result;
   return result;
 }
+/* Коэффициент приведения второго топлива к основному (из настроек авто):
+   1 л второго топлива = ratio л основного. По умолчанию 1 — тогда расчёт
+   совпадает с однотопливным. */
+function fuelRatio(){
+  var r = (FL.vehicle && FL.num(FL.vehicle.ratio)) || null;
+  return r !== null && r > 0 ? r : 1;
+}
+function entryEqVol(e){
+  return e.vol + (e.vol2 || 0) * fuelRatio();
+}
 function sortByTime(list){
   return list.slice().sort(function(a, b){
     return (FL.timeOf(a) - FL.timeOf(b)) || ((a.odo || 0) - (b.odo || 0));
@@ -24,7 +34,7 @@ function buildRows(list){
     var dist = null, l100 = null;
     if(e.odo !== null && prev && prev.odo !== null && e.odo > prev.odo){
       dist = e.odo - prev.odo;
-      l100 = e.vol / dist * 100;
+      l100 = entryEqVol(e) / dist * 100;
     }
     rows.push({e:e, dist:dist, l100:l100});
     if(e.odo !== null) prev = e;
@@ -32,19 +42,21 @@ function buildRows(list){
   return rows;
 }
 function buildSegments(rows){
-  var ff = [], anchor = -1;
+  var ff = [], anchor = -1, ratio = fuelRatio();
   for(var i = 0; i < rows.length; i++){
     if(!rows[i].e.full || rows[i].e.odo === null) continue;
     if(anchor >= 0){
-      var vol = 0, dist = 0, ok = true;
+      var vol = 0, vol2 = 0, dist = 0, ok = true;
       for(var j = anchor + 1; j <= i; j++){
         vol += rows[j].e.vol;
+        vol2 += rows[j].e.vol2 || 0;
         if(rows[j].dist === null){ ok = false; break; }
         dist += rows[j].dist;
       }
+      var volEq = vol + vol2 * ratio;
       if(ok && dist > 0){
         ff.push({
-          vol: vol, dist: dist, l100: vol / dist * 100,
+          vol: vol, vol2: vol2, volEq: volEq, dist: dist, l100: volEq / dist * 100,
           from: rows[anchor].e, to: rows[i].e,
           label: FL.dateShort(rows[i].e.date)
         });
@@ -58,9 +70,10 @@ function segmentsFor(list){
   return buildSegments(buildRows(sortByTime(list || FL.store.activeList())));
 }
 function summarizeSegments(ff){
-  var vol = 0, dist = 0;
-  ff.forEach(function(s){ vol += s.vol; dist += s.dist; });
-  return {vol: vol, dist: dist, l100: dist > 0 ? vol / dist * 100 : null};
+  var vol = 0, vol2 = 0, dist = 0, ratio = fuelRatio();
+  ff.forEach(function(s){ vol += s.vol; vol2 += s.vol2 || 0; dist += s.dist; });
+  var volEq = vol + vol2 * ratio;
+  return {vol: vol, vol2: vol2, volEq: volEq, dist: dist, l100: dist > 0 ? volEq / dist * 100 : null};
 }
 function segmentHigh(l100, avg){
   if(l100 === null || !isFinite(l100) || avg === null || !isFinite(avg) || avg <= 0) return false;
@@ -84,18 +97,24 @@ function computeAnalyze(){
     avg = sumDist > 0 ? sumVol / sumDist * 100 : null;
   }
 
-  var totalVol = 0, totalCost = 0, costVol = 0, odoMin = null, odoMax = null;
+  var totalVol = 0, totalVol2 = 0, totalCost = 0, costLitres = 0, costEq = 0, odoMin = null, odoMax = null;
+  var ratio = fuelRatio();
   FL.store.activeList().forEach(function(e){
+    var v2 = e.vol2 || 0;
     totalVol += e.vol;
-    if(e.cost !== null){ totalCost += e.cost; costVol += e.vol; }
+    totalVol2 += v2;
+    if(e.cost !== null){ totalCost += e.cost; costLitres += e.vol + v2; costEq += e.vol + v2 * ratio; }
     if(e.odo !== null){
       if(odoMin === null || e.odo < odoMin) odoMin = e.odo;
       if(odoMax === null || e.odo > odoMax) odoMax = e.odo;
     }
   });
   var totalDist = (odoMin !== null && odoMax !== null) ? odoMax - odoMin : null;
-  var avgPrice = costVol > 0 ? totalCost / costVol : null;
-  var costPerKm = (avg !== null && avgPrice !== null) ? avg / 100 * avgPrice : null;
+  var totalLitres = totalVol + totalVol2;
+  var totalEq = totalVol + totalVol2 * ratio;
+  var avgPrice = costLitres > 0 ? totalCost / costLitres : null;
+  var priceEq = costEq > 0 ? totalCost / costEq : null;
+  var costPerKm = (avg !== null && priceEq !== null) ? avg / 100 * priceEq : null;
 
   var best = null, worst = null;
   ff.forEach(function(s){
@@ -107,7 +126,8 @@ function computeAnalyze(){
 
   return {
     rows: rows, ff: ff, avg: avg, method: ff.length ? "full" : "segment",
-    totalVol: totalVol, totalCost: totalCost, avgPrice: avgPrice,
+    totalVol: totalVol, totalVol2: totalVol2, totalLitres: totalLitres, totalEq: totalEq,
+    totalCost: totalCost, avgPrice: avgPrice, priceEq: priceEq, ratio: ratio,
     totalDist: totalDist, odoMin: odoMin, odoMax: odoMax,
     costPerKm: costPerKm, fills: FL.store.activeList().length,
     best: best, worst: worst, delta: delta
@@ -115,15 +135,17 @@ function computeAnalyze(){
 }
 
 function maxTank(){ return (FL.num(FL.vehicle.tank) || 60) + (FL.num(FL.vehicle.extra) || 0); }
+function maxTank2(){ return (FL.num(FL.vehicle.tank2) || 0) + (FL.num(FL.vehicle.extra2) || 0); }
 
 function tankEstimate(a){
   var src = FL.store.activeList();
   if(!src.length) return null;
-  var cap = maxTank();
+  var cap = maxTank(), cap2 = maxTank2(), ratio = fuelRatio();
   var list = src.slice().sort(function(x, y){ return (FL.timeOf(x) - FL.timeOf(y)) || ((x.odo || 0) - (y.odo || 0)); });
-  var level = 0;
+  var level = 0, level2 = 0;
   list.forEach(function(e){
     level = e.full ? Math.min(cap, Math.max(e.vol, FL.vehicle.tank)) : Math.min(cap, level + e.vol);
+    if(cap2 > 0) level2 = Math.min(cap2, level2 + (e.vol2 || 0));
   });
   var last = list[list.length - 1];
   var dist = 0;
@@ -134,11 +156,21 @@ function tankEstimate(a){
   }
   var perKm = a.avg !== null ? a.avg / 100 : null;
   var now = perKm !== null ? Math.max(0, level - dist * perKm) : level;
+  var now2 = 0;
+  if(cap2 > 0){
+    var perKm2 = perKm !== null && ratio > 0 ? perKm / ratio : null;
+    now2 = perKm2 !== null ? Math.max(0, level2 - dist * perKm2) : level2;
+  }
+  var eqNow = now + now2 * ratio;
   return {
     level: now,
+    level2: now2,
     pct: cap > 0 ? now / cap * 100 : 0,
-    range: perKm && perKm > 0 ? now / perKm : null,
-    cap: cap
+    pct2: cap2 > 0 ? now2 / cap2 * 100 : 0,
+    range: perKm && perKm > 0 ? eqNow / perKm : null,
+    cap: cap,
+    cap2: cap2,
+    ratio: ratio
   };
 }
 
@@ -244,7 +276,10 @@ FL.analyze.analyze = analyze;
 FL.analyze.segments = segmentsFor;
 FL.analyze.summarizeSegments = summarizeSegments;
 FL.analyze.segmentHigh = segmentHigh;
+FL.analyze.fuelRatio = fuelRatio;
+FL.analyze.entryEqVol = entryEqVol;
 FL.analyze.maxTank = maxTank;
+FL.analyze.maxTank2 = maxTank2;
 FL.analyze.tankEstimate = tankEstimate;
 FL.analyze.countCosted = countCosted;
 FL.analyze.ownershipStats = ownershipStats;

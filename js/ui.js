@@ -46,7 +46,8 @@ FL.closeDialog = function(d){
   else{ d.removeAttribute("open"); }
 };
 
-function copyLegacy(text){
+/* Откат копирования для старых WebView: execCommand по скрытому textarea. */
+function copyLegacy(text, okText){
   var ta = document.createElement("textarea");
   ta.value = text;
   ta.style.position = "fixed";
@@ -56,27 +57,17 @@ function copyLegacy(text){
   var ok = false;
   try{ ok = document.execCommand("copy"); }catch(err){}
   document.body.removeChild(ta);
-  FL.toast(ok ? "Лог скопирован" : "Не удалось скопировать — выделите текст вручную");
+  if(ok){ FL.toast(okText || "Скопировано"); return true; }
+  FL.toast("Не удалось скопировать — выделите текст вручную");
+  return false;
 }
 
 FL.copyText = function(text, okText){
   function done(){ FL.toast(okText || "Скопировано"); }
-  function legacy(){
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try{ ok = document.execCommand("copy"); }catch(err){}
-    document.body.removeChild(ta);
-    if(ok){ done(); } else { FL.toast("Не удалось скопировать — выделите текст вручную"); }
-  }
   if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(text).then(done, legacy);
+    navigator.clipboard.writeText(text).then(done, function(){ copyLegacy(text, okText); });
   }else{
-    legacy();
+    copyLegacy(text, okText);
   }
 };
 function shareText(title, text){
@@ -91,16 +82,26 @@ function shareText(title, text){
   FL.toast("Системный обмен недоступен — лог скопирован");
 }
 
+/* mailto ограничен длиной URL в WebView/почтовом клиенте: тело режем ДО
+   кодирования, иначе обрезается percent-последовательность и письмо ломается. */
+function mailtoHref(to, subject, text){
+  var head = "mailto:" + encodeURIComponent(to) + "?subject=" + encodeURIComponent(subject) + "&body=";
+  var body = String(text == null ? "" : text);
+  var enc = encodeURIComponent(body);
+  var room = Math.max(0, 1900 - head.length);
+  if(enc.length > room){
+    var keep = Math.floor(body.length * room / enc.length);
+    enc = encodeURIComponent(body.slice(0, keep)) + encodeURIComponent("…");
+  }
+  return head + enc;
+}
+
 function emailText(to, subject, text){
   if(window.AndroidFiles && typeof window.AndroidFiles.emailText === "function"){
     try{ window.AndroidFiles.emailText(to, subject, text); return true; }catch(err){}
   }
   try{
-    var href = "mailto:" + encodeURIComponent(to) +
-      "?subject=" + encodeURIComponent(subject) +
-      "&body=" + encodeURIComponent(text);
-    if(href.length > 8000) href = href.slice(0, 8000);
-    window.location.href = href;
+    window.location.href = mailtoHref(to, subject, text);
     return true;
   }catch(err){}
   return false;
@@ -127,8 +128,8 @@ function applyTheme(mode){
   root.setAttribute("data-theme", actual);
   FL.themeMode = mode;
   FL.themeActual = actual;
-  try{ localStorage.setItem("fuel-log.theme", mode); }catch(err){}
-  try{ localStorage.setItem("fuel-log.themeActual", actual); }catch(err){}
+  FL.lsSet("fuel-log.theme", mode);
+  FL.lsSet("fuel-log.themeActual", actual);
   var sel = FL.el("themeSelect");
   if(sel) sel.value = mode;
   FL.log && FL.log("I", "theme: mode=" + mode + " actual=" + actual +
@@ -143,8 +144,7 @@ FL.applyThemeFromSystem = function(){
 };
 
 function initTheme(){
-  var saved = null;
-  try{ saved = localStorage.getItem("fuel-log.theme"); }catch(err){}
+  var saved = FL.lsGet("fuel-log.theme", "");
   applyTheme(saved === "dark" || saved === "light" ? saved : "auto");
   if(!initTheme.bound && window.matchMedia){
     try{
@@ -159,8 +159,7 @@ function initTheme(){
 
 /* Стиль главного экрана (2.0.1): хранится только в localStorage fuel-log.style */
 function initStyle(){
-  var saved = null;
-  try{ saved = localStorage.getItem("fuel-log.style"); }catch(err){}
+  var saved = FL.lsGet("fuel-log.style", "");
   var cur = FL.DEFAULT_STYLE || "classic";
   if(FL.STYLES){
     for(var i = 0; i < FL.STYLES.length; i++){

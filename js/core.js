@@ -55,3 +55,18 @@ FL.dateStamp = function(d){ return d.getFullYear() + "-" + FL.pad2(d.getMonth() 
 FL.monthShort = function(m){
   return ["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"][m];
 };
+
+/* localStorage может быть недоступен или переполнен: доступ только через эти
+   обёртки, чтобы одна ошибка хранилища не ломала обработчик события. */
+FL.lsGet = function(key, fallback){
+  try{
+    var v = localStorage.getItem(key);
+    return v === null ? (fallback === undefined ? null : fallback) : v;
+  }catch(err){
+    return fallback === undefined ? null : fallback;
+  }
+};
+FL.lsSet = function(key, value){
+  try{ localStorage.setItem(key, value); return true; }
+  catch(err){ return false; }
+};

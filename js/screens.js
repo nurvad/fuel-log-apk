@@ -1,12 +1,17 @@
-/* screens.js — экраны расходов, напоминаний, гаража, настроек и правки записи */
+/* screens.js — экраны расходов, напоминаний, гаража и правка записи */
 "use strict";
 
 window.FL = window.FL || {};
 
+/* Списки выбора заполняются из констант один раз за сессию. */
+function fillSelectOptions(sel, items){
+  if(!sel || sel.options.length) return;
+  sel.innerHTML = items.map(function(it){
+    return '<option value="' + FL.esc(it.id) + '">' + FL.esc(it.label) + "</option>";
+  }).join("");
+}
 function fillExpenseCategories(){
-  var sel = FL.el("expenseForm").elements.category;
-  if(sel.options.length) return;
-  sel.innerHTML = FL.EXPENSE_CATEGORIES.map(function(c){ return '<option value="' + c.id + '">' + FL.esc(c.label) + "</option>"; }).join("");
+  fillSelectOptions(FL.el("expenseForm").elements.category, FL.EXPENSE_CATEGORIES);
 }
 function renderExpensesScreen(){
   var list = FL.store.activeExpenses().slice().sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
@@ -101,9 +106,7 @@ function deleteExpense(id){
 function openReminders(){ FL.log && FL.log("I", "screen: reminders"); fillReminderTypes(); renderRemindersScreen(); FL.el("remindersScreen").hidden = false; }
 function closeReminders(){ FL.el("remindersScreen").hidden = true; }
 function fillReminderTypes(){
-  var sel = FL.el("reminderForm").elements.type;
-  if(sel.options.length) return;
-  sel.innerHTML = FL.REMINDER_TYPES.map(function(t){ return '<option value="' + t.id + '">' + FL.esc(t.label) + "</option>"; }).join("");
+  fillSelectOptions(FL.el("reminderForm").elements.type, FL.REMINDER_TYPES);
 }
 function openReminder(id){
   fillReminderTypes();
@@ -162,6 +165,15 @@ function openGarage(){
   FL.openDialog(d);
 }
 function closeGarage(){ FL.closeDialog(FL.el("garageDialog")); }
+function vehicleFuelsLine(v){
+  var cap1 = (FL.num(v.tank) || 0) + (FL.num(v.extra) || 0);
+  var text = FL.esc(v.fuel || "АИ-95") + " · бак " + FL.fmt(cap1, 0) + " л";
+  if(v.fuel2){
+    var cap2 = (FL.num(v.tank2) || 0) + (FL.num(v.extra2) || 0);
+    text += " + " + FL.esc(v.fuel2) + " " + FL.fmt(cap2, 0) + " л";
+  }
+  return text;
+}
 function renderGarage(){
   var host = FL.el("garageList");
   host.innerHTML = FL.vehicles.map(function(v){
@@ -169,7 +181,7 @@ function renderGarage(){
     var cnt = FL.store.vehicleEntriesCount(v.id);
     return '<button type="button" class="garage-item ' + (on ? "on" : "") + '" data-veh="' + FL.esc(v.id) + '" aria-pressed="' + on + '">' +
       '<span class="gv-body"><span class="gv-name">' + FL.esc(v.name || "Без названия") + '</span>' +
-      '<span class="gv-meta">' + FL.esc(v.model || "модель не указана") + " · бак " + FL.fmt((FL.num(v.tank) || 0) + (FL.num(v.extra) || 0), 0) + ' л</span></span>' +
+      '<span class="gv-meta">' + FL.esc(v.model || "модель не указана") + " · " + vehicleFuelsLine(v) + '</span></span>' +
       '<span class="gv-count">' + cnt + " " + FL.plural(cnt, "запись", "записи", "записей") + "</span>" +
       (on ? '<span class="gv-check">✓</span>' : "") +
       "</button>";
@@ -187,13 +199,18 @@ function setActiveVehicle(id){
 }
 function openVehicle(id){
   FL.editingVehicleId = id && FL.store.getVehicleById(id) ? id : null;
-  var v = FL.editingVehicleId ? FL.store.getVehicleById(FL.editingVehicleId) : {name:"", model:"", tank:60, extra:8};
+  var v = FL.editingVehicleId ? FL.store.getVehicleById(FL.editingVehicleId) : {name:"", model:"", tank:60, extra:8, tank2:0, extra2:0, fuel:"АИ-95", fuel2:"", ratio:1};
   var f = FL.el("vehicleForm");
   FL.el("vehicleTitle").textContent = FL.editingVehicleId ? "Изменить авто" : "Новое авто";
   f.elements.name.value = v.name || "";
   f.elements.model.value = v.model || "";
   f.elements.tank.value = v.tank;
   f.elements.extra.value = v.extra;
+  if(f.elements.fuel) f.elements.fuel.value = v.fuel || "АИ-95";
+  if(f.elements.fuel2) f.elements.fuel2.value = v.fuel2 || "";
+  if(f.elements.tank2) f.elements.tank2.value = v.tank2 || 0;
+  if(f.elements.extra2) f.elements.extra2.value = v.extra2 || 0;
+  if(f.elements.ratio) f.elements.ratio.value = v.ratio || 1;
   updateVehicleNote();
   var d = FL.el("vehicleDialog");
   FL.openDialog(d);
@@ -202,106 +219,22 @@ function updateVehicleNote(){
   var f = FL.el("vehicleForm");
   var tank = FL.num(f.elements.tank.value) || 0;
   var extra = FL.num(f.elements.extra.value) || 0;
-  FL.el("vehicleNote").textContent = "Максимум под пробку: " + FL.fmt(tank + extra, 0) + " л";
+  var fuel = f.elements.fuel ? f.elements.fuel.value : "АИ-95";
+  var fuel2 = f.elements.fuel2 ? f.elements.fuel2.value : "";
+  var tank2 = FL.num(f.elements.tank2 ? f.elements.tank2.value : 0) || 0;
+  var extra2 = FL.num(f.elements.extra2 ? f.elements.extra2.value : 0) || 0;
+  var ratio = FL.num(f.elements.ratio ? f.elements.ratio.value : 1) || 1;
+  var text = "Основное топливо: до " + FL.fmt(tank + extra, 0) + " л под пробку.";
+  if(fuel2){
+    text += " " + fuel2 + ": до " + FL.fmt(tank2 + extra2, 0) + " л, 1 л = " +
+      FL.fmt(ratio, 2) + " л " + fuel + ".";
+  }else{
+    text += " Второе топливо не выбрано — поля ниже не учитываются.";
+  }
+  FL.el("vehicleNote").textContent = text;
 }
 
-function renderLogMeta(){
-  var host = FL.el("logMeta");
-  if(!host) return;
-  if(!(window.AndroidFiles && typeof window.AndroidFiles.getLog === "function")){
-    host.textContent = "";
-    return;
-  }
-  var t = "";
-  try{ t = window.AndroidFiles.getLog() || ""; }catch(err){}
-  t = t.trim();
-  if(!t){
-    host.textContent = "пусто";
-    return;
-  }
-  var lines = t.split(/\r?\n/).length;
-  var bytes = t.length;
-  try{ bytes = new Blob([t]).size; }catch(err){}
-  var size = bytes < 1024 ? bytes + " Б" : FL.fmt(bytes / 1024, 1) + " КБ";
-  host.textContent = lines + " " + FL.plural(lines, "строка", "строки", "строк") + " · " + size;
-}
 
-function openSettings(){
-  FL.log && FL.log("I", "screen: settings");
-  FL.el("appVersion").textContent = FL.APP_VERSION;
-  renderLogMeta();
-  initTheme();
-  renderStyleSelect();
-  FL.el("autoBackupToggle").checked = localStorage.getItem("fuel-log.autoBackup") === "1";
-  FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup();
-  var groups = FL.CHANGELOG || [];
-  if(FL.STORE_BUILD){
-    groups = groups.filter(function(g){ return FL.report.compareVersions(g.version, "2.0.0") >= 0; });
-  }
-  FL.el("changelog").innerHTML = groups.map(function(g, i){
-    var open = i === 0 ? " open" : "";
-    return '<li class="changelog-group' + open + '" id="clg-' + i + '">' +
-      '<button type="button" class="changelog-group-title" aria-expanded="' + (i === 0 ? "true" : "false") + '" onclick="FL.toggleChangelog(' + i + ')">' +
-      '<span class="changelog-toggle">' + (i === 0 ? "−" : "+") + "</span>" +
-      'Версия ' + FL.esc(g.version) +
-      (g.date ? ' <span class="changelog-date">' + FL.esc(g.date) + "</span>" : "") +
-      "</button>" +
-      '<ul class="changelog-body">' + (g.items || []).map(function(x){ return "<li>" + FL.esc(x) + "</li>"; }).join("") + "</ul>" +
-      "</li>";
-  }).join("");
-  FL.toggleChangelog = function(i){
-    var g = FL.el("clg-" + i);
-    if(!g) return;
-    var open = g.classList.contains("open");
-    var t = g.querySelector(".changelog-group-title");
-    var s = g.querySelector(".changelog-toggle");
-    if(open){
-      g.classList.remove("open");
-      if(s) s.textContent = "+";
-      if(t) t.setAttribute("aria-expanded", "false");
-    }else{
-      g.classList.add("open");
-      if(s) s.textContent = "−";
-      if(t) t.setAttribute("aria-expanded", "true");
-    }
-  };
-  FL.el("settingsScreen").hidden = false;
-}
-function renderStyleSelect(){
-  var sel = FL.el("styleSelect");
-  if(!sel) return;
-  var cur = FL.styleMode || FL.DEFAULT_STYLE || "classic";
-  sel.innerHTML = (FL.STYLES || []).map(function(s){
-    return '<option value="' + s.id + '"' + (s.id === cur ? " selected" : "") + '>' +
-      FL.esc(s.name) + ' — ' + FL.esc(s.desc) + '</option>';
-  }).join("");
-}
-function closeSettings(){ FL.el("settingsScreen").hidden = true; }
-function openPrivacy(){
-  FL.log && FL.log("I", "screen: privacy");
-  FL.openDialog(FL.el("privacyDialog"));
-}
-
-/* ---- Поддержка автора: СБП в приложении, остальные способы — на странице проекта ---- */
-function openDonate(){
-  FL.log && FL.log("I", "screen: donate");
-  var d = FL.el("donateDialog");
-  FL.openDialog(d);
-  if(d && typeof d.focus === "function"){ try{ d.focus(); }catch(err){} }
-}
-function closeDonate(){ FL.closeDialog(FL.el("donateDialog")); }
-function openDonateUrl(url){
-  if(!url){ FL.toast("Ссылка на перевод не настроена"); return; }
-  if(window.AndroidFiles && typeof window.AndroidFiles.openUrl === "function"){
-    try{ window.AndroidFiles.openUrl(url); return; }catch(err){}
-  }
-  try{ window.open(url, "_blank"); }catch(err){}
-}
-function openDonatePay(){
-  var url = (FL.DONATE && (FL.DONATE.payUrl || FL.DONATE.sbp)) || "";
-  if(!url){ FL.toast("Способы перевода пока не настроены"); return; }
-  openDonateUrl(url);
-}
 function openEdit(id){
   var e = null;
   FL.entries.forEach(function(x){ if(x.id === id) e = x; });
@@ -314,6 +247,8 @@ function openEdit(id){
   f.elements.fuel.value = e.fuel;
   f.elements.cost.value = e.cost === null ? "" : e.cost;
   f.elements.full.checked = !!e.full;
+  if(f.elements.vol2) f.elements.vol2.value = e.vol2 > 0 ? e.vol2 : "";
+  if(f.elements.fuel2) f.elements.fuel2.value = e.fuel2 || "";
   var dlg = FL.el("editDialog");
   FL.openDialog(dlg);
 }

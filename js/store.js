@@ -8,7 +8,7 @@ FL.expenses = [];
 FL.reminders = [];
 FL.vehicles = [];
 FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
-FL.vehicle = {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8};
+FL.vehicle = {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8, tank2:0, extra2:0, fuel:"АИ-95", fuel2:"", ratio:1};
 FL.editingVehicleId = null;
 FL.storageOk = true;
 
@@ -85,7 +85,7 @@ FL._db = {open: dbOpen, get: dbGet, put: dbPut, snapshot: dbSnapshot};
 
 function readLegacy(){
   try{
-    var raw = localStorage.getItem(FL.LS_KEY);
+    var raw = FL.lsGet(FL.LS_KEY, null);
     if(!raw) return null;
     var data = JSON.parse(raw);
     return (data && Array.isArray(data.entries)) ? data : null;
@@ -93,18 +93,39 @@ function readLegacy(){
 }
 
 function defaultVehicle(){
-  return {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8};
+  return {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8, tank2:0, extra2:0, fuel:"АИ-95", fuel2:"", ratio:1};
+}
+/* Метка топлива из файла/формы: только известные значения, старые алиасы — по таблице. */
+function normalizeFuel(v){
+  if(typeof v !== "string") return "";
+  if(FL.FUEL_COLORS[v]) return v;
+  if(FL.FUEL_ALIASES[v]) return FL.FUEL_ALIASES[v];
+  return "";
+}
+function normalizeRatio(v){
+  var r = FL.num(v);
+  if(r === null || !isFinite(r) || r <= 0) return 1;
+  return Math.min(3, Math.max(0.3, r));
 }
 function normalizeVehicle(v){
   var base = defaultVehicle();
   if(!v || typeof v !== "object") return base;
   var tank = FL.num(v.tank), extra = FL.num(v.extra);
+  var tank2 = FL.num(v.tank2), extra2 = FL.num(v.extra2);
+  var fuel = normalizeFuel(v.fuel) || base.fuel;
+  var fuel2 = normalizeFuel(v.fuel2);
+  if(fuel2 === fuel) fuel2 = "";
   return {
     id: safeId(v.id) || FL.uid(),
     name: typeof v.name === "string" ? v.name.slice(0, 40) : base.name,
     model: typeof v.model === "string" ? v.model.slice(0, 60) : base.model,
     tank: tank !== null && tank > 0 ? tank : base.tank,
-    extra: extra !== null && extra >= 0 ? extra : base.extra
+    extra: extra !== null && extra >= 0 ? extra : base.extra,
+    tank2: tank2 !== null && tank2 >= 0 ? tank2 : 0,
+    extra2: extra2 !== null && extra2 >= 0 ? extra2 : 0,
+    fuel: fuel,
+    fuel2: fuel2,
+    ratio: normalizeRatio(v.ratio)
   };
 }
 function normalizeVehicles(list){
@@ -140,11 +161,21 @@ function normalizeEntry(e){
     date: typeof e.date === "string" && e.date ? e.date : FL.isoLocal(new Date()),
     odo: FL.num(e.odo),
     vol: vol,
-    fuel: FL.FUEL_COLORS[e.fuel] ? e.fuel : (FL.FUEL_ALIASES[e.fuel] || "АИ-95"),
+    fuel: normalizeFuel(e.fuel) || "АИ-95",
     full: !!e.full,
     cost: FL.num(e.cost),
-    photo: sanitizePhoto(e.photo)
+    photo: sanitizePhoto(e.photo),
+    vol2: 0,
+    fuel2: ""
   };
+  /* Второе топливо в той же заправке (бензин + газ). Поле необязательное:
+     старые записи и однотопливные авто остаются без изменений. */
+  var vol2 = FL.num(e.vol2);
+  var fuel2 = normalizeFuel(e.fuel2);
+  if(vol2 !== null && vol2 > 0 && vol2 <= 400 && fuel2 && fuel2 !== out.fuel){
+    out.vol2 = vol2;
+    out.fuel2 = fuel2;
+  }
   if(e.demo) out.demo = true;
   return out;
 }
@@ -256,8 +287,12 @@ function saveState(source){
       (new Error().stack || "").split("\n").slice(1, 4).join(" | "));
   }
   if(FL.storageOk){
-    try{ localStorage.setItem(FL.LS_KEY, JSON.stringify(data)); }
-    catch(err){ FL.storageOk = false; FL.log && FL.log("W", "store: localStorage full, storage disabled"); }
+    var packed = "";
+    try{ packed = JSON.stringify(data); }catch(err){ packed = ""; }
+    if(!packed || !FL.lsSet(FL.LS_KEY, packed)){
+      FL.storageOk = false;
+      FL.log && FL.log("W", "store: localStorage full, storage disabled");
+    }
   }
   dbPut("state", data).then(function(ok){
     if(!ok) FL.log && FL.log("E", "store: dbPut failed src=" + (source || "unknown"));
@@ -332,6 +367,8 @@ function reportActiveMismatch(){
 FL.store = {
   defaultVehicle: defaultVehicle,
   normalizeEntry: normalizeEntry,
+  normalizeFuel: normalizeFuel,
+  normalizeRatio: normalizeRatio,
   normalizeVehicle: normalizeVehicle,
   normalizeVehicles: normalizeVehicles,
   getVehicleById: getVehicleById,

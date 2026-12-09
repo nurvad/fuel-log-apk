@@ -108,6 +108,7 @@ input,select,textarea{font:inherit;color:inherit}
 .hero-gauge svg{width:100%;height:auto;display:block;cursor:pointer}
 .g-tick{font:600 11px ui-monospace,Consolas,monospace;fill:#7d8a80}
 .tankline{margin-top:18px;max-width:330px}
+.tankline + .tankline{margin-top:12px}
 .tankline-row{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#a9b5ac;margin-bottom:7px;flex-wrap:wrap}
 .tankline-row b{color:#f2f5ef;font-weight:600;font-variant-numeric:tabular-nums}
 .tankbar{position:relative;height:8px;border-radius:99px;background:rgba(255,255,255,.13)}
@@ -289,6 +290,7 @@ tbody tr:last-child td{border-bottom:0}
 .wiz-dots i.on{background:var(--accent)}
 .wiz-body{min-height:150px;display:flex;flex-direction:column;gap:10px;justify-content:center}
 .wiz-q{font-size:14px;color:var(--muted)}
+.wiz-q.wiz-sub{font-size:12.5px;margin-top:4px}
 .wiz-v{font-size:15px;font-weight:600}
 .field{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg)}
 .field input{flex:1;border:0;background:none;font:600 22px/1.2 ui-monospace,Consolas,monospace;color:var(--ink);outline:none;min-width:0}

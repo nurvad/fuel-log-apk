@@ -50,12 +50,12 @@ function autoBackup(force){
       if(force) FL.toast && FL.toast("Сохранение в Downloads недоступно — откройте приложение на телефоне");
       return false;
     }
-    if(!force && localStorage.getItem("fuel-log.autoBackup") !== "1") return false;
+    if(!force && FL.lsGet("fuel-log.autoBackup", "") !== "1") return false;
     var stamp = FL.dateStamp(new Date());
-    if(!force && localStorage.getItem("fuel-log.lastBackup") === stamp) return true;
+    if(!force && FL.lsGet("fuel-log.lastBackup", "") === stamp) return true;
     var okJson = writeToDownloads("fuel-log-" + stamp + ".json", backupPayload(), "application/json");
     if(okJson){
-      localStorage.setItem("fuel-log.lastBackup", stamp);
+      FL.lsSet("fuel-log.lastBackup", stamp);
       FL.log && FL.log("I", "autoBackup: wrote fuel-log-" + stamp + ".json (" + FL.entries.length + " entries)");
       FL.toast && FL.toast("Копия сохранена в Downloads");
       return true;
@@ -83,8 +83,9 @@ function buildReportHtml(period){
   var ex = FL.store.activeExpenses().filter(function(x){ return inR(x.date); }).sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); });
   var fuelCost = 0, vol = 0, costVol = 0, odoMin = null, odoMax = null;
   list.forEach(function(e){
-    if(e.cost !== null){ fuelCost += e.cost; costVol += e.vol; }
-    vol += e.vol;
+    var v2 = e.vol2 || 0;
+    if(e.cost !== null){ fuelCost += e.cost; costVol += e.vol + v2; }
+    vol += e.vol + v2;
     if(e.odo !== null){
       if(odoMin === null || e.odo < odoMin) odoMin = e.odo;
       if(odoMax === null || e.odo > odoMax) odoMax = e.odo;
@@ -102,8 +103,10 @@ function buildReportHtml(period){
                   : period === "year" ? String(r.from.getFullYear())
                   : "всё время";
   var rows = list.map(function(e){
-    var ppl = e.cost !== null ? e.cost / e.vol : null;
-    return "<tr><td>" + FL.dateFull(e.date) + "</td><td>" + (e.odo === null ? "—" : FL.fmt(e.odo)) + "</td><td>" + FL.fmt(e.vol, 1) + "</td><td>" + FL.esc(e.fuel) + "</td><td>" + (e.full ? "полный" : "неполный") + "</td><td>" + (ppl === null ? "—" : FL.fmt(ppl, 2)) + "</td><td>" + (e.cost === null ? "—" : FL.fmt(e.cost, 0)) + "</td></tr>";
+    var litres = e.vol + (e.vol2 || 0);
+    var ppl = e.cost !== null && litres > 0 ? e.cost / litres : null;
+    var fuel = FL.esc(e.fuel) + (e.vol2 > 0 ? " + " + FL.esc(e.fuel2) : "");
+    return "<tr><td>" + FL.dateFull(e.date) + "</td><td>" + (e.odo === null ? "—" : FL.fmt(e.odo)) + "</td><td>" + FL.fmt(litres, 1) + "</td><td>" + fuel + "</td><td>" + (e.full ? "полный" : "неполный") + "</td><td>" + (ppl === null ? "—" : FL.fmt(ppl, 2)) + "</td><td>" + (e.cost === null ? "—" : FL.fmt(e.cost, 0)) + "</td></tr>";
   }).join("");
   var expRows = ex.map(function(x){
     return "<tr><td>" + FL.dateFull(x.date) + "</td><td>" + FL.esc(FL.store.expenseLabel(x.category)) + "</td><td>" + FL.esc(x.note || "") + "</td><td>" + FL.fmt(x.amount, 0) + "</td></tr>";
@@ -129,7 +132,8 @@ function buildReportHtml(period){
     "<div class=\"kpi\">Расход<b>" + (avgL100 === null ? "—" : FL.fmt(avgL100, 2) + " л/100") + "</b><small>по полным отрезкам</small></div>" +
     "<div class=\"kpi\">₽/км<b>" + (perKm === null ? "—" : FL.fmt(perKm, 2)) + "</b><small>по полным отрезкам</small></div>" +
     "</div>" +
-    "<div class=\"muted\" style=\"margin-top:8px\">Расход и ₽/км — по отрезкам «полный бак → полный бак». Пробег, литры, траты и цена литра — по всем заправкам периода.</div>" +
+    "<div class=\"muted\" style=\"margin-top:8px\">Расход и ₽/км — по отрезкам «полный бак → полный бак». Пробег, литры, траты и цена литра — по всем заправкам периода." +
+    (FL.vehicle && FL.vehicle.fuel2 ? " Второе топливо (" + FL.esc(FL.vehicle.fuel2) + ") приведено к " + FL.esc(FL.vehicle.fuel) + " с коэффициентом " + FL.fmt(FL.analyze.fuelRatio(), 2) + "." : "") + "</div>" +
     "<h2>Заправки</h2>" +
     (list.length ? "<table><thead><tr><th>Дата</th><th>Пробег</th><th>Литры</th><th>Топливо</th><th>Бак</th><th>₽/л</th><th>Сумма</th></tr></thead><tbody>" + rows + "</tbody></table>" : "<div class=\"muted\">Нет заправок за период.</div>") +
     "<h2>Прочие расходы</h2>" +

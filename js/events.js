@@ -53,7 +53,14 @@ function bindEvents(){
   on("wizNext", "click", wizNext);
   on("wizBody", "click", function(ev){
     var f = ev.target.closest("[data-fuel]");
-    if(f){ wiz.data.fuel = f.dataset.fuel; renderWizard(); return; }
+    if(f){ wiz.data.fuel = f.dataset.fuel; if(wiz.data.fuel2 === wiz.data.fuel) wiz.data.fuel2 = ""; renderWizard(); return; }
+    var f2 = ev.target.closest("[data-fuel2]");
+    if(f2){
+      wiz.data.fuel2 = f2.dataset.fuel2 || "";
+      if(!wiz.data.fuel2){ wiz.data.vol2 = null; wiz.data.ppl2 = null; }
+      renderWizard();
+      return;
+    }
     var b = ev.target.closest("[data-full]");
     if(b){ wiz.data.full = b.dataset.full === "1"; renderWizard(); }
   });
@@ -84,7 +91,7 @@ function bindEvents(){
   on("themeSelect", "change", function(ev){ applyTheme(ev.target.value); });
   on("styleSelect", "change", function(ev){
     FL.styleMode = ev.target.value;
-    try{ localStorage.setItem("fuel-log.style", ev.target.value); }catch(err){}
+    FL.lsSet("fuel-log.style", ev.target.value);
     FL.log && FL.log("I", "style: -> " + ev.target.value);
     FL.renderByStyle();
   });
@@ -279,11 +286,22 @@ function bindEvents(){
     var f = ev.target;
     var tank = FL.num(f.elements.tank.value);
     var extra = FL.num(f.elements.extra.value);
+    var tank2 = FL.num(f.elements.tank2.value);
+    var extra2 = FL.num(f.elements.extra2.value);
+    var ratio = FL.num(f.elements.ratio.value);
+    var fuel = FL.store.normalizeFuel(f.elements.fuel.value) || "АИ-95";
+    var fuel2 = FL.store.normalizeFuel(f.elements.fuel2.value);
+    if(fuel2 === fuel) fuel2 = "";
     var data = {
       name: f.elements.name.value.trim().slice(0, 40),
       model: f.elements.model.value.trim().slice(0, 60),
       tank: tank !== null && tank > 0 ? tank : 60,
-      extra: extra !== null && extra >= 0 ? extra : 0
+      extra: extra !== null && extra >= 0 ? extra : 0,
+      tank2: fuel2 && tank2 !== null && tank2 > 0 ? tank2 : 0,
+      extra2: fuel2 && extra2 !== null && extra2 >= 0 ? extra2 : 0,
+      fuel: fuel,
+      fuel2: fuel2,
+      ratio: FL.store.normalizeRatio(ratio)
     };
     if(FL.editingVehicleId && FL.store.getVehicleById(FL.editingVehicleId)){
       var v = FL.store.getVehicleById(FL.editingVehicleId);
@@ -291,8 +309,13 @@ function bindEvents(){
       v.model = data.model;
       v.tank = data.tank;
       v.extra = data.extra;
+      v.tank2 = data.tank2;
+      v.extra2 = data.extra2;
+      v.fuel = data.fuel;
+      v.fuel2 = data.fuel2;
+      v.ratio = data.ratio;
     }else{
-      var nv = FL.store.normalizeVehicle({id:"v" + Date.now().toString(36) + Math.random().toString(36).slice(2,4), name:data.name, model:data.model, tank:data.tank, extra:data.extra});
+      var nv = FL.store.normalizeVehicle({id:"v" + Date.now().toString(36) + Math.random().toString(36).slice(2,4), name:data.name, model:data.model, tank:data.tank, extra:data.extra, tank2:data.tank2, extra2:data.extra2, fuel:data.fuel, fuel2:data.fuel2, ratio:data.ratio});
       FL.vehicles.push(nv);
       FL.activeVehicleId = nv.id;
     }
@@ -300,9 +323,11 @@ function bindEvents(){
     FL.store.syncVehicle();
     commit();
     renderGarage();
-    FL.log && FL.log("I", "vehicle: save id=" + FL.vehicle.id + " name=" + FL.store.vehicleLabel(FL.vehicle) + " tank=" + FL.vehicle.tank + " extra=" + FL.vehicle.extra);
+    FL.log && FL.log("I", "vehicle: save id=" + FL.vehicle.id + " name=" + FL.store.vehicleLabel(FL.vehicle) + " tank=" + FL.vehicle.tank + " extra=" + FL.vehicle.extra +
+      " fuel=" + FL.vehicle.fuel + (FL.vehicle.fuel2 ? " fuel2=" + FL.vehicle.fuel2 + " tank2=" + FL.vehicle.tank2 + " ratio=" + FL.vehicle.ratio : ""));
     FL.closeDialog(FL.el("vehicleDialog"));
-    FL.toast("Авто: " + FL.store.vehicleLabel(FL.vehicle) + ", бак " + FL.fmt(FL.vehicle.tank, 0) + " л");
+    FL.toast("Авто: " + FL.store.vehicleLabel(FL.vehicle) + ", бак " + FL.fmt(FL.vehicle.tank, 0) + " л" +
+      (FL.vehicle.fuel2 ? " + " + FL.vehicle.fuel2 + " " + FL.fmt(FL.vehicle.tank2, 0) + " л" : ""));
   });
   on("editForm", "submit", function(ev){
     ev.preventDefault();
@@ -316,12 +341,21 @@ function bindEvents(){
       target.odo = odo === null ? null : odo;
       target.vol = Math.max(0.1, FL.num(f.elements.vol.value) || target.vol);
       target.fuel = FL.FUEL_COLORS[f.elements.fuel.value] ? f.elements.fuel.value : "АИ-95";
+      var vol2 = f.elements.vol2 ? FL.num(f.elements.vol2.value) : null;
+      var fuel2 = f.elements.fuel2 ? FL.store.normalizeFuel(f.elements.fuel2.value) : "";
+      if(vol2 !== null && vol2 > 0 && fuel2 && fuel2 !== target.fuel){
+        target.vol2 = vol2;
+        target.fuel2 = fuel2;
+      }else{
+        target.vol2 = 0;
+        target.fuel2 = "";
+      }
       var cost = FL.num(f.elements.cost.value);
       target.cost = cost === null ? null : cost;
       target.full = !!f.elements.full.checked;
       delete target.demo;
       commit();
-      FL.log && FL.log("I", "editEntry: id=" + FL.editingId + " vol=" + target.vol + " fuel=" + target.fuel + " odo=" + target.odo + " full=" + target.full);
+      FL.log && FL.log("I", "editEntry: id=" + FL.editingId + " vol=" + target.vol + (target.vol2 ? " vol2=" + target.vol2 : "") + " fuel=" + target.fuel + " odo=" + target.odo + " full=" + target.full);
     }
     FL.closeDialog(FL.el("editDialog"));
   });
@@ -334,7 +368,7 @@ function bindEvents(){
   });
   on("btnPdf", "click", function(){ FL.report.printReport(); });
   on("autoBackupToggle", "change", function(ev){
-    localStorage.setItem("fuel-log.autoBackup", ev.target.checked ? "1" : "0");
+    FL.lsSet("fuel-log.autoBackup", ev.target.checked ? "1" : "0");
     if(ev.target.checked) FL.report.autoBackup(true);
   });
   on("btnUndo", "click", function(){ undoLast(); closeSettings(); });
@@ -482,16 +516,20 @@ function bindEvents(){
   };
   var resizeTimer = null, lastW = 0;
   var onResize = function(){
-    var w = FL.el("chartMain").clientWidth;
+    var host = FL.el("chartMain");
+    if(!host) return;
+    var w = host.clientWidth;
     if(Math.abs(w - lastW) < 2) return;
     lastW = w;
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function(){ renderMainChart(FL.analyze.analyze()); renderMonths(); }, 140);
   };
-  if(window.ResizeObserver){
+  var mainChart = FL.el("chartMain");
+  if(window.ResizeObserver && mainChart){
     var ro = new ResizeObserver(onResize);
-    ro.observe(FL.el("chartMain"));
-    ro.observe(FL.el("chartMonths"));
+    ro.observe(mainChart);
+    var monthsChart = FL.el("chartMonths");
+    if(monthsChart) ro.observe(monthsChart);
   }else{
     window.addEventListener("resize", onResize);
   }

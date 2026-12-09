@@ -3,6 +3,21 @@
 
 window.FL = window.FL || {};
 
+/* Одинаковые заправки/расходы/напоминания определяются по естественному ключу:
+   так повторный импорт того же файла не плодит дубли. */
+function sameEntry(x, e){
+  return x.vehicleId === e.vehicleId && x.vol === e.vol && x.date === e.date && x.odo === e.odo;
+}
+function hasEntryDup(e){
+  return (FL.entries || []).some(function(x){ return sameEntry(x, e); });
+}
+function sameExpense(y, x){
+  return y.vehicleId === x.vehicleId && y.amount === x.amount && y.date === x.date && y.category === x.category;
+}
+function sameReminder(z, r){
+  return z.vehicleId === r.vehicleId && z.title === r.title && z.dueDate === r.dueDate;
+}
+
 function importTextFile(text){
   var raw = String(text || "").replace(/^\ufeff/, "").trim();
   if(!raw) throw new Error("empty");
@@ -36,10 +51,7 @@ function importTextFile(text){
     var x = FL.store.normalizeExpense(rawX);
     if(!x){ skipped++; return; }
     if(!FL.store.getVehicleById(x.vehicleId)) x.vehicleId = FL.activeVehicleId;
-    var dupX = FL.expenses.some(function(y){
-      return y.vehicleId === x.vehicleId && y.amount === x.amount && y.date === x.date && y.category === x.category;
-    });
-    if(dupX){ skipped++; return; }
+    if(FL.expenses.some(function(y){ return sameExpense(y, x); })){ skipped++; return; }
     FL.expenses.push(x);
     addedExpenses++;
   });
@@ -47,10 +59,7 @@ function importTextFile(text){
     var e = FL.store.normalizeEntry(rawE);
     if(!e){ skipped++; return; }
     if(!FL.store.getVehicleById(e.vehicleId)) e.vehicleId = FL.activeVehicleId;
-    var dup = FL.entries.some(function(x){
-      return x.vehicleId === e.vehicleId && x.vol === e.vol && x.date === e.date && x.odo === e.odo;
-    });
-    if(dup){ skipped++; return; }
+    if(hasEntryDup(e)){ skipped++; return; }
     delete e.demo;
     FL.entries.push(e);
     addedEntries++;
@@ -68,10 +77,7 @@ function importTextFile(text){
     var r = FL.store.normalizeReminder(rawR);
     if(!r){ skipped++; return; }
     if(!FL.store.getVehicleById(r.vehicleId)) r.vehicleId = FL.activeVehicleId;
-    var dupR = FL.reminders.some(function(z){
-      return z.vehicleId === r.vehicleId && z.title === r.title && z.dueDate === r.dueDate;
-    });
-    if(dupR){ skipped++; return; }
+    if(FL.reminders.some(function(z){ return sameReminder(z, r); })){ skipped++; return; }
     FL.reminders.push(r);
     addedReminders++;
   });
@@ -131,12 +137,14 @@ function csvBool(v){
   return /^(1|да|yes|true|полный|полная|\+)$/i.test(String(v || "").trim());
 }
 function csvColumnIndex(head){
-  var idx = {date:-1, odo:-1, vol:-1, fuel:-1, full:-1, cost:-1};
+  var idx = {date:-1, odo:-1, vol:-1, vol2:-1, fuel:-1, fuel2:-1, full:-1, cost:-1};
   head.forEach(function(h, i){
     var k = String(h).toLowerCase().replace(/[ё]/g, "е");
     if(idx.date < 0 && /дата|date/.test(k)) idx.date = i;
     else if(idx.odo < 0 && /пробег|odo|километр/.test(k)) idx.odo = i;
+    else if(idx.vol2 < 0 && /литр[а-яё]*\s*2|объем\s*2|vol2|^газ$|^gas$/.test(k)) idx.vol2 = i;
     else if(idx.vol < 0 && /объем|литр|vol|количество/.test(k)) idx.vol = i;
+    else if(idx.fuel2 < 0 && /топливо\s*2|fuel2/.test(k)) idx.fuel2 = i;
     else if(idx.fuel < 0 && /топлив|fuel|бензин|марка/.test(k)) idx.fuel = i;
     else if(idx.full < 0 && /полн|full/.test(k)) idx.full = i;
     else if(idx.cost < 0 && /сумм|стоим|цена|cost|руб|₽/.test(k)) idx.cost = i;
@@ -156,27 +164,30 @@ function importCsvText(text){
   var idx = csvColumnIndex(rows[0]);
   var hasHead = idx.date >= 0 && idx.vol >= 0;
   if(hasHead) rows.shift();
-  if(!hasHead) idx = {date:0, odo:1, vol:2, fuel:3, full:4, cost:5};
+  if(!hasHead) idx = {date:0, odo:1, vol:2, vol2:-1, fuel:3, fuel2:-1, full:4, cost:5};
   var added = 0, skipped = 0;
   rows.forEach(function(cells){
     var vol = csvNum(cells[idx.vol]);
     var date = csvDate(cells[idx.date]);
     if(!(vol > 0) || !date){ skipped++; return; }
+    var vol2 = idx.vol2 >= 0 ? csvNum(cells[idx.vol2]) : null;
+    if(!(vol2 > 0)) vol2 = 0;
+    var fuel2 = idx.fuel2 >= 0 ? cells[idx.fuel2] : "";
+    if(vol2 > 0 && !fuel2) fuel2 = FL.vehicle.fuel2 || "";
     var e = FL.store.normalizeEntry({
       vehicleId: FL.activeVehicleId,
       date: date,
       odo: idx.odo >= 0 ? csvNum(cells[idx.odo]) : null,
       vol: vol,
+      vol2: vol2,
       fuel: idx.fuel >= 0 ? cells[idx.fuel] : "",
+      fuel2: fuel2,
       full: idx.full >= 0 ? csvBool(cells[idx.full]) : false,
       cost: idx.cost >= 0 ? csvNum(cells[idx.cost]) : null,
       photo: ""
     });
     if(!e){ skipped++; return; }
-    var dup = FL.entries.some(function(x){
-      return x.vehicleId === e.vehicleId && x.vol === e.vol && x.date === e.date && x.odo === e.odo;
-    });
-    if(dup){ skipped++; return; }
+    if(hasEntryDup(e)){ skipped++; return; }
     FL.entries.push(e);
     added++;
   });

@@ -171,6 +171,7 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
 
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -300,6 +301,11 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setSupportZoom(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        // Мост в Java доступен странице, поэтому file:// не должен ходить в сеть
+        // и открывать окна: единственный внешний запрос идёт через FilesBridge.
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
 
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -655,6 +661,20 @@ public class MainActivity extends Activity {
     }
 
     // >>> updater
+    // Ссылка на APK берётся из version.txt, поэтому доверяем только GitHub и https.
+    private static boolean isAllowedApkUrl(String url) {
+        try {
+            java.net.URL u = new java.net.URL(url);
+            if (!"https".equalsIgnoreCase(u.getProtocol())) {
+                return false;
+            }
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase();
+            return host.equals("github.com") || host.equals("objects.githubusercontent.com");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public void installApk(final String url, final String name) {
         runOnUiThread(new Runnable() {
             @Override
@@ -665,6 +685,9 @@ public class MainActivity extends Activity {
                     public void run() {
                         java.io.File apk = null;
                         try {
+                            if (!isAllowedApkUrl(url)) {
+                                throw new Exception("apk host not allowed: " + url);
+                            }
                             String api = buildApiUrl(url);
                             java.net.HttpURLConnection c0 = (java.net.HttpURLConnection) new java.net.URL(api).openConnection();
                             c0.setConnectTimeout(20000);
@@ -717,6 +740,16 @@ public class MainActivity extends Activity {
                             out.close();
                             in.close();
                             c.disconnect();
+                            // Проверяем, что скачался именно APK (ZIP, сигнатура PK\x03\x04),
+                            // а не HTML-страница ошибки или чужой файл.
+                            java.io.RandomAccessFile probe = new java.io.RandomAccessFile(apk, "r");
+                            byte[] magic = new byte[4];
+                            int got = probe.read(magic);
+                            probe.close();
+                            if (got < 4 || magic[0] != 'P' || magic[1] != 'K' || magic[2] != 3 || magic[3] != 4) {
+                                apk.delete();
+                                throw new Exception("downloaded file is not an apk");
+                            }
                             appendLog("I", "installApk: downloaded " + total + " bytes from " + dl);
                         } catch (Exception e) {
                             final String em = e == null ? "null" : (e.getMessage() == null ? e.toString() : e.getMessage());
@@ -842,6 +875,48 @@ public class FilesBridge {
         this.web = web;
     }
 
+    // Белый список хостов: fetchText выполняет запрос в обход CORS, поэтому
+    // произвольный URL из JS стал бы каналом выгрузки данных.
+    private static final String[] NET_HOSTS = {
+            "raw.githubusercontent.com", "github.com", "api.github.com", "objects.githubusercontent.com"
+    };
+
+    private static boolean isAllowedUrl(String url) {
+        try {
+            java.net.URL u = new java.net.URL(url);
+            if (!"https".equalsIgnoreCase(u.getProtocol())) {
+                return false;
+            }
+            String host = u.getHost() == null ? "" : u.getHost().toLowerCase();
+            for (int i = 0; i < NET_HOSTS.length; i++) {
+                if (host.equals(NET_HOSTS[i])) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // Имя файла приходит из JS и попадает в Downloads: убираем разделители пути,
+    // управляющие символы и «..», иначе запись уходит за пределы папки.
+    private static String safeFileName(String name, String fallback) {
+        String base = name == null ? "" : name.trim();
+        base = base.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+        base = base.replace("..", "_");
+        while (base.startsWith(".")) {
+            base = base.substring(1);
+        }
+        if (base.length() == 0) {
+            base = fallback;
+        }
+        if (base.length() > 80) {
+            base = base.substring(base.length() - 80);
+        }
+        return base;
+    }
+
     @JavascriptInterface
     public void fetchText(final String callback, final String url) {
         if (callback == null || callback.length() == 0 || url == null || url.length() == 0) {
@@ -853,6 +928,9 @@ public class FilesBridge {
             public void run() {
                 String res = null, err = null;
                 try {
+                    if (!isAllowedUrl(url)) {
+                        throw new Exception("host not allowed");
+                    }
                     java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                     c.setInstanceFollowRedirects(true);
                     c.setConnectTimeout(10000);
@@ -936,7 +1014,7 @@ public class FilesBridge {
             return;
         }
         final byte[] payload = bytes;
-        final String safeName = (name == null || name.length() == 0) ? "fuel-log.txt" : name;
+        final String safeName = safeFileName(name, "fuel-log.txt");
         final String safeMime = (mime == null || mime.length() == 0) ? "application/octet-stream" : mime;
         activity.runOnUiThread(new Runnable() {
             @Override
@@ -957,7 +1035,7 @@ public class FilesBridge {
         } catch (Exception e) {
             return false;
         }
-        final String safeName = (name == null || name.length() == 0) ? "fuel-log.json" : name;
+        final String safeName = safeFileName(name, "fuel-log.json");
         final String safeMime = (mime == null || mime.length() == 0) ? "application/octet-stream" : mime;
         return activity.saveToDownloads(safeName, safeMime, bytes);
     }

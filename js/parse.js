@@ -96,10 +96,69 @@ function speakFuelNames(t){
     .replace(/(\bаи[\s-]*)?сот[а-я]*\b/g, "аи-100");
 }
 
+/* Объёмы, привязанные к названиям топлива: «40 литров 95-го», «газ 30 л».
+   Каждый объём отдаётся ближайшему упоминанию топлива, поэтому заправку
+   двумя видами можно распознать и в любом порядке слов. */
+function fuelVolumes(text){
+  var fuels = [];
+  for(var i = 0; i < FL.FUELS.length; i++){
+    var f = FL.FUELS[i];
+    var m = f.re.exec(text);
+    if(m) fuels.push({label: f.label, start: m.index, end: m.index + m[0].length});
+  }
+  if(fuels.length < 2) return [];
+
+  var vols = [], re = /(\d+(?:[.,]\d+)?)\s*(?:литр[а-я]*|л)(?![а-я])/g, vm;
+  while((vm = re.exec(text))){
+    vols.push({vol: parseFloat(vm[1].replace(",", ".")), start: vm.index, end: vm.index + vm[0].length});
+  }
+  if(!vols.length) return [];
+
+  /* Пары «топливо — объём» и выбор один-к-одному: при «95-й 40 литров,
+     92-й 30 литров» локальная близость обманывает, а минимум суммарного
+     расстояния даёт верное соответствие. */
+  var pairs = [];
+  fuels.forEach(function(f, fi){
+    vols.forEach(function(v, vi){
+      var d = v.start >= f.end ? v.start - f.end : (f.start >= v.end ? f.start - v.end : 0);
+      if(d <= 26) pairs.push({fi: fi, vi: vi, d: d});
+    });
+  });
+
+  var best = {count: -1, dist: Infinity, assign: []};
+  var used = [];
+  var stack = [];
+  var dfs = function(fi, count, dist){
+    if(fi === fuels.length){
+      if(count > best.count || (count === best.count && dist < best.dist)){
+        best = {count: count, dist: dist, assign: stack.slice()};
+      }
+      return;
+    }
+    dfs(fi + 1, count, dist);
+    for(var pi = 0; pi < pairs.length; pi++){
+      var p = pairs[pi];
+      if(p.fi !== fi || used[p.vi]) continue;
+      used[p.vi] = true;
+      stack.push(p);
+      dfs(fi + 1, count + 1, dist + p.d);
+      stack.pop();
+      used[p.vi] = false;
+    }
+  };
+  dfs(0, 0, 0);
+
+  var out = [];
+  best.assign.forEach(function(p){
+    out.push({label: fuels[p.fi].label, vol: vols[p.vi].vol, index: fuels[p.fi].start});
+  });
+  return out;
+}
+
 function parseFill(raw){
   var text = mergeThousands(convertNumbers(speakFuelNames(normalizeText(raw))));
   var now = new Date();
-  var res = {date: parseDateText(text, now), vol:null, odo:null, cost:null, ppl:null, fuel:null, full:null, raw:text};
+  var res = {date: parseDateText(text, now), vol:null, vol2:null, odo:null, cost:null, ppl:null, fuel:null, fuel2:null, full:null, raw:text};
   var fuelSpan = null;
   for(var fi = 0; fi < FL.FUELS.length; fi++){
     var fm = text.match(FL.FUELS[fi].re);
@@ -154,7 +213,9 @@ function parseFill(raw){
   if(res.vol === null && km) res.vol = parseFloat(km[1].replace(",", "."));
   var kmo = text.match(/(?:пробег|одометр|спидометр)\D{0,12}(\d+(?:[.,]\d+)?)/);
   if(res.odo === null && kmo) res.odo = parseFloat(kmo[1].replace(",", "."));
-  var kmc = text.match(/(?:на|за|заплатил|отдал|стоимость|сумма|итого|чек)\D{0,12}(\d+(?:[.,]\d+)?)/);
+  /* Ключевое слово суммы должно быть отдельным словом: иначе «залил» и «газа»
+     дают ложное «за» и сумма берётся из литров или пробега. */
+  var kmc = text.match(/(?:^|\s)(?:на|за|заплатил|отдал|стоимость|сумма|итого|чек)\s+\D{0,8}(\d+(?:[.,]\d+)?)/);
   if(res.cost === null && kmc) res.cost = parseFloat(kmc[1].replace(",", "."));
 
   var maxOdo = null;
@@ -179,7 +240,31 @@ function parseFill(raw){
   if(res.vol !== null && res.cost !== null) res.ppl = res.cost / res.vol;
   if(res.vol !== null && res.ppl !== null && res.cost === null) res.cost = res.ppl * res.vol;
 
+  /* Два вида топлива в одной фразе: «40 литров 95-го и 30 литров газа».
+     Основным считается тот, что уже распознан, иначе первый по тексту. */
+  var explicitPpl = nums.some(function(n){ return n.role === "ppl"; });
+  var mentions = fuelVolumes(text).filter(function(m){ return m.vol !== null && m.vol > 0 && m.vol <= 400; });
+  if(mentions.length >= 2){
+    var primary = null, secondary = null, mi;
+    for(mi = 0; mi < mentions.length; mi++){
+      if(mentions[mi].label === res.fuel){ primary = mentions[mi]; break; }
+    }
+    if(!primary) primary = mentions[0];
+    for(mi = 0; mi < mentions.length; mi++){
+      if(mentions[mi] !== primary && mentions[mi].label !== primary.label){ secondary = mentions[mi]; break; }
+    }
+    if(secondary){
+      res.fuel = primary.label;
+      res.vol = primary.vol;
+      res.fuel2 = secondary.label;
+      res.vol2 = secondary.vol;
+      if(res.cost !== null && !explicitPpl) res.ppl = null;
+    }
+  }
+
   if(res.vol !== null && (res.vol <= 0 || res.vol > 400)) res.vol = null;
+  if(res.vol2 !== null && (res.vol2 <= 0 || res.vol2 > 400)){ res.vol2 = null; res.fuel2 = null; }
+  if(res.vol2 === null) res.fuel2 = null;
   if(res.odo !== null && (res.odo < 0 || res.odo > 3000000)) res.odo = null;
   if(res.cost !== null && (res.cost <= 0 || res.cost > 200000)) res.cost = null;
   return res;

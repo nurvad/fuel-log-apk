@@ -1,9 +1,13 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<!-- Приложение открывается с file:///android_asset, но в WebView есть Java-мост.
+     CSP запрещает внешние скрипты, фреймы и формы: единственный сетевой адрес —
+     version.txt на GitHub (через нативный мост или fetch). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: blob: file:; font-src 'self' file:; connect-src https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>try{
   var m = localStorage.getItem("fuel-log.theme");
   var a = localStorage.getItem("fuel-log.themeActual");
@@ -12,6 +16,7 @@
   document.documentElement.setAttribute("data-theme", a);
 }catch(e){}</script>
 <title>Топливо — журнал заправок</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -81,6 +86,15 @@
             <div class="tankbar">
               <i id="tankFill" style="width:0%"></i>
               <span class="tankmark" id="tankMark" style="left:88%"></span>
+            </div>
+          </div>
+          <div class="tankline" id="tankLine2" hidden>
+            <div class="tankline-row">
+              <span id="tankNow2">Газ ≈ 0 л</span>
+            </div>
+            <div class="tankbar">
+              <i id="tankFill2" style="width:0%"></i>
+              <span class="tankmark" id="tankMark2" style="left:88%"></span>
             </div>
           </div>
         </div>
@@ -314,6 +328,16 @@
       </label>
       <label>Сумма, ₽<input type="number" name="cost" step="0.01" min="0"></label>
     </div>
+    <div class="two">
+      <label>Второе топливо
+        <select name="fuel2">
+          <option value="">Нет</option>
+          <option>АИ-92</option><option>АИ-95</option><option>АИ-G95</option>
+          <option>АИ-98</option><option>АИ-G100</option><option>ДТ</option><option>Газ</option>
+        </select>
+      </label>
+      <label>Литры второго<input type="number" name="vol2" step="0.01" min="0"></label>
+    </div>
     <label class="check"><input type="checkbox" name="full"> Полный бак</label>
     <div class="dialog-actions">
       <button type="button" class="ghost" id="editCancel">Отмена</button>
@@ -328,10 +352,32 @@
     <label>Название<input type="text" name="name" maxlength="40" placeholder="Мой автомобиль"></label>
     <label>Модель<input type="text" name="model" maxlength="60" placeholder="Марка и модель"></label>
     <div class="two">
+      <label>Основное топливо
+        <select name="fuel">
+          <option>АИ-92</option><option>АИ-95</option><option>АИ-G95</option>
+          <option>АИ-98</option><option>АИ-G100</option><option>ДТ</option><option>Газ</option>
+        </select>
+      </label>
+      <label>Второе топливо
+        <select name="fuel2">
+          <option value="">Нет</option>
+          <option>АИ-92</option><option>АИ-95</option><option>АИ-G95</option>
+          <option>АИ-98</option><option>АИ-G100</option><option>ДТ</option><option>Газ</option>
+        </select>
+      </label>
+    </div>
+    <div class="two">
       <label>Бак по паспорту, л<input type="number" name="tank" min="10" max="300" step="0.5"></label>
       <label>После отсечки, л<input type="number" name="extra" min="0" max="60" step="0.5"></label>
     </div>
-    <p class="dialog-note" id="vehicleNote">Максимум под пробку: 68 л</p>
+    <div class="two">
+      <label>Бак второго топлива, л<input type="number" name="tank2" min="0" max="300" step="0.5" value="0"></label>
+      <label>После отсечки 2, л<input type="number" name="extra2" min="0" max="60" step="0.5" value="0"></label>
+    </div>
+    <label>Коэффициент: 1 л второго = K л основного
+      <input type="number" name="ratio" min="0.3" max="3" step="0.05" value="1">
+    </label>
+    <p class="dialog-note" id="vehicleNote">Основное топливо: до 68 л под пробку.</p>
     <div class="dialog-actions">
       <button type="button" class="ghost" id="vehicleCancel">Отмена</button>
       <button type="submit" class="primary">Сохранить</button>
@@ -567,7 +613,9 @@
 <script src="js/ui.js"></script>
 <script src="js/entries.js"></script>
 <script src="js/dashboard.js"></script>
+<script src="js/styles.js"></script>
 <script src="js/screens.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/wizard.js"></script>
 <script src="js/update.js"></script>
 <script src="js/import.js"></script>

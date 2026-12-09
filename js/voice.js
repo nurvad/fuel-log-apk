@@ -5,21 +5,28 @@ window.FL = window.FL || {};
 
 FL._voice = FL._voice || {};
 
-// Словарь читаемых сообщений об ошибках (нормализуются в нижний регистр).
+// Словарь читаемых сообщений об ошибках. Коды — Android SpeechRecognizer
+// (6 — таймаут речи, 7 — не расслышал, 8 — распознаватель занят, 9 — нет доступа).
 var voiceErrors = FL.VOICE_ERRORS || {
-  "no-speech": "Речь не обнаружена",
-  "audio-capture": "Микрофон недоступен",
-  "not-allowed": "Доступ к микрофону запрещен",
-  "network": "Ошибка сети",
-  "aborted": "Распознавание отменено",
+  "1": "Распознаванию нужен интернет — проверьте связь.",
+  "2": "Сеть не отвечает, попробуйте ещё раз.",
+  "3": "Микрофон занят другим приложением.",
+  "6": "Долго молчали — удерживайте «+» и говорите.",
+  "7": "Не расслышал — попробуйте ещё раз.",
+  "8": "Распознавание занято — попробуйте ещё раз.",
+  "9": "Нет доступа к микрофону — разрешите его в настройках приложения.",
   "not-supported": "Голосовой ввод недоступен на этом устройстве"
 };
-function voiceErr(key){
-  var k = String(key);
-  if(key === "6") return voiceErrors["not-allowed"] || "Доступ к микрофону запрещен";
-  if(key === "7") return voiceErrors["no-speech"] || "Речь не обнаружена";
-  if(key === "8") return voiceErrors["audio-capture"] || "Микрофон недоступен";
-  return voiceErrors[k] || (String(key).toLowerCase().indexOf("network") >= 0 ? (voiceErrors["network"] || "Ошибка сети") : "Распознавание не сработало");
+function voiceErr(code){
+  var key = String(code);
+  if(voiceErrors[key]) return voiceErrors[key];
+  var low = key.toLowerCase();
+  if(low.indexOf("network") >= 0) return voiceErrors["2"] || "Сеть не отвечает, попробуйте ещё раз.";
+  if(low === "not-allowed" || low === "service-not-allowed") return voiceErrors["9"] || "Нет доступа к микрофону.";
+  if(low === "no-speech") return voiceErrors["7"] || "Не расслышал — попробуйте ещё раз.";
+  if(low === "audio-capture") return voiceErrors["3"] || "Микрофон недоступен.";
+  if(low === "aborted") return "Распознавание отменено.";
+  return "Распознавание не сработало — попробуйте ещё раз.";
 }
 
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -48,7 +55,8 @@ function initWebVoice(){
     }
     setRecText((voiceFinal + interim).trim());
   };
-  // Ошибки нормализуются в читаемый ключ; штатные прерывания пропускаются.
+  // Штатные прерывания (отмена, тишина в web-распознавании) запись не рвут:
+  // сессию продолжает onend ниже, а понятный текст ошибки даёт нативный мост.
   rec.onerror = function(ev){
     if(ev.error === "aborted" || ev.error === "no-speech") return;
     stopVoice(voiceErr(ev.error));
@@ -134,23 +142,26 @@ function applyVoice(text){
     FL.log && FL.log("I", "voice: command reminders"); voiceReminders(); return;
   }
   var p = FL.parse.parseFill(text);
-  FL.log && FL.log("I", "voice: parsed {" + "odo=" + p.odo + ", vol=" + p.vol + ", cost=" + p.cost + ", ppl=" + p.ppl + ", fuel=" + p.fuel + ", full=" + p.full + "}");
+  FL.log && FL.log("I", "voice: parsed {" + "odo=" + p.odo + ", vol=" + p.vol + ", vol2=" + p.vol2 + ", cost=" + p.cost + ", ppl=" + p.ppl + ", fuel=" + p.fuel + ", fuel2=" + p.fuel2 + ", full=" + p.full + "}");
   // Автоподстановка пробега по умолчанию (если назван объём, но не пробег).
   var odo = p.odo;
   if(odo === null && p.vol !== null && FL.analyze && FL.analyze.maxOdoValue){
     var lastOdo = FL.analyze.maxOdoValue();
     if(lastOdo !== null){ odo = lastOdo; FL.log && FL.log("I", "voice: odo auto-filled from history " + lastOdo); }
   }
-  var ppl = p.ppl !== null ? p.ppl : (p.vol ? (p.cost !== null ? p.cost / p.vol : null) : null);
+  var ppl = p.ppl;
+  if(ppl === null && p.vol && p.cost !== null && !p.vol2) ppl = p.cost / p.vol;
   if(odo !== null || p.vol !== null){
     FL.openWizard && FL.openWizard({
       odo: odo,
       vol: p.vol,
       fuel: p.fuel || FL.lastFuel() || "АИ-95",
+      vol2: p.vol2,
+      fuel2: p.fuel2,
       ppl: ppl,
       full: p.full === null ? true : p.full
     });
-    FL.log && FL.log("I", "voice: wizard opened with odo=" + odo + " vol=" + p.vol + " ppl=" + ppl + " fuel=" + (p.fuel || FL.lastFuel() || "АИ-95"));
+    FL.log && FL.log("I", "voice: wizard opened with odo=" + odo + " vol=" + p.vol + (p.vol2 ? " vol2=" + p.vol2 : "") + " ppl=" + ppl + " fuel=" + (p.fuel || FL.lastFuel() || "АИ-95"));
     FL.toast && FL.toast("Проверьте данные и нажмите «Сохранить»");
   }else{
     FL.openWizard && FL.openWizard({});
@@ -169,7 +180,8 @@ window.__voiceOnResult = function(text, isFinal){
 };
 window.__voiceOnEnd = function(){ FL.log && FL.log("I", "voice: native end"); stopVoice(); };
 window.__voiceOnError = function(code){
-  if(code === "6" || code === "7" || code === "8"){ return; }
+  // Любая ошибка завершает сессию: раньше коды 6/7/8 глушились и запись
+  // оставалась висеть с включённым индикатором.
   FL.log && FL.log("E", "voice: native error code=" + code);
   stopVoice(voiceErr(code));
 };

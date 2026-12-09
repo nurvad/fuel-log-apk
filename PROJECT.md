@@ -3,7 +3,7 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.16 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.17 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
 2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
@@ -11,7 +11,8 @@
 2.0.11 — голос и ошибки распознавания, 2.0.12 — пустой экран/импорт, подписи баз,
 мягкий флаг расхода, камера, 2.0.13 — runtime-доступ к камере,
 2.0.14 — донат без реквизитов, 2.0.15 — перевод по номеру в Сбере,
-2.0.16 — безопасность импорта, приватность логов, политика, старые WebView) следить по `CHANGELOG` в `config.js`.
+2.0.16 — безопасность импорта, приватность логов, политика, старые WebView,
+2.0.17 — два вида топлива и газ) следить по `CHANGELOG` в `config.js`.
 Экран — WebView, вёрстка и логика в `js/`, нативная часть генерируется `gen.py` на Java.
 
 ---
@@ -31,22 +32,25 @@ gen.py          генератор gradle-проекта, в том числе �
                   стили главного экрана (2.0.1)
   version.txt     строка 1 — версия, строка 2 — ссылка на APK
   js/
-    config.js     константы, CHANGELOG, APP_VERSION, адрес обновления, STYLES  ~18 КБ
-    core.js       утилиты DOM, форматирование, даты                     ~2 КБ
-    store.js      данные, IndexedDB, нормализация, ревизия             ~13 КБ
-    parse.js      разбор текста и голоса                               ~8,5 КБ
-    analyze.js    расчёты с кэшем, сроки напоминаний                    ~8 КБ
-    charts.js     SVG-графики: линия, столбцы, спидометр               ~8,5 КБ
-    report.js     копии, экспорт JSON, PDF-отчёт, сравнение версий     ~8,7 КБ
-    voice.js      голосовой ввод                                       ~6,5 КБ
-    ui.js         диалоги, тосты, буфер обмена, тема, initStyle        ~5,5 КБ
-    entries.js    сохранение и отмена записи, демо-данные, онбординг    ~3 КБ
-    dashboard.js  главный экран: renderByStyle и стили (2.0.1)         ~29 КБ
-    screens.js    расходы, напоминания, гараж, настройки, правка записи ~14 КБ
-    wizard.js     мастер ввода, фото чека, справка «Как писать»        ~8 КБ
-    update.js     проверка и установка обновлений                      ~4,5 КБ
-    import.js     импорт JSON и защита от двойного чтения файла        ~3 КБ
-    events.js     все подписки на события (bindEvents)                ~18,8 КБ
+    config.js     константы, CHANGELOG, APP_VERSION, адрес обновления, STYLES ~28 КБ
+    core.js       утилиты DOM, форматирование, даты, localStorage       ~2,5 КБ
+    store.js      данные, IndexedDB, нормализация, топливо, ревизия    ~15 КБ
+    parse.js      разбор текста и голоса, два вида топлива             ~12 КБ
+    analyze.js    расчёты с кэшем, приведённый объём, сроки            ~11 КБ
+    charts.js     SVG-графики: линия, столбцы, спидометр                ~9 КБ
+    report.js     копии, экспорт JSON, PDF-отчёт, сравнение версий     ~10 КБ
+    voice.js      голосовой ввод                                      ~10 КБ
+    ui.js         диалоги, тосты, буфер обмена, тема, initStyle         ~6 КБ
+    entries.js    сохранение и отмена записи, демо-данные, онбординг    ~4 КБ
+    dashboard.js  главный экран: renderByStyle, классика, commit       ~20 КБ
+    styles.js     стили главного экрана: Слои, Баки, Диагностика,      ~16 КБ
+                  Сравнение, Пульт (render*Style, segStats, stTile)
+    screens.js    расходы, напоминания, гараж, правка записи           ~13 КБ
+    settings.js   настройки, «Что нового», политика, поддержка автора   ~4 КБ
+    wizard.js     мастер ввода, второе топливо, фото чека, справка     ~11 КБ
+    update.js     проверка и установка обновлений                       ~6 КБ
+    import.js     импорт JSON/CSV, два вида топлива, защита от двойного ~8 КБ
+    events.js     все подписки на события (bindEvents)                ~23,5 КБ
     app.js        режимы экрана и публичный API модулей                  ~0,6 КБ
     main.js       перехват логов, запуск проверки обновления, init()   ~1,6 КБ
 ```
@@ -56,8 +60,8 @@ gen.py          генератор gradle-проекта, в том числе �
 
 ```
 config → core → store → parse → analyze → charts → report → voice
-       → ui → entries → dashboard → screens → wizard → update → import
-       → events → app → main
+       → ui → entries → dashboard → styles → screens → settings → wizard
+       → update → import → events → app → main
 ```
 
 Добавили новый файл — добавьте его в `index.html` до `app.js`. `gen.py` подхватит его сам.
@@ -65,24 +69,34 @@ config → core → store → parse → analyze → charts → report → voice
 ## 2. Кто за что отвечает
 
 - **config.js** — `LS_KEY`, `DEFAULT_VEHICLE_ID`, `ADMIN_EMAIL` (адрес для кнопки
-  «Отправить админу»), `FUELS` (с регэкспами для голоса) и
+  «Отправить админу»), `FUELS` (с регэкспами для голоса; «Газ» ловит
+  `газ[а-я]*`, `гбо`, `пропан`, `метан`) и
   `FUEL_COLORS`, `FUEL_ALIASES` (старые метки → новые), `FUEL_LIST` (варианты в мастере),
   `EXPENSE_CATEGORIES`/`EXPENSE_BY_ID`,
 `REMINDER_TYPES`/`REMINDER_BY_ID`, `ICON_EDIT`, `ICON_DEL`, `CHANGELOG`, `VOICE_ERRORS`,
   `APP_VERSION`, `ANOMALY` (marginPct/minL100 для мягкого флага расхода), `UPDATE_INFO_URL`, `DEFAULT_STYLE`, `STYLES` (массив `{id, name, desc}`:
   `classic`, `gauges`, `buckets`, `diagnostic`, `compare`, `panel`),
-  `DONATE` (ссылки `sbp` — общая СБП-страница и `sbpSber` — страница Сбера по номеру
-  телефона, получатель `recipient` и `banks` — `{id, name, mark,
-  account, bik, corr, bank}` для перевода по реквизитам). Функций нет.
+  `DONATE` — только ссылки перевода: `payUrl` (страница Сбера по номеру телефона) и
+  `sbp` (общая СБП-страница); реквизитов и получателя в приложении нет с 2.0.14,
+  они живут на странице проекта. Функций нет.
 - **core.js** — `FL.el(id)`, `FL.fmt(v,d)`, `FL.esc(s)`, `FL.uid()`, `FL.num(v)`,
   `FL.pad2(n)`, `FL.plural(n,...)`, `FL.isoLocal`, `FL.dateShort`, `FL.dateFull`,
-  `FL.dateStamp`, `FL.timeOf`, `FL.monthShort`, `FL.nfCache`.
+  `FL.dateStamp`, `FL.timeOf`, `FL.monthShort`, `FL.nfCache`; `FL.lsGet(key, fallback)` /
+  `FL.lsSet(key, value)` — единственный способ читать и писать `localStorage`
+  (кроме инлайн-скрипта темы в `index.html` и `store.js`, где нужен признак переполнения).
 - **store.js** — состояние `FL.entries`, `FL.expenses`, `FL.reminders`, `FL.vehicles`,
   `FL.activeVehicleId`, `FL.vehicle`, `FL.editingVehicleId`, `FL.storageOk`;
   нормализация (`normalizeEntry`, `normalizeExpense`, `normalizeReminder`,
-  `normalizeVehicle(s)`, `sanitizePhoto`), `saveState`, `loadState`, `syncVehicle`,
+  `normalizeVehicle(s)`, `normalizeFuel`, `normalizeRatio`, `sanitizePhoto`),
+  `saveState`, `loadState`, `syncVehicle`,
   `getVehicleById`, выборки (`FL.store.activeList`, `activeExpenses`, `activeReminders`,
   `vehicleEntriesCount`, `vehicleLabel`, `expenseLabel`, `expenseColor`), `revision()`.
+  Топливные поля (2.0.17): у авто `fuel` (основное, по умолчанию `АИ-95`), `fuel2`
+  (второе или `""`), `ratio` (1 л второго = `ratio` л основного, 0,3…3, по умолчанию 1),
+  `tank2`/`extra2` (бак второго топлива); у записи `vol`/`fuel` и `vol2`/`fuel2`
+  (второе топливо необязательно: `vol2 > 0` только вместе с валидным `fuel2 != fuel`).
+  Старые записи и авто без второго топлива читаются как раньше: `vol2 = 0`, `fuel2 = ""`,
+  `ratio = 1`.
   `saveState(source)` логирует размер, источник и ревизию и предупреждает о пустом
   сохранении; `loadState` не подменяет непустые данные пустым состоянием, демо создаёт
   только при реально первом запуске. `applyData` выбирает `activeVehicleId` по машине
@@ -91,25 +105,40 @@ config → core → store → parse → analyze → charts → report → voice
   Поля напоминания: `dueDate`, `dueOdo`, `everyKm`, `everyMonths`, `lastDone`,
   `lastOdo`, `doneDate` (подробно — §8).
   Низкоуровневый IndexedDB спрятан в `FL._db = {open, get, put, snapshot}`.
-- **parse.js** — `parseFill(text)` → `{odo, vol, cost, ppl, fuel, full}`; числа словами,
-  склейка тысяч, относительные даты, топливо на слух.
+- **parse.js** — `parseFill(text)` → `{odo, vol, vol2, cost, ppl, fuel, fuel2, full}`;
+  числа словами, склейка тысяч, относительные даты, топливо на слух.
+  `fuelVolumes(text)` привязывает объёмы к названиям топлива («40 литров 95-го и
+  30 литров газа») выбором пар один-к-одному по минимальному расстоянию; при двух
+  видах `vol2/fuel2` заполняются, цена за литр из общей суммы не выводится.
 - **analyze.js** — `FL.analyze.analyze()` с кэшем по `store.revision()`,
-  `invalidate()`, `maxOdoValue()`, `maxTank()`, `tankEstimate(a)`, `countCosted()`,
+  `invalidate()`, `maxOdoValue()`, `maxTank()`, `maxTank2()`, `fuelRatio()`,
+  `entryEqVol(e)` (объём, приведённый к основному топливу), `tankEstimate(a)`,
+  `countCosted()`,
   `ownershipStats()`, `segments(list)` / `summarizeSegments(ff)` (общий расчёт
-  отрезков «полный бак → полный бак»), `segmentHigh(l100, avg)` (мягкий флаг:
+  отрезков «полный бак → полный бак»; у отрезка `vol`, `vol2`, `volEq`, `l100`
+  считается по `volEq = vol + vol2 * ratio`), `segmentHigh(l100, avg)` (мягкий флаг:
   выше личного среднего на `ANOMALY.marginPct`, не ниже `minL100`); напоминания:
   `reminderDue(r)` (эффективный срок),
   `reminderStatus(r,a)`, `reminderTarget(r)`, `addMonthsIso(iso, months)`. Модель срока — §8.
+  Итоги `analyze()`: `totalVol`, `totalVol2`, `totalLitres`, `totalEq`, `avgPrice`
+  (₽ за фактический литр), `priceEq` (₽ за приведённый литр, из него `costPerKm`).
+  `tankEstimate` возвращает остаток по каждому баку: `level/pct/cap` и
+  `level2/pct2/cap2`; запас хода считается по сумме в приведённых литрах.
 - **charts.js** — `renderLine`, `renderBars`, `renderGauge`. Режим графика живёт в
   `FL.chartMode` (`consumption` / `price` / `odo` / `sum`), данные готовит `dashboard.js`.
 - **report.js** — `FL.report.exportJSON`, `download`, `autoBackup(force)`,
   `canAutoBackup`, `printReport`, `compareVersions`. Копии — `Downloads/Топливо/`.
+  PDF/HTML-отчёт с 2.0.17 печатает суммарные литры (оба вида) и «АИ-95 + Газ»
+  в колонке топлива; если у авто есть второе топливо, в подписи баз указан
+  коэффициент приведения, а расход остаётся приведённым.
 - **voice.js** — `startVoice`, `stopVoice`, `applyVoice`, `showRec`, `setRecText`,
   `fabState`; мост `window.AndroidVoice` либо `SpeechRecognition`. Нативные колбэки:
   `__voiceOnStart`, `__voiceOnResult`, `__voiceOnEnd`, `__voiceOnError`.
-  Ошибки распознавания нормализуются через `voiceErr(code)` — словарь поверх
-  `FL.VOICE_ERRORS` (коды «6»/«7»/«8» → «доступ запрещён/речь не обнаружена/
-  микрофон недоступен»). В `applyVoice`, если распознан объём, но не пробег,
+  Ошибки распознавания нормализуются через `voiceErr(code)` поверх
+  `FL.VOICE_ERRORS` по кодам Android `SpeechRecognizer` (6 — таймаут речи,
+  7 — не расслышал, 8 — распознаватель занят, 9 — нет доступа к микрофону);
+  `__voiceOnError` завершает сессию для любого кода, иначе индикатор записи
+  остаётся включённым. В `applyVoice`, если распознан объём, но не пробег,
   пробег авто-подставляется из `FL.analyze.maxOdoValue()` (история, без `commit()`).
   Диалог ответа (`showVoiceAnswer`) открывается через `FL.openDialog` (§3.2),
   безопасный перезапуск `onend` — только при `listening && !finishing`.
@@ -124,47 +153,66 @@ config → core → store → parse → analyze → charts → report → voice
 - **entries.js** — `saveEntry`, `undoLast`, `recentEntries`, `lastFuel`, `lastPpl`,
   `markOnboarded`, `dropDemo`, `maybeOnboard` (онбординг; вызывается из `main.js`),
   `maybeKeyMigration` — предупреждение о смене ключа подписи; работает только в 1.7.9
-  и только при наличии реальных записей (не демо).
-- **dashboard.js** — `renderAll()` → `renderByStyle()` и всё для главного экрана.
+  и только при наличии реальных записей (не демо). `saveEntry` проставляет
+  `vehicleId` активного авто и прогоняет запись через `normalizeEntry`, поэтому
+  `vol2/fuel2` не могут сохраниться без объёма и валидной метки.
+- **dashboard.js** — `renderAll()` → `renderByStyle()` и всё для «Классики».
   `renderByStyle()` переключает контейнеры `#dashClassic`/`#dashAlt` через `hidden`:
   для `classic` вызывает полный набор блоков (`renderVehicle`, `renderKpis`,
   `renderTank`, `renderOwnership`, `renderMainChart`, `renderMonths`, `renderBreakdown`,
-  `renderTable`); для остальных стилей — рендер одного из вариантов:
-  `renderGaugesStyle` (Слои), `renderBucketsStyle` (Баки), `renderDiagnosticStyle`
-  (Диагностика), `renderCompareStyle` (Сравнение), `renderPanelStyle` (Пульт),
-  плюс хелперы `stTile`, `maxTankCap`, `stylePrev`, `segStats`, `prevStats`, `curStats`.
-  «Слои» и «Диагностика» берут прошлый расход из `prevStats` (все отрезки полного бака,
-  кроме последнего), «Сравнение» — прошлые отрезки `↦` последний (`segStats` считает
-  заправки между `from` и `to` отрезка).
+  `renderTable`); для остальных стилей зовёт рендер из `styles.js` (по имени стиля).
   Также `renderKpis`, `renderTank`, `renderMainChart`, `renderMonths`, `renderBreakdown`,
   `renderOwnership`, `renderTable`, `renderDemoBanner`, `renderReminderBanner`,
-  `commit()`. `renderTable` отличает «записей нет» от «поиск отсеял всё» и показывает
-  общее число записей.
-- **screens.js** — расходы, напоминания, гараж/авто, настройки, «Что нового»,
-  `openEdit`/`deleteEntry`; `completeReminder` переносит `lastDone`/`lastOdo` на сегодня
+  `emptyJournal`, `basisNote(±Html)`, `anomalyMarginPct`, `animateGauge`, `commit()`.
+  «Залито» и разбивка по видам используют `totalLitres` (фактические литры),
+  расход — приведённый `avg`; `renderTank` показывает второй бак (`#tankLine2`)
+  только когда у авто есть второе топливо. `renderTable` отличает «записей нет» от
+  «поиск отсеял всё», печатает оба топлива и литры «40,0 + 30,0».
+- **styles.js** — альтернативные стили главного экрана: `renderGaugesStyle` (Слои),
+  `renderBucketsStyle` (Баки), `renderDiagnosticStyle` (Диагностика),
+  `renderCompareStyle` (Сравнение), `renderPanelStyle` (Пульт) и их хелперы
+  `stTile`, `fillsSub`, `maxTankCap`, `stylePrev`, `segStats`, `prevStats`, `curStats`.
+  «Слои» и «Диагностика» берут прошлый расход из `prevStats` (все отрезки полного бака,
+  кроме последнего), «Сравнение» — прошлые отрезки `↦` последний (`segStats` считает
+  заправки между `from` и `to` отрезка и приводит объём второго топлива). «Баки»
+  считают число баков по `totalEq`, а подпись показывает фактические литры.
+  Стили ничего не сохраняют: данные трогает только `commit()` в `dashboard.js`.
+- **screens.js** — расходы, напоминания, гараж/авто, правка записи,
+  `openEdit`/`deleteEntry`; `fillSelectOptions` заполняет списки категорий и типов;
+  `vehicleFuelsLine` печатает «АИ-95 · бак 55 л + Газ 44 л»; форма авто хранит
+  `fuel`, `fuel2`, `tank2`, `extra2`, `ratio`; `openEdit` подставляет `vol2/fuel2`.
+  `completeReminder` переносит `lastDone`/`lastOdo` на сегодня
   и текущий пробег и продлевает `dueDate`/`dueOdo` (или ставит `doneDate` для разовых).
-  `renderLogMeta()` (вызывается из `openSettings`) пишет рядом с кнопкой «Лог телефона»
-  число строк и размер лога. `openSettings` также вызывает `renderStyleSelect()`:
-  `#styleSelect` заполняется из `FL.STYLES`, текущий — `FL.styleMode`.
-  Поддержка автора: `openDonate`/`closeDonate` (шторка `#donateDialog` через
-  `FL.openDialog`), `renderDonate` (реквизиты из `FL.DONATE.banks`), `openDonateUrl`
-  (мост `AndroidFiles.openUrl`, иначе `window.open`) с обёртками `openDonateSber`
-  (`FL.DONATE.sbpSber`) и `openDonateSbp` (`FL.DONATE.sbp`), `donateBankText`.
+- **settings.js** — `openSettings`/`closeSettings`, «Что нового» (`FL.toggleChangelog`),
+  `renderStyleSelect` (`#styleSelect` из `FL.STYLES`, текущий — `FL.styleMode`),
+  `renderLogMeta` (число строк и размер лога рядом с кнопкой «Лог телефона»),
+  политика конфиденциальности (`openPrivacy`) и поддержка автора: `openDonate`/
+  `closeDonate` (шторка `#donateDialog` через `FL.openDialog`), `openDonateUrl`
+  (мост `AndroidFiles.openUrl`, иначе `window.open`), `openDonatePay`.
 - **wizard.js** — `var wiz` (шаг и данные), `openWizard`, `renderWizard`, `wizNext`,
-  `closeWizard`, `readPhoto`, `openPhoto`, `helpContent`.
+  `closeWizard`, `readPhoto`, `openPhoto`, `helpContent`, `wizFuelOptions`,
+  `wizNumberField`. Пять шагов прежние; если у авто задано второе топливо, на шаге
+  «Сколько залито» появляется поле `#wizInput2`, на шаге «Топливо» — второй ряд
+  `data-fuel2` с вариантом «Нет», на шаге цены — вторая цена. `cost` пишется как
+  `ppl*vol + ppl2*vol2`; при пустом втором объёме запись сохраняется без `vol2/fuel2`.
 - **update.js** — `checkUpdate`, `installUpdate`, `checkUpdateAtStart`,
-  `scheduleStartupUpdate`; мост `AndroidFiles`:
+  `scheduleStartupUpdate`, `safeUpdateUrl` (только `https` и хосты GitHub —
+  `github.com`, `objects.githubusercontent.com`, `raw.githubusercontent.com`);
+  мост `AndroidFiles`:
   `fetchText(callback, url)` и `downloadAndInstall(url, name)` — без токена и заголовков
   авторизации. При входе выполняется одна проверка за запуск (`scheduleStartupUpdate` →
   `checkUpdateAtStart`): молча, после онбординга и только когда нет открытых диалогов.
   Если версия новее, открывается `#updateDialog` с предложением обновить, установка
-  начинается по кнопке «Скачать и установить». Ручная кнопка использует тот же диалог.
+  начинается по кнопке «Скачать и установить». Ссылка на APK проверяется ещё раз
+  в `installUpdate`; чужой хост — отказ с тостом. Ручная кнопка использует тот же диалог.
 - **import.js** — `importTextFile(text)` (JSON), `importCsvText(text)` (CSV),
   `importAnyText(text)` (JSON по первому символу `{`/`[`, иначе CSV); общий
   `window.__importGuard` против двойного чтения (нативный мост и `<input type=file>`
   в одном кадре). CSV: разделитель `;`, tab или `,` (выбирается по числу колонок в
   первой строке), шапка необязательна; колонки по названиям (дата/пробег/литры/
   топливо/полный бак/сумма) или позиционно `дата;пробег;литры;топливо;полный;сумма`;
+  с 2.0.17 понимаются `литры2`, `топливо2` и отдельная колонка `газ` (объём второго
+  топлива, метка берётся из настроек авто, если не задана).
   даты `ГГГГ-ММ-ДД` и `ДД.ММ.ГГГГ`, десятичная запятая, `да/1/true` для полного бака.
   Дубликаты (vol+date+odo) пропускаются. Импорт реальных записей удаляет демо
   (`demo:true`) и выбирает активной машину с записями (`bestVehicleByEntries`),
@@ -181,6 +229,9 @@ config → core → store → parse → analyze → charts → report → voice
   `keyMigrationExport`/`keyMigrationLater` — экспорт JSON и закрытие предупреждения
   о смене ключа. С 2.0.3 точечно логирует действия: добавление/правку/удаление
   записи, расхода и напоминания, смену авто, экспорт и автобэкап.
+  С 2.0.17 форма авто отправляет `fuel/fuel2/tank2/extra2/ratio` (при `fuel2 = ""`
+  баки второго топлива обнуляются), мастер ловит `data-fuel2` и сбрасывает `vol2/ppl2`
+  при выборе «Нет», правка записи сохраняет/сбрасывает `vol2/fuel2`.
 - **app.js** — `FL.chartMode`, `FL.tableQuery` и публичный API: `FL.openWizard`,
   `FL.saveEntry`, `FL.renderAll`, `FL.openReminders`, `FL.bindEvents`, `FL.lastFuel`,
   `FL.initTheme`, `FL.initStyle`, `FL.renderByStyle`, `FL.renderStyleSelect`,
@@ -225,6 +276,24 @@ config → core → store → parse → analyze → charts → report → voice
     `renderByStyle()` и никогда не трогает данные: не вызывать `commit()` при смене
     стиля. Видимость контейнеров задаёт только `hidden`; не менять `display` напрямую
     (см. §4).
+11. **CSP в `index.html` не ослаблять.** `default-src 'none'`, скрипты и стили только
+    свои (`'self'` + `file:` + `'unsafe-inline'` для инлайн-скрипта темы), сеть —
+    только `https://raw.githubusercontent.com` и `https://api.github.com`. Внешние
+    скрипты, шрифты, CDN и фреймы не подключать: в WebView есть Java-мост, и любая
+    сторонняя загрузка становится каналом доступа к файлам и установщику.
+12. **Сетевые и файловые мосты проверяют вход.** `FilesBridge.fetchText` ходит только
+    на `raw.githubusercontent.com`, `github.com`, `api.github.com`,
+    `objects.githubusercontent.com`; `installApk` — только `github.com` и
+    `objects.githubusercontent.com` и проверяет сигнатуру `PK\x03\x04`; имена файлов
+    проходят `safeFileName` (без `/`, `\`, `..` и управляющих символов). Не ослаблять:
+    эти методы вызываются из JS, где возможна инъекция.
+13. **Второе топливо — аддитивные поля, семантика фиксирована.** У авто `fuel2`
+    (пусто — одно топливо), `ratio` (1 л второго = `ratio` л основного) и
+    `tank2/extra2`; у записи `vol2/fuel2` только вместе и только при `fuel2 != fuel`.
+    `ratio` применяется к **второму** топливу; приведённый объём —
+    `vol + vol2 * ratio`. Расход и ₽/км считаются по приведённому объёму, «Залито»
+    и разбивка — по фактическим литрам. Не менять направление коэффициента и не
+    переименовывать поля: это миграция пользовательских данных.
 
 ## 4. Хрупкие места (проверять после каждой правки)
 
@@ -239,6 +308,23 @@ config → core → store → parse → analyze → charts → report → voice
 - `stopVoice` — гонка между отпусканием кнопки и колбэком завершения; защита
   флагом `finishing` + `voiceFinal`. Не убирать без воспроизведения сценария.
 - `saveEntry` → `normalizeEntry` — запись молча отбрасывается, если `vol <= 0`.
+  С 2.0.17 здесь же обнуляются `vol2/fuel2`, если нет объёма или метка совпала
+  с основным топливом.
+- Второе топливо (2.0.17) — `fuel2` у записи только вместе с `vol2 > 0` и
+  `fuel2 != fuel`; `ratio` берётся из активного авто при каждом пересчёте, поэтому
+  смена коэффициента меняет расход, цену км и остаток, но не суммы чеков.
+  `avgPrice` — ₽ за фактический литр, `priceEq` — за приведённый;
+  `costPerKm = avg/100*priceEq`. Не подменять `avgPrice` на `priceEq` в подписях.
+- Отрезки «полный бак → полный бак» — объём второго топлива входит в отрезок так же,
+  как основного (только заправка `to`, без объёма якорной). Не добавлять объём
+  первой заправки, иначе расход завышается.
+- Остаток второго бака — `tankEstimate.level2` из `vol2` с потолком `cap2`; расход
+  газа на километр = `perKm / ratio`. Не считать газ по `perKm` напрямую.
+- Разбивка «По видам топлива» — стоимость чека не делится между видами: ₽/л
+  показывается только у заправок одним видом. Не «улучшать» делением суммы.
+- Голос: `fuelVolumes` сопоставляет объёмы и названия один-к-одному, порядок слов
+  свободный. Менять эвристику только с прогоном фраз: «40 литров 95-го и 30 литров
+  газа», «95-й 40 литров, 92-й 30», «аи 95 40 литров газа 30».
 - Кэш `analyze()` — живёт по `revision()`, легко отдать старые цифры.
 - `reminderDue` — фиксированные `dueDate`/`dueOdo` приоритетнее интервалов; интервал без
   якоря (`lastDone`/`lastOdo`) срока не даёт. Новое поле срока требует правки
@@ -334,6 +420,23 @@ config → core → store → parse → analyze → charts → report → voice
   без runtime-гранта бросает `SecurityException`. Не убирать запрос
   `REQUEST_CAMERA_PERM` и откат `launchPicker`: при отказе пользователь всё равно
   может выбрать фото из файлов.
+- Стили вынесены в `styles.js` (2.0.16+) — `renderByStyle()` остался в `dashboard.js`
+  и выбирает вариант по `FL.styleMode`. Новый стиль: функция `render*Style` в
+  `styles.js`, запись в `FL.STYLES` (`config.js`) и ветка в `renderByStyle()`. Хелперы
+  `stTile`/`segStats`/`basisNoteHtml` общие для стилей и «Классики» — не дублировать.
+- Столбики «Слоёв» — высота `20…96 %` от шкалы 4…16 л/100 км. Без ограничения при
+  расходе выше 16 столбик вылезал за пределы блока; при правке формулы сохранять clamp.
+- `safeUpdateUrl` (2.0.16+) — ссылка на APK из `version.txt` принимается только с
+  `https://github.com`, `objects.githubusercontent.com`, `raw.githubusercontent.com`.
+  Смена домена релиза требует правки `UPDATE_HOSTS`, иначе обновление отклонится.
+- `safeFileName` в `FilesBridge` — имя файла из JS чистится до безопасного; expo:
+  `Downloads/Топливо/`. Не заменять на `new File(dir, name)` без проверки.
+- `installApk` проверяет сигнатуру скачанного файла (`PK\x03\x04`): HTML-страница
+  ошибки или чужой файл до установщика не дойдут. Не убирать проверку — иначе
+  при сбое GitHub API установщик откроет мусор.
+- Коды голоса — Android `SpeechRecognizer` (6 таймаут, 7 нет совпадения, 8 занято,
+  9 нет доступа). `FL.VOICE_ERRORS` — единственный источник текстов; не возвращать
+  прежнюю путаницу (6 → «доступ запрещён»), из-за неё ошибки молчали.
 
 ## 5. Правила правки (для ИИ)
 
@@ -400,12 +503,11 @@ config → core → store → parse → analyze → charts → report → voice
     пропускаются, в логе `I importCsv: added=N skipped=M`.
 22. «Поддержать проект» есть внизу главного экрана и на экранах «Расходы», «Сроки»,
     «Настройки»; на главной кнопка не пересекается с FAB. Шторка открывается поверх
-    любого экрана и в любой теме; «Сбербанк» открывает страницу Сбера, «Другой банк» —
-    общую страницу СБП (`AndroidFiles.openUrl`), в логе `I screen: donate`.
-    В общей СБП-странице Сбера нет — не убирать отдельную строку Сбербанка.
-    По нажатию на банк раскрываются реквизиты, «Скопировать реквизиты» кладёт блок
-    в буфер и закрывает шторку с тостом. Футер остаётся видимым при смене стиля
-    главного экрана (`#dashClassic`/`#dashAlt` не должны его скрывать).
+    любого экрана и в любой теме, в логе `I screen: donate`. С 2.0.14 в шторке одна
+    кнопка `#donatePay` — открывает `FL.DONATE.payUrl` (Сбер, перевод по номеру) через
+    `AndroidFiles.openUrl`, иначе `window.open`; реквизитов и списка банков в
+    приложении нет. Футер остаётся видимым при смене стиля главного экрана
+    (`#dashClassic`/`#dashAlt` не должны его скрывать).
 23. Импорт копии, где записи лежат на другом авто: активной становится машина с
     записями, демо исчезает, журнал показывает импортированные заправки (не пусто).
 24. Пустой журнал различает причины: «Журнал пуст — добавьте первую заправку» и
@@ -416,6 +518,25 @@ config → core → store → parse → analyze → charts → report → voice
 26. Главный экран и PDF подписывают базы: «по полным отрезкам» (расход, ₽/км) и
     «по всем заправкам» (пробег, литры, траты, цена). Флаг расхода — только выше
     личного среднего на 25 % с пометкой «проверьте», а не как ошибка.
+27. Обновление: если вторая строка `version.txt` ведёт не на GitHub (или `http://`),
+    кнопка «Проверить обновление» показывает отказ и установщик не открывается;
+    в логе `checkUpdate: refused apk url`.
+28. В консоли нет CSP-ошибок: скрипты и стили грузятся с `file://` (в APK) и с
+    `http://` (локальная проверка), экспорт JSON скачивается, внешних запросов
+    кроме `version.txt` нет.
+29. Импорт копии с враждебным `id` (`"><img onerror=…>`) не создаёт элементов и не
+    выполняет код; повторный импорт того же файла даёт «уже было N», а не дубли.
+30. Авто с двумя видами: в гараже «АИ-95 · бак 55 л + Газ 44 л»; после сохранения
+    в мастере на шаге литров два поля, на шаге топлива два ряда с «Нет», на шаге
+    цены две цены. `cost = ppl*vol + ppl2*vol2`.
+31. Запись «40 л АИ-95 + 30 л Газ» при `ratio 0,8`: в KPI «Залито» 70 л (фактические),
+    расход по отрезку `(40|38 + vol2*0,8)`, в баках две строки, разбивка делит
+    проценты по фактическим литрам, таблица печатает «40,0 + 30,0» и оба топлива.
+32. Мастер с «Нет» во втором топливе сохраняет запись без `vol2/fuel2`; правка
+    записи сохраняет второе топливо, если оно было, и обнуляет при пустом объёме.
+33. CSV `дата;пробег;литры;топливо;литры2;топливо2;полный;сумма` импортирует оба
+    вида; колонка `газ` без `топливо2` берёт метку из настроек авто. Старый CSV
+    без новых колонок и старые JSON-копии читаются без ошибок.
 
 ## 7. Сборка
 
