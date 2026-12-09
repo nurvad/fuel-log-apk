@@ -50,7 +50,7 @@ function autoBackup(force){
       if(force) FL.toast && FL.toast("Сохранение в Downloads недоступно — откройте приложение на телефоне");
       return false;
     }
-    if(!force && localStorage.getItem("fuel-log.autoBackup") === "0") return false;
+    if(!force && localStorage.getItem("fuel-log.autoBackup") !== "1") return false;
     var stamp = FL.dateStamp(new Date());
     if(!force && localStorage.getItem("fuel-log.lastBackup") === stamp) return true;
     var okJson = writeToDownloads("fuel-log-" + stamp + ".json", backupPayload(), "application/json");
@@ -66,6 +66,7 @@ function autoBackup(force){
     }
     return false;
   }catch(err){
+    FL.log && FL.log("E", "autoBackup: " + (err && err.message ? err.message : err));
     return false;
   }
 }

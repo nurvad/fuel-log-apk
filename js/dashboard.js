@@ -292,7 +292,7 @@ function renderTable(a){
     var e = r.e;
     var ppl = e.cost !== null ? e.cost / e.vol : null;
     return "<tr>" +
-      "<td>" + (e.photo ? '<img class="thumb" src="' + e.photo + '" alt="Чек" data-photo="' + e.id + '">' : "") + FL.dateShort(e.date) + ' <span class="fuel-meta">' + new Date(e.date).getFullYear() + "</span></td>" +
+      "<td>" + (e.photo ? '<img class="thumb" src="' + e.photo + '" alt="Чек" data-photo="' + FL.esc(e.id) + '">' : "") + FL.dateShort(e.date) + ' <span class="fuel-meta">' + new Date(e.date).getFullYear() + "</span></td>" +
       '<td class="ta-r num">' + (e.odo === null ? "—" : FL.fmt(e.odo)) + "</td>" +
       '<td class="ta-r num" style="color:' + (r.dist ? "var(--ink-2)" : "var(--muted)") + '">' + (r.dist ? "+" + FL.fmt(r.dist) : "—") + "</td>" +
       '<td class="ta-r num">' + FL.fmt(e.vol, 1) + "</td>" +
@@ -302,8 +302,8 @@ function renderTable(a){
       '<td class="ta-r num">' + (e.cost === null ? "—" : FL.fmt(e.cost, 0)) + "</td>" +
       '<td class="ta-r num">' + (r.l100 === null ? "—" : FL.fmt(r.l100, 2)) + "</td>" +
       '<td class="row-actions">' +
-        '<button class="icon-btn" type="button" data-act="edit" data-id="' + e.id + '" aria-label="Изменить запись от ' + FL.dateFull(e.date) + '">' + FL.ICON_EDIT + "</button>" +
-        '<button class="icon-btn" type="button" data-act="del" data-id="' + e.id + '" aria-label="Удалить запись от ' + FL.dateFull(e.date) + '">' + FL.ICON_DEL + "</button>" +
+        '<button class="icon-btn" type="button" data-act="edit" data-id="' + FL.esc(e.id) + '" aria-label="Изменить запись от ' + FL.dateFull(e.date) + '">' + FL.ICON_EDIT + "</button>" +
+        '<button class="icon-btn" type="button" data-act="del" data-id="' + FL.esc(e.id) + '" aria-label="Удалить запись от ' + FL.dateFull(e.date) + '">' + FL.ICON_DEL + "</button>" +
       "</td></tr>";
   }).join("");
 }

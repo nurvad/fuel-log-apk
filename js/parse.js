@@ -61,9 +61,9 @@ function mergeThousands(t){
   var prev;
   do{
     prev = t;
-    t = t.replace(/(?<![\d.,-])(\d{1,3})[ \u2009](\d{3})(?![\d.,-])/g, "$1$2");
-    t = t.replace(/(?<![\d.,-])(\d{1,3})[,.](\d{3})(?![\d.,-])/g, "$1$2");
-    t = t.replace(/(?<![\d.,])(\d{1,3})-(\d{3})(?![\d.,])/g, "$1$2");
+    t = t.replace(/(^|[^\d.,-])(\d{1,3})[ \u2009](\d{3})(?![\d.,-])/g, "$1$2$3");
+    t = t.replace(/(^|[^\d.,-])(\d{1,3})[,.](\d{3})(?![\d.,-])/g, "$1$2$3");
+    t = t.replace(/(^|[^\d.,])(\d{1,3})-(\d{3})(?![\d.,])/g, "$1$2$3");
   }while(t !== prev);
   return t;
 }
@@ -75,7 +75,7 @@ function parseDateText(text, now){
   if(/вчера/.test(text)){
     d = new Date(now.getTime()); d.setDate(d.getDate() - 1); return d;
   }
-  var m = text.match(/(?<!\d)(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?(?!\d)/);
+  var m = text.match(/(?:^|[^\d])(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?(?!\d)/);
   if(m){
     var day = parseInt(m[1], 10), mon = parseInt(m[2], 10);
     var year = m[3] ? parseInt(m[3], 10) : now.getFullYear();

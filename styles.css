@@ -215,6 +215,9 @@ tbody tr:last-child td{border-bottom:0}
 .dialog-note{margin:-2px 0 0;font-size:12px;color:var(--muted)}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 .dialog-body{padding:20px}
+.policy{max-height:56vh;overflow:auto;font-size:12.5px;line-height:1.55;color:var(--ink-2);padding-right:4px}
+.policy p{margin:0 0 10px}
+.policy b{color:var(--ink)}
 .garage-list{display:grid;gap:8px;margin-bottom:10px}
 .garage-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:12px;cursor:pointer;font:inherit}
 .garage-item.on{border-color:var(--accent);background:var(--accent-soft)}

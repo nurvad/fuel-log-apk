@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -28,7 +28,7 @@
       </span>
       <div>
         <div class="brand-title">Топливо</div>
-        <div class="brand-sub" id="brandSub">Юрец · Geely Okavango</div>
+        <div class="brand-sub" id="brandSub">журнал заправок и расхода</div>
       </div>
     </div>
     <div class="top-actions">
@@ -267,8 +267,8 @@
     </section>
     <section class="set-block">
       <h3>Данные</h3>
-      <label class="check"><input type="checkbox" id="autoBackupToggle" checked> Автокопия в Downloads раз в день</label>
-      <p class="set-note">Файл <b>fuel-log-ГГГГ-ММ-ДД.json</b> сохраняется в папку Downloads/Топливо при первом изменении за день.</p>
+      <label class="check"><input type="checkbox" id="autoBackupToggle"> Автокопия в Downloads раз в день</label>
+      <p class="set-note">По умолчанию выключена. Если включить, файл <b>fuel-log-ГГГГ-ММ-ДД.json</b> будет сохраняться в папку Downloads/Топливо при первом изменении за день.</p>
       <button class="ghost wide" type="button" id="btnBackupNow">Сохранить копию сейчас</button>
       <button class="ghost wide" type="button" id="btnImport">Импорт JSON</button>
       <button class="ghost wide" type="button" id="btnImportCsv">Импорт CSV</button>
@@ -278,6 +278,14 @@
       <input type="file" id="fileImportCsv" accept=".csv,.txt,text/csv,text/plain" aria-label="CSV-файл заправок для импорта" hidden>
       <button class="ghost wide" type="button" id="btnUndo">Отменить последнюю запись</button>
       <button class="ghost wide danger" type="button" id="btnReset">Сбросить всё</button>
+    </section>
+    <section class="set-block">
+      <h3>О приложении</h3>
+      <div class="set-row"><span>Приложение</span><b>Топливо — журнал заправок</b></div>
+      <div class="set-row"><span>Автор</span><b>Независимый разработчик</b></div>
+      <div class="set-row"><span>Связь</span><b>nurv_ad@mail.ru</b></div>
+      <button class="ghost wide" type="button" id="btnPrivacy">Политика конфиденциальности</button>
+      <p class="set-note">Приложение не содержит рекламы и аналитики и не передаёт журнал разработчику автоматически. Подробности — в политике.</p>
     </section>
     <footer class="donate-foot">
       <p class="donate-note">Приложение бесплатное, но его развитие и создание нового контента возможны благодаря поддержке сообщества. Если вам нравится то, что вы делаете, вы можете поддержать автора — это добровольный жест благодарности</p>
@@ -317,8 +325,8 @@
 <dialog class="dialog" id="vehicleDialog" aria-labelledby="vehicleTitle">
   <form method="dialog" id="vehicleForm">
     <h3 id="vehicleTitle">Автомобиль</h3>
-    <label>Название<input type="text" name="name" maxlength="40" placeholder="Юрец"></label>
-    <label>Модель<input type="text" name="model" maxlength="60" placeholder="Geely Okavango"></label>
+    <label>Название<input type="text" name="name" maxlength="40" placeholder="Мой автомобиль"></label>
+    <label>Модель<input type="text" name="model" maxlength="60" placeholder="Марка и модель"></label>
     <div class="two">
       <label>Бак по паспорту, л<input type="number" name="tank" min="10" max="300" step="0.5"></label>
       <label>После отсечки, л<input type="number" name="extra" min="0" max="60" step="0.5"></label>
@@ -459,6 +467,28 @@
   <p class="donate-legal">Перевод идёт напрямую между вами и автором. Приложение не получает и не хранит данные карты. Поддержка добровольная и ничего не меняет в работе приложения.</p>
 </dialog>
 
+<dialog class="dialog" id="privacyDialog" aria-labelledby="privacyTitle">
+  <div class="dialog-body">
+    <h3 id="privacyTitle">Политика конфиденциальности</h3>
+    <div class="policy">
+      <p><b>Дата редакции:</b> 09.12.2026. <b>Ответственный за обработку:</b> автор приложения «Топливо», контакт <b>nurv_ad@mail.ru</b>.</p>
+      <p><b>1. Какие данные обрабатываются.</b> Записи о заправках (дата, пробег, литры, марка топлива, сумма), дополнительные расходы, напоминания, названия и параметры автомобилей, фотография чека (если пользователь её добавил), а также служебный журнал приложения.</p>
+      <p><b>2. Где хранятся данные.</b> Все перечисленные данные хранятся только на устройстве пользователя: в локальном хранилище браузера (IndexedDB и localStorage) внутри приложения. Приложение не отправляет журнал на сервер разработчика и не синхронизирует его между устройствами.</p>
+      <p><b>3. Резервные копии.</b> Копия журнала создаётся только по действию пользователя или при включённой им автокопии. Файл сохраняется в память устройства, в том числе в папку Downloads, и остаётся под контролем пользователя.</p>
+      <p><b>4. Голосовой ввод.</b> При удержании кнопки «+» приложение записывает голос и передаёт его системному распознавателю речи Android (выбранному в настройках устройства). Аудио может обрабатываться поставщиком этого сервиса по его правилам; приложение получает только распознанный текст и не хранит аудиозапись. Текст распознанной фразы не записывается в журнал приложения.</p>
+      <p><b>5. Фото чека.</b> Снимок делается камерой или выбирается из файлов по желанию пользователя, сжимается на устройстве и хранится в записи журнала. Фото не покидает устройство, если пользователь сам не экспортирует журнал.</p>
+      <p><b>6. Журнал приложения.</b> Технический журнал хранится локально и содержит версию приложения, действия пользователя и сообщения об ошибках без распознанного текста. Журнал отправляется разработчику только по явному действию пользователя — кнопкой «Отправить админу» — и только на адрес <b>nurv_ad@mail.ru</b>.</p>
+      <p><b>7. Разрешения.</b> Микрофон — для голосового ввода. Камера и выбор файлов — для фотографии чека. Интернет — для проверки обновлений или открытия карточки приложения в RuStore. Запись в Downloads на Android 9 и ниже — только для резервной копии, если пользователь включил автокопию. При отказе в разрешении приложение продолжает работать, а для фото доступен выбор файла.</p>
+      <p><b>8. Передача третьим лицам.</b> Приложение не содержит рекламных и аналитических SDK и не продаёт данные. Данные могут обрабатываться только системными сервисами устройства (распознавание речи, файловый менеджер, камера, почтовое приложение) в объёме, необходимом для выбранного пользователем действия.</p>
+      <p><b>9. Срок хранения и удаление.</b> Данные хранятся до удаления пользователем. Отдельные записи удаляются кнопкой удаления, все данные — кнопкой «Сбросить всё» в настройках; удаление приложения также удаляет локальные данные. Резервные копии в Downloads нужно удалить отдельно средствами устройства.</p>
+      <p><b>10. Изменения.</b> Актуальная редакция политики доступна в приложении в разделе «Настройки → О приложении» и по ссылке в карточке приложения в RuStore. Вопросы по обработке данных — на <b>nurv_ad@mail.ru</b>.</p>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="primary" id="privacyClose">Понятно</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="dialog" id="voiceAnswerDialog" aria-labelledby="voiceAnswerTitle">
   <div class="dialog-body">
     <h3 id="voiceAnswerTitle">Ответ</h3>
@@ -522,7 +552,7 @@
     <p class="garage-note">Это журнал заправок. Данные хранятся только на телефоне. Если вы перешли с другого устройства или переустанавливали приложение — восстановите журнал из файла резервной копии.</p>
     <button class="primary wide" type="button" id="onboardRestore">Восстановить из файла</button>
     <button class="ghost wide" type="button" id="onboardStart">Начать с нуля</button>
-    <p class="set-note">Копия создаётся автоматически в Downloads/Топливо при первом изменении за день.</p>
+    <p class="set-note">Резервную копию можно сохранить вручную в настройках. Автокопия в Downloads по умолчанию выключена.</p>
   </div>
 </dialog>
 

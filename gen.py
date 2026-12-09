@@ -489,6 +489,17 @@ public class MainActivity extends Activity {
     public void appendLog(String level, String msg) {
         try {
             java.io.File f = new java.io.File(getFilesDir(), "fuellog.log");
+            if (f.exists() && f.length() > 200000L) {
+                java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "rw");
+                long keep = 100000L;
+                byte[] tail = new byte[(int) keep];
+                raf.seek(raf.length() - keep);
+                raf.readFully(tail);
+                raf.setLength(0);
+                raf.seek(0);
+                raf.write(tail);
+                raf.close();
+            }
             java.io.FileWriter w = new java.io.FileWriter(f, true);
             w.write(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(new java.util.Date())
                     + " [" + level + "] " + msg + "\n");
@@ -1235,7 +1246,7 @@ public class VoiceBridge {
         public void onResults(Bundle results) {
             errorStreak = 0;
             String text = pick(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION));
-            ((MainActivity) activity).appendLog("I", "voice: onResults len=" + text.length() + " '" + text.replace('\n', ' ').replace('\r', ' ') + "'");
+            ((MainActivity) activity).appendLog("I", "voice: onResults chars=" + text.length());
             call("window.__voiceOnResult && window.__voiceOnResult(" + quote(text) + ", true)");
             if (active) {
                 restartLater();
@@ -1319,9 +1330,11 @@ if STORE == "rustore":
     _new_btn = '<button class="primary wide" type="button" id="btnUpdate">Открыть в RuStore</button>'
     _old_note = "Приложение проверит последнюю версию и предложит скачать APK, если она новее."
     _new_note = "Обновления выходят в RuStore — кнопка откроет карточку приложения."
-    if _old_btn not in _html or _old_note not in _html:
+    _old_install = '<button type="button" class="primary" id="updateInstall">Скачать и установить</button>'
+    _new_install = '<button type="button" class="primary" id="updateInstall">Открыть в RuStore</button>'
+    if _old_btn not in _html or _old_note not in _html or _old_install not in _html:
         raise SystemExit("rustore: update UI text not found in index.html")
-    _html = _html.replace(_old_btn, _new_btn).replace(_old_note, _new_note)
+    _html = _html.replace(_old_btn, _new_btn).replace(_old_note, _new_note).replace(_old_install, _new_install)
     idx_path.write_text(_html, encoding="utf-8")
     print("store build: update UI switched to RuStore")
 

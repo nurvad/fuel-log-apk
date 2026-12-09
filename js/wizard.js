@@ -101,7 +101,7 @@ function renderWizard(){
     inp.onchange = function(ev){
       var file = ev.target.files && ev.target.files[0];
       if(!file) return;
-      readPhoto(file, function(dataUrl){ wiz.data.photo = dataUrl; renderWizard(); });
+      readPhoto(file, function(dataUrl){ wiz.data.photo = dataUrl; FL.log && FL.log("I", "photo: attached chars=" + dataUrl.length); renderWizard(); });
     };
   };
   bindPhoto("wizPhoto");

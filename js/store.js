@@ -8,9 +8,17 @@ FL.expenses = [];
 FL.reminders = [];
 FL.vehicles = [];
 FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
-FL.vehicle = {id:FL.DEFAULT_VEHICLE_ID, name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+FL.vehicle = {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8};
 FL.editingVehicleId = null;
 FL.storageOk = true;
+
+/* id попадает в HTML-атрибуты (data-id, data-photo). Импортированный файл мог
+   содержать кавычки и произвольную разметку, поэтому id нормализуется до
+   безопасного токена, а недоверенное значение заменяется новым. */
+function safeId(v){
+  var s = typeof v === "string" ? v.trim() : "";
+  return /^[A-Za-z0-9_-]{1,64}$/.test(s) ? s : "";
+}
 
 var DB_NAME = "fuel-log", DB_VERSION = 1, DB_SNAPSHOTS = 10, dbPromise = null;
 function dbOpen(){
@@ -85,14 +93,14 @@ function readLegacy(){
 }
 
 function defaultVehicle(){
-  return {id:FL.DEFAULT_VEHICLE_ID, name:"Юрец", model:"Geely Okavango", tank:60, extra:8};
+  return {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8};
 }
 function normalizeVehicle(v){
   var base = defaultVehicle();
   if(!v || typeof v !== "object") return base;
   var tank = FL.num(v.tank), extra = FL.num(v.extra);
   return {
-    id: typeof v.id === "string" && v.id ? v.id : base.id,
+    id: safeId(v.id) || FL.uid(),
     name: typeof v.name === "string" ? v.name.slice(0, 40) : base.name,
     model: typeof v.model === "string" ? v.model.slice(0, 60) : base.model,
     tank: tank !== null && tank > 0 ? tank : base.tank,
@@ -127,8 +135,8 @@ function normalizeEntry(e){
   var vol = FL.num(e.vol);
   if(vol === null || vol <= 0) return null;
   var out = {
-    id: e.id || FL.uid(),
-    vehicleId: typeof e.vehicleId === "string" && e.vehicleId ? e.vehicleId : FL.DEFAULT_VEHICLE_ID,
+    id: safeId(e.id) || FL.uid(),
+    vehicleId: safeId(e.vehicleId) || FL.DEFAULT_VEHICLE_ID,
     date: typeof e.date === "string" && e.date ? e.date : FL.isoLocal(new Date()),
     odo: FL.num(e.odo),
     vol: vol,
@@ -145,8 +153,8 @@ function normalizeReminder(r){
   var title = typeof r.title === "string" ? r.title.trim().slice(0, 80) : "";
   if(!title) return null;
   return {
-    id: r.id || FL.uid(),
-    vehicleId: typeof r.vehicleId === "string" && r.vehicleId ? r.vehicleId : FL.DEFAULT_VEHICLE_ID,
+    id: safeId(r.id) || FL.uid(),
+    vehicleId: safeId(r.vehicleId) || FL.DEFAULT_VEHICLE_ID,
     type: FL.REMINDER_BY_ID[r.type] ? r.type : "other",
     title: title,
     dueDate: typeof r.dueDate === "string" ? r.dueDate : "",
@@ -164,14 +172,14 @@ function normalizeExpense(e){
   var amount = FL.num(e.amount);
   if(amount === null || amount <= 0) return null;
   return {
-    id: e.id || FL.uid(),
-    vehicleId: typeof e.vehicleId === "string" && e.vehicleId ? e.vehicleId : FL.DEFAULT_VEHICLE_ID,
+    id: safeId(e.id) || FL.uid(),
+    vehicleId: safeId(e.vehicleId) || FL.DEFAULT_VEHICLE_ID,
     date: typeof e.date === "string" && e.date ? e.date : FL.isoLocal(new Date()),
     category: FL.EXPENSE_BY_ID[e.category] ? e.category : "other",
     amount: amount,
     odo: FL.num(e.odo),
     note: typeof e.note === "string" ? e.note.slice(0, 200) : "",
-    photo: typeof e.photo === "string" ? e.photo : ""
+    photo: sanitizePhoto(e.photo)
   };
 }
 

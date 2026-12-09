@@ -22,8 +22,8 @@ function renderExpensesScreen(){
       (x.note ? ' <span class="fuel-meta">' + FL.esc(x.note) + "</span>" : "") + "</td>" +
       '<td class="ta-r num">' + FL.fmt(x.amount, 0) + " ₽</td>" +
       '<td class="row-actions">' +
-        '<button class="icon-btn" type="button" data-exp-act="edit" data-exp-id="' + x.id + '" aria-label="Изменить расход">' + FL.ICON_EDIT + "</button>" +
-        '<button class="icon-btn" type="button" data-exp-act="del" data-exp-id="' + x.id + '" aria-label="Удалить расход">' + FL.ICON_DEL + "</button>" +
+        '<button class="icon-btn" type="button" data-exp-act="edit" data-exp-id="' + FL.esc(x.id) + '" aria-label="Изменить расход">' + FL.ICON_EDIT + "</button>" +
+        '<button class="icon-btn" type="button" data-exp-act="del" data-exp-id="' + FL.esc(x.id) + '" aria-label="Удалить расход">' + FL.ICON_DEL + "</button>" +
       "</td></tr>";
   }).join("");
   var map = {};
@@ -67,9 +67,9 @@ function renderRemindersScreen(){
     return '<div class="fuel-row" style="grid-template-columns:1fr auto">' +
       '<span class="fuel-name">' + FL.esc(r.title) + ' <span class="fuel-meta">· ' + FL.esc(FL.REMINDER_BY_ID[r.type].label) + '</span><br><span class="fuel-meta">' + FL.esc(FL.analyze.reminderTarget(r) || "без срока") + (s.text ? ' · <b style="color:' + color + '">' + FL.esc(s.text) + "</b>" : "") + '</span></span>' +
       '<span class="row-actions">' +
-        '<button class="ghost" type="button" data-rem-act="done" data-rem-id="' + r.id + '">Готово</button>' +
-        '<button class="icon-btn" type="button" data-rem-act="edit" data-rem-id="' + r.id + '" aria-label="Изменить">' + FL.ICON_EDIT + '</button>' +
-        '<button class="icon-btn" type="button" data-rem-act="del" data-rem-id="' + r.id + '" aria-label="Удалить">' + FL.ICON_DEL + '</button>' +
+        '<button class="ghost" type="button" data-rem-act="done" data-rem-id="' + FL.esc(r.id) + '">Готово</button>' +
+        '<button class="icon-btn" type="button" data-rem-act="edit" data-rem-id="' + FL.esc(r.id) + '" aria-label="Изменить">' + FL.ICON_EDIT + '</button>' +
+        '<button class="icon-btn" type="button" data-rem-act="del" data-rem-id="' + FL.esc(r.id) + '" aria-label="Удалить">' + FL.ICON_DEL + '</button>' +
       '</span></div>';
   }).join("");
 }
@@ -232,9 +232,13 @@ function openSettings(){
   renderLogMeta();
   initTheme();
   renderStyleSelect();
-  FL.el("autoBackupToggle").checked = localStorage.getItem("fuel-log.autoBackup") !== "0";
+  FL.el("autoBackupToggle").checked = localStorage.getItem("fuel-log.autoBackup") === "1";
   FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup();
-  FL.el("changelog").innerHTML = FL.CHANGELOG.map(function(g, i){
+  var groups = FL.CHANGELOG || [];
+  if(FL.STORE_BUILD){
+    groups = groups.filter(function(g){ return FL.report.compareVersions(g.version, "2.0.0") >= 0; });
+  }
+  FL.el("changelog").innerHTML = groups.map(function(g, i){
     var open = i === 0 ? " open" : "";
     return '<li class="changelog-group' + open + '" id="clg-' + i + '">' +
       '<button type="button" class="changelog-group-title" aria-expanded="' + (i === 0 ? "true" : "false") + '" onclick="FL.toggleChangelog(' + i + ')">' +
@@ -273,6 +277,10 @@ function renderStyleSelect(){
   }).join("");
 }
 function closeSettings(){ FL.el("settingsScreen").hidden = true; }
+function openPrivacy(){
+  FL.log && FL.log("I", "screen: privacy");
+  FL.openDialog(FL.el("privacyDialog"));
+}
 
 /* ---- Поддержка автора: СБП в приложении, остальные способы — на странице проекта ---- */
 function openDonate(){

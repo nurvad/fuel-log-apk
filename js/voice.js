@@ -65,6 +65,7 @@ function startVoice(){
   showRec(true);
   fabState(true);
   listening = true;
+  FL.log && FL.log("I", "voice: start " + (nativeVoice ? "native" : "web"));
   if(nativeVoice){
     try{ nativeVoice.start(); }catch(e){ stopVoice("Микрофон недоступен"); }
     return;
@@ -86,7 +87,7 @@ function stopVoice(err){
   if(err){ FL.log && FL.log("E", "voice: stopVoice error " + err); FL.toast && FL.toast(err); return; }
   var text = voiceFinal.trim();
   if(!text){ FL.log && FL.log("W", "voice: stopVoice empty result"); FL.toast && FL.toast("Ничего не расслышал"); return; }
-  FL.log && FL.log("I", "voice: recognized '" + text + "'");
+  FL.log && FL.log("I", "voice: recognized chars=" + text.length);
   FL.applyVoice && FL.applyVoice(text);
 }
 function speakText(text){
@@ -163,7 +164,7 @@ window.__voiceOnStart = function(){ FL.log && FL.log("I", "voice: native started
 window.__voiceOnResult = function(text, isFinal){
   text = text || "";
   if(isFinal) voiceFinal += text + " ";
-  FL.log && FL.log("I", "voice: native result final=" + !!isFinal + " '" + text + "'");
+  FL.log && FL.log("I", "voice: native result final=" + !!isFinal + " chars=" + text.length);
   setRecText((voiceFinal + (isFinal ? "" : text)).trim());
 };
 window.__voiceOnEnd = function(){ FL.log && FL.log("I", "voice: native end"); stopVoice(); };

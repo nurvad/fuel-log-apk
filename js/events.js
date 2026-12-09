@@ -66,6 +66,8 @@ function bindEvents(){
 
   on("btnSettings", "click", openSettings);
   on("settingsBack", "click", closeSettings);
+  on("btnPrivacy", "click", openPrivacy);
+  on("privacyClose", "click", function(){ FL.closeDialog(FL.el("privacyDialog")); });
 
   on("donateBtnMain", "click", openDonate);
   on("donateBtnSettings", "click", openDonate);
@@ -101,10 +103,6 @@ function bindEvents(){
       rootBtn.setAttribute("aria-expanded", "true");
       if(s) s.textContent = "−";
     }
-  });
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener && window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function(ev){
-    var saved = null; try{ saved = localStorage.getItem("fuel-log.theme"); }catch(err){}
-    if(saved !== "dark" && saved !== "light") applyTheme("auto");
   });
   on("btnUpdate", "click", checkUpdate);
   on("updateCancel", "click", function(){ FL.closeDialog(FL.el("updateDialog")); });
@@ -271,6 +269,7 @@ function bindEvents(){
     FL.store.syncVehicle();
     commit();
     renderGarage();
+    FL.log && FL.log("I", "vehicle: delete id=" + gone + " name=" + FL.store.vehicleLabel(FL.vehicle) + ", left=" + FL.vehicles.length);
     FL.toast("Авто удалено");
   });
   on("vehicleCancel", "click", function(){ FL.closeDialog(FL.el("vehicleDialog")); });
@@ -301,6 +300,7 @@ function bindEvents(){
     FL.store.syncVehicle();
     commit();
     renderGarage();
+    FL.log && FL.log("I", "vehicle: save id=" + FL.vehicle.id + " name=" + FL.store.vehicleLabel(FL.vehicle) + " tank=" + FL.vehicle.tank + " extra=" + FL.vehicle.extra);
     FL.closeDialog(FL.el("vehicleDialog"));
     FL.toast("Авто: " + FL.store.vehicleLabel(FL.vehicle) + ", бак " + FL.fmt(FL.vehicle.tank, 0) + " л");
   });

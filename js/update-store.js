@@ -3,6 +3,7 @@
 
 window.FL = window.FL || {};
 
+FL.STORE_BUILD = true;
 FL.STORE_URL = "https://www.rustore.ru/catalog/app/ru.multitool.fuellog";
 
 function checkUpdate(){
