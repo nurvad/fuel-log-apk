@@ -269,11 +269,13 @@ public class MainActivity extends Activity {
     private static final int REQUEST_SAVE_FILE = 8002;
     private static final int REQUEST_STORAGE = 8003;
     private static final int REQUEST_CAPTURE = 8004;
+    private static final int REQUEST_CAMERA_PERM = 8005;
 
     private WebView web;
     private VoiceBridge voice;
     private ValueCallback<Uri[]> fileCallback;
     private Uri pendingCameraUri;
+    private String pendingCaptureMime;
     private byte[] pendingBytes;
     private String pendingName;
     private byte[] pendingDownloadBytes;
@@ -309,29 +311,17 @@ public class MainActivity extends Activity {
                         type = accept[0];
                     }
                 }
-                try {
-                    if (capture && type.startsWith("image/")) {
-                        Intent intent = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
-                        java.io.File dir = new java.io.File(getCacheDir(), "camera");
-                        if (!dir.exists()) dir.mkdirs();
-                        java.io.File photo = new java.io.File(dir, "receipt-" + System.currentTimeMillis() + ".jpg");
-                        pendingCameraUri = androidx.core.content.FileProvider.getUriForFile(
-                                MainActivity.this, getPackageName() + ".files", photo);
-                        intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, pendingCameraUri);
-                        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        startActivityForResult(intent, REQUEST_CAPTURE);
-                    } else {
-                        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                        intent.addCategory(Intent.CATEGORY_OPENABLE);
-                        intent.setType(type);
-                        startActivityForResult(Intent.createChooser(intent, "Выберите файл"), REQUEST_PICK_FILE);
+                if (capture && type.startsWith("image/")) {
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        pendingCaptureMime = type;
+                        requestPermissions(new String[]{android.Manifest.permission.CAMERA}, REQUEST_CAMERA_PERM);
+                        return true;
                     }
+                    launchCamera(type);
                     return true;
-                } catch (Exception e) {
-                    fileCallback = null;
-                    pendingCameraUri = null;
-                    return false;
                 }
+                launchPicker(type);
+                return true;
             }
         });
 
@@ -343,6 +333,38 @@ public class MainActivity extends Activity {
         web.clearCache(true);
         web.loadUrl("file:///android_asset/index.html?build=" + System.currentTimeMillis());
         setContentView(web);
+    }
+
+    private void launchCamera(String type) {
+        try {
+            Intent intent = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+            java.io.File dir = new java.io.File(getCacheDir(), "camera");
+            if (!dir.exists()) dir.mkdirs();
+            java.io.File photo = new java.io.File(dir, "receipt-" + System.currentTimeMillis() + ".jpg");
+            pendingCameraUri = androidx.core.content.FileProvider.getUriForFile(
+                    MainActivity.this, getPackageName() + ".files", photo);
+            intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, pendingCameraUri);
+            intent.setClipData(android.content.ClipData.newRawUri("", pendingCameraUri));
+            intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivityForResult(intent, REQUEST_CAPTURE);
+        } catch (Exception e) {
+            pendingCameraUri = null;
+            launchPicker(type);
+        }
+    }
+
+    private void launchPicker(String type) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(type == null || type.length() == 0 ? "*/*" : type);
+            startActivityForResult(Intent.createChooser(intent, "Выберите файл"), REQUEST_PICK_FILE);
+        } catch (Exception e) {
+            if (fileCallback != null) {
+                fileCallback.onReceiveValue(null);
+                fileCallback = null;
+            }
+        }
     }
 
     @Override
@@ -568,6 +590,17 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_CAMERA_PERM) {
+            String mime = pendingCaptureMime == null ? "image/*" : pendingCaptureMime;
+            pendingCaptureMime = null;
+            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                launchCamera(mime);
+            } else {
+                Toast.makeText(this, "Без доступа к камере выберите фото из файлов", Toast.LENGTH_LONG).show();
+                launchPicker(mime);
+            }
+            return;
+        }
         if (requestCode == REQUEST_STORAGE) {
             if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED && pendingDownloadBytes != null) {
                 writeToDownloadsLegacy(pendingDownloadName, pendingDownloadMime, pendingDownloadBytes);
