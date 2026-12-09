@@ -88,20 +88,24 @@ function renderWizard(){
     html = '<div class="wiz-q">Бак</div><div class="two-big">' +
       '<button type="button" class="' + (d.full ? "on" : "") + '" data-full="1">Полный</button>' +
       '<button type="button" class="' + (!d.full ? "on" : "") + '" data-full="0">Неполный</button></div>' +
-      '<label class="ghost wide" style="justify-content:center;cursor:pointer;display:flex">' +
-        (d.photo ? "Фото чека прикреплено" : "Прикрепить фото чека") +
-        '<input type="file" id="wizPhoto" accept="image/*" hidden></label>' +
-      (d.photo ? '<img class="photo-view" style="max-height:150px" src="' + d.photo + '" alt="Фото чека">' : "");
+      '<div class="wiz-photo">' +
+        '<label class="ghost">Сфотографировать<input type="file" id="wizPhotoCam" accept="image/*" capture="environment" hidden></label>' +
+        '<label class="ghost">Из файлов<input type="file" id="wizPhoto" accept="image/*" hidden></label>' +
+      '</div>' +
+      (d.photo ? '<div class="wiz-hint">Фото чека прикреплено</div><img class="photo-view" style="max-height:150px" src="' + d.photo + '" alt="Фото чека">' : "");
   }
   FL.el("wizBody").innerHTML = html;
-  var photoInput = FL.el("wizPhoto");
-  if(photoInput){
-    photoInput.onchange = function(ev){
+  var bindPhoto = function(id){
+    var inp = FL.el(id);
+    if(!inp) return;
+    inp.onchange = function(ev){
       var file = ev.target.files && ev.target.files[0];
       if(!file) return;
       readPhoto(file, function(dataUrl){ wiz.data.photo = dataUrl; renderWizard(); });
     };
-  }
+  };
+  bindPhoto("wizPhoto");
+  bindPhoto("wizPhotoCam");
   FL.el("wizBack").style.visibility = s === 0 ? "hidden" : "visible";
   FL.el("wizNext").textContent = s === 4 ? "Сохранить" : "Далее";
   var inp = FL.el("wizInput");

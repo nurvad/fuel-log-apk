@@ -18,6 +18,11 @@ function importTextFile(text){
   }else{
     throw new Error("bad format");
   }
+  var hadDemo = (FL.entries || []).some(function(e){ return e.demo; });
+  if(hadDemo && arr.some(function(e){ return e && !e.demo; })){
+    FL.entries = FL.entries.filter(function(e){ return !e.demo; });
+    FL.log && FL.log("I", "import: dropped demo entries before import");
+  }
   if(Array.isArray(data.vehicles) && data.vehicles.length){
     data.vehicles.forEach(function(rawV){
       var v = FL.store.normalizeVehicle(rawV);
@@ -50,6 +55,15 @@ function importTextFile(text){
     FL.entries.push(e);
     addedEntries++;
   });
+  var activeCount = FL.entries.filter(function(e){ return e.vehicleId === FL.activeVehicleId; }).length;
+  if(activeCount === 0 && FL.entries.length){
+    var best = FL.store.bestVehicleByEntries();
+    if(best){
+      FL.activeVehicleId = best;
+      FL.store.syncVehicle();
+      FL.log && FL.log("I", "import: active vehicle -> " + best);
+    }
+  }
   data.reminders.forEach(function(rawR){
     var r = FL.store.normalizeReminder(rawR);
     if(!r){ skipped++; return; }

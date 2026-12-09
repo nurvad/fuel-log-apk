@@ -34,7 +34,7 @@ function backupPayload(){
 }
 function exportJSON(){
   download("fuel-log.json", backupPayload());
-  FL.log && FL.log("I", "exportJSON: fuel-log.json (" + FL.entries.length + " entries, " + FL.expenses.length + " exp, " + FL.reminders.length + " rem)");
+  FL.log && FL.log("I", "exportJSON: fuel-log.json (" + FL.entries.length + " entries, active " + FL.store.activeList().length + ", " + FL.expenses.length + " exp, " + FL.reminders.length + " rem)");
 }
 function canAutoBackup(){
   return !!(window.AndroidFiles && typeof window.AndroidFiles.saveToDownloads === "function");
@@ -80,9 +80,9 @@ function buildReportHtml(period){
   var inR = function(d){ var t = new Date(d).getTime(); return t >= r.from.getTime() && t < r.to.getTime(); };
   var list = FL.store.activeList().filter(function(e){ return inR(e.date); }).sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); });
   var ex = FL.store.activeExpenses().filter(function(x){ return inR(x.date); }).sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); });
-  var fuelCost = 0, vol = 0, odoMin = null, odoMax = null;
+  var fuelCost = 0, vol = 0, costVol = 0, odoMin = null, odoMax = null;
   list.forEach(function(e){
-    if(e.cost !== null) fuelCost += e.cost;
+    if(e.cost !== null){ fuelCost += e.cost; costVol += e.vol; }
     vol += e.vol;
     if(e.odo !== null){
       if(odoMin === null || e.odo < odoMin) odoMin = e.odo;
@@ -93,6 +93,10 @@ function buildReportHtml(period){
   ex.forEach(function(x){ other += x.amount; });
   var dist = (odoMin !== null && odoMax !== null) ? odoMax - odoMin : null;
   var total = fuelCost + other;
+  var seg = FL.analyze.summarizeSegments ? FL.analyze.summarizeSegments(FL.analyze.segments(list)) : {l100: null};
+  var avgL100 = seg.l100;
+  var pplAll = costVol > 0 ? fuelCost / costVol : null;
+  var perKm = (avgL100 !== null && pplAll !== null) ? avgL100 / 100 * pplAll : null;
   var periodLabel = period === "month" ? r.from.toLocaleDateString("ru-RU", {month: "long", year: "numeric"})
                   : period === "year" ? String(r.from.getFullYear())
                   : "всё время";
@@ -109,18 +113,22 @@ function buildReportHtml(period){
     ".muted{color:#6d776e}.kpis{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}" +
     ".kpi{border:1px solid #d7ddd7;border-radius:8px;padding:8px 12px;min-width:120px}" +
     ".kpi b{display:block;font-size:16px}" +
+    ".kpi small{display:block;color:#6d776e;font-size:10px;margin-top:2px}" +
     "table{width:100%;border-collapse:collapse;margin-top:6px}th,td{border-bottom:1px solid #d7ddd7;padding:4px 6px;text-align:left}th{background:#f2f4f2;font-size:11px}" +
     "</style></head><body>" +
     "<h1>Топливо — отчёт</h1>" +
     "<div class=\"muted\">" + FL.esc(FL.store.vehicleLabel(FL.vehicle)) + " · " + FL.esc(periodLabel) + " · сформирован " + FL.dateFull(FL.isoLocal(new Date())) + "</div>" +
     "<div class=\"kpis\">" +
-    "<div class=\"kpi\">Пробег<b>" + (dist === null ? "—" : FL.fmt(dist) + " км") + "</b></div>" +
-    "<div class=\"kpi\">Заправок<b>" + list.length + "</b></div>" +
-    "<div class=\"kpi\">Залито<b>" + FL.fmt(vol, 1) + " л</b></div>" +
-    "<div class=\"kpi\">Топливо<b>" + FL.fmt(fuelCost, 0) + " ₽</b></div>" +
+    "<div class=\"kpi\">Пробег<b>" + (dist === null ? "—" : FL.fmt(dist) + " км") + "</b><small>по всем заправкам</small></div>" +
+    "<div class=\"kpi\">Заправок<b>" + list.length + "</b><small>за период</small></div>" +
+    "<div class=\"kpi\">Залито<b>" + FL.fmt(vol, 1) + " л</b><small>по всем заправкам</small></div>" +
+    "<div class=\"kpi\">Топливо<b>" + FL.fmt(fuelCost, 0) + " ₽</b><small>по всем заправкам</small></div>" +
     "<div class=\"kpi\">Прочие расходы<b>" + FL.fmt(other, 0) + " ₽</b></div>" +
     "<div class=\"kpi\">Всего<b>" + FL.fmt(total, 0) + " ₽</b></div>" +
+    "<div class=\"kpi\">Расход<b>" + (avgL100 === null ? "—" : FL.fmt(avgL100, 2) + " л/100") + "</b><small>по полным отрезкам</small></div>" +
+    "<div class=\"kpi\">₽/км<b>" + (perKm === null ? "—" : FL.fmt(perKm, 2)) + "</b><small>по полным отрезкам</small></div>" +
     "</div>" +
+    "<div class=\"muted\" style=\"margin-top:8px\">Расход и ₽/км — по отрезкам «полный бак → полный бак». Пробег, литры, траты и цена литра — по всем заправкам периода.</div>" +
     "<h2>Заправки</h2>" +
     (list.length ? "<table><thead><tr><th>Дата</th><th>Пробег</th><th>Литры</th><th>Топливо</th><th>Бак</th><th>₽/л</th><th>Сумма</th></tr></thead><tbody>" + rows + "</tbody></table>" : "<div class=\"muted\">Нет заправок за период.</div>") +
     "<h2>Прочие расходы</h2>" +

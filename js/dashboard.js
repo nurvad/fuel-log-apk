@@ -3,6 +3,28 @@
 
 window.FL = window.FL || {};
 
+function emptyJournal(a){
+  var total = (FL.entries || []).length;
+  var active = (a && a.rows) ? a.rows.length : 0;
+  var others = Math.max(0, total - active);
+  if(!total){
+    return {title: "Журнал пуст — добавьте первую заправку", text: "Нажмите «+» в правом нижнем углу и введите пробег, литры, топливо и цену."};
+  }
+  if(others > 0){
+    return {title: "У этого автомобиля нет записей", text: "Всего " + total + " " + FL.plural(total, "запись", "записи", "записей") + " в других авто. Переключите автомобиль в «Гараже» или нажмите «+»."};
+  }
+  return {title: "Записей пока нет", text: "Нажмите «+» в правом нижнем углу и введите пробег, литры, топливо и цену."};
+}
+function basisNote(){
+  return "Расход и ₽/км — по полным отрезкам; пробег, литры, траты и цена — по всем заправкам.";
+}
+function basisNoteHtml(){
+  return "<div class='basis-note'>" + FL.esc(basisNote()) + "</div>";
+}
+function anomalyMarginPct(){
+  return (FL.ANOMALY && FL.ANOMALY.marginPct) || 25;
+}
+
 function renderVehicle(){
   var parts = [FL.vehicle.name, FL.vehicle.model].filter(function(x){ return x && x.trim(); });
   FL.el("brandSub").textContent = parts.length ? parts.join(" · ") : "журнал заправок и расхода";
@@ -25,7 +47,7 @@ function renderTank(a){
 function renderKpis(a){
   FL.lastAnalyze = a;
   FL.el("kpiConsumption").textContent = a.avg === null ? "—" : FL.fmt(a.avg, 2);
-  FL.el("methodNote").textContent = a.avg === null ? "нужно минимум две заправки с пробегом" : (a.method === "full" ? "по методу полного бака" : "по всем отрезкам (нет двух полных баков)");
+  FL.el("methodNote").textContent = a.avg === null ? "нужно минимум две заправки с пробегом" : (a.method === "full" ? "по полным отрезкам" : "по всем отрезкам (нет двух полных баков)");
 
   var dEl = FL.el("consumptionDelta");
   dEl.className = "pill";
@@ -48,10 +70,13 @@ function renderKpis(a){
   FL.el("kpiFills").textContent = a.fills ? a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") : "пока пусто";
 
   FL.el("kpiCost").textContent = a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—";
-  FL.el("kpiCostSub").textContent = a.fills ? "средний чек " + FL.fmt(Math.round(a.totalCost / FL.analyze.countCosted()), 0) + " ₽" : "—";
+  FL.el("kpiCostSub").textContent = a.fills ? "по всем заправкам · чек ≈ " + FL.fmt(Math.round(a.totalCost / FL.analyze.countCosted()), 0) + " ₽" : "—";
 
   FL.el("kpiPerKm").textContent = a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2);
-  FL.el("kpiPriceSub").textContent = a.avgPrice === null ? "—" : "средняя цена " + FL.fmt(a.avgPrice, 2) + " ₽/л";
+  FL.el("kpiPriceSub").textContent = a.avgPrice === null ? "—" : "по всем заправкам · " + FL.fmt(a.avgPrice, 2) + " ₽/л";
+
+  var bn = FL.el("basisNote");
+  if(bn) bn.textContent = basisNote();
 
   FL.charts.renderGauge(a.avg);
 }
@@ -258,6 +283,8 @@ function renderTable(a){
   }
 
   var has = rows.length > 0;
+  var empty = emptyJournal(a);
+  FL.el("emptyState").innerHTML = "<b>" + FL.esc(empty.title) + "</b>" + FL.esc(empty.text);
   FL.el("emptyState").hidden = has;
   FL.el("tableWrap").style.display = has ? "" : "none";
   FL.el("tableNote").textContent = has ? rows.length + " " + FL.plural(rows.length, "запись", "записи", "записей") : "";
@@ -331,10 +358,11 @@ function renderGaugesStyle(a){
   var prev = stylePrev(a);
   var parts = [];
   if(a.ff.length){
-    parts = a.ff.slice(-6).map(function(s){ return {v: s.l100, hi: s.l100 > 12, tip: s.label + " " + FL.fmt(s.l100, 1)}; });
+    parts = a.ff.slice(-6).map(function(s){ var h = FL.analyze.segmentHigh(s.l100, a.avg); return {v: s.l100, hi: h, tip: s.label + " " + FL.fmt(s.l100, 1) + (h ? " · проверьте" : "")}; });
   }else if(a.rows.length){
     parts = a.rows.filter(function(r){ return r.l100 !== null; }).slice(-6).map(function(r){
-      return {v: r.l100, hi: r.l100 > 12, tip: FL.dateShort(r.e.date) + " " + FL.fmt(r.l100, 1)};
+      var h = FL.analyze.segmentHigh(r.l100, a.avg);
+      return {v: r.l100, hi: h, tip: FL.dateShort(r.e.date) + " " + FL.fmt(r.l100, 1) + (h ? " · проверьте" : "")};
     });
   }
   var bars = parts.length ? parts.map(function(p){
@@ -344,7 +372,8 @@ function renderGaugesStyle(a){
   var legend = "";
   if(a.avg !== null){
     legend = "<div class='st-layers-legend'><span><s style='background:#6c7363'></s>прошлый " + (prev === null ? "—" : FL.fmt(prev, 2)) + "</span>" +
-      "<span><s style='background:#e8c547'></s>текущий " + avgHtml + "</span></div>";
+      "<span><s style='background:#e8c547'></s>текущий " + avgHtml + "</span></div>" +
+      "<div class='st-layers-legend'><span><s style='background:var(--danger)'></s>выше среднего на " + anomalyMarginPct() + "% — проверьте</span></div>";
   }
   host.innerHTML =
     "<section class='panel'>" +
@@ -361,10 +390,10 @@ function renderGaugesStyle(a){
     "</section>" +
     "<div class='st-grid'>" +
       stTile("Пробег", a.totalDist === null || a.totalDist <= 0 ? "—" : FL.fmt(a.totalDist), "км", a.odoMin !== null ? FL.fmt(a.odoMin) + " → " + FL.fmt(a.odoMax) + " км" : "укажите пробег") +
-      stTile("Залито", a.fills ? FL.fmt(a.totalVol, 1) : "—", "л", a.fills ? a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") : "пока пусто") +
-      stTile("Расходы", a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—", "₽", a.fills ? "средний чек " + FL.fmt(Math.round(a.totalCost / FL.analyze.countCosted()), 0) + " ₽" : "—") +
-      stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "средняя " + FL.fmt(a.avgPrice, 2) + " ₽/л") +
-    "</div>";
+      stTile("Залито", a.fills ? FL.fmt(a.totalVol, 1) : "—", "л", a.fills ? a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") + " · по всем" : "пока пусто") +
+      stTile("Расходы", a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—", "₽", a.fills ? "по всем · чек " + FL.fmt(Math.round(a.totalCost / FL.analyze.countCosted()), 0) + " ₽" : "—") +
+      stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "по полным · цена " + FL.fmt(a.avgPrice, 2) + " ₽/л") +
+    "</div>" + basisNoteHtml();
 }
 function stTile(l, v, u, sub){
   return "<div class='st-tile panel'><div class='tl'>" + esc(l) + "</div><div class='tv'>" + v + (u ? "<small>" + esc(u) + "</small>" : "") + "</div><div class='ts'>" + esc(sub || "") + "</div></div>";
@@ -401,22 +430,23 @@ function renderBucketsStyle(a){
       stTile("Дорога до дачи", "≈ " + FL.fmt(cap, 0) + " л", "", "1 бак · ≈ " + FL.fmt(Math.round(cap * (a.avgPrice || 0)), 0) + " ₽") +
       stTile("До работы и обратно", "≈ " + FL.fmt(Math.max(3.4, (a.avg || 0) / 100 * 40), 1), "л", "на день") +
       stTile("Стоимость", FL.fmt(money, 0), "₽", "за " + a.fills + " " + FL.plural(a.fills, "заправку", "заправки", "заправок")) +
-    "</div>";
+    "</div>" + basisNoteHtml();
 }
 
 function renderDiagnosticStyle(a){
   var host = FL.el("dashAlt");
   var avgHtml = a.avg === null ? "—" : FL.fmt(a.avg, 2);
   var prev = stylePrev(a);
+  var margin = anomalyMarginPct();
   var growPct = (prev && a.avg !== null && prev > 0) ? (a.avg - prev) / prev * 100 : 0;
-  var warn = a.avg !== null && ((prev !== null && growPct > 12) || a.avg > 12.0);
+  var warn = a.avg !== null && prev !== null && growPct > margin;
   var alerts = "";
   if(warn){
-    alerts += "<div class='st-alert warn'><div class='at'>Расход вырос на " + FL.fmt(growPct > 0 ? growPct : 0, 0) + "%</div>" +
-      "Проверьте давление в шинах и воздушный фильтр — частые причины роста." +
-      "<div class='af'>Сейчас " + avgHtml + " л/100км" + (prev !== null ? " · против " + FL.fmt(prev, 2) : "") + "</div></div>";
+    alerts += "<div class='st-alert warn'><div class='at'>Расход выше вашего среднего на " + FL.fmt(growPct, 0) + "% — проверьте</div>" +
+      "Давление в шинах и воздушный фильтр — частые причины роста." +
+      "<div class='af'>Сейчас " + avgHtml + " л/100км · прошлые отрезки " + FL.fmt(prev, 2) + "</div></div>";
   }else if(a.avg !== null){
-    alerts += "<div class='st-alert info'><div class='at'>Расход на уровне прошлого периода</div>" +
+    alerts += "<div class='st-alert info'><div class='at'>Расход на уровне вашего среднего</div>" +
       "Сейчас " + avgHtml + " л/100км" + (prev !== null ? " · прошлые отрезки " + FL.fmt(prev, 2) : "") + ".</div>";
   }
   alerts += "<div class='st-alert info'><div class='at'>Короткие поездки и зимний прогрев</div>" +
@@ -435,10 +465,10 @@ function renderDiagnosticStyle(a){
     "</section>" +
     "<div class='st-grid'>" +
       stTile("Пробег", a.totalDist === null || a.totalDist <= 0 ? "—" : FL.fmt(a.totalDist), "км", a.odoMin !== null ? FL.fmt(a.odoMin) + " → " + FL.fmt(a.odoMax) + " км" : "укажите пробег") +
-      stTile("Залито", a.fills ? FL.fmt(a.totalVol, 1) : "—", "л", a.fills ? a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") : "пока пусто") +
-      stTile("Расходы", a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—", "₽", "чеков " + FL.analyze.countCosted()) +
-      stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "средняя " + FL.fmt(a.avgPrice, 2) + " ₽/л") +
-    "</div>";
+      stTile("Залито", a.fills ? FL.fmt(a.totalVol, 1) : "—", "л", a.fills ? a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") + " · по всем" : "пока пусто") +
+      stTile("Расходы", a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—", "₽", "по всем · чеков " + FL.analyze.countCosted()) +
+      stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "по полным · цена " + FL.fmt(a.avgPrice, 2) + " ₽/л") +
+    "</div>" + basisNoteHtml();
 }
 
 function renderCompareStyle(a){
@@ -467,10 +497,10 @@ function renderCompareStyle(a){
       "</div>" +
     "<div class='st-grid'>" +
       stTile("Заправок сейчас", String(now ? now.fills : 0), "", past ? "в прошлом периоде " + past.fills : "нет прошлого периода") +
-      stTile("Средний расход", a.avg === null ? "—" : FL.fmt(a.avg, 2), "л/100", "за всё время") +
-      stTile("Средняя цена", a.avgPrice === null ? "—" : FL.fmt(a.avgPrice, 2), "₽/л", "по полным бакам") +
-      stTile("Цена километра", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", "всего " + FL.fmt(a.totalCost ? Math.round(a.totalCost) : 0, 0) + " ₽") +
-    "</div>";
+      stTile("Средний расход", a.avg === null ? "—" : FL.fmt(a.avg, 2), "л/100", "по полным отрезкам") +
+      stTile("Средняя цена", a.avgPrice === null ? "—" : FL.fmt(a.avgPrice, 2), "₽/л", "по всем заправкам") +
+      stTile("Цена километра", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", "по полным · всего " + FL.fmt(a.totalCost ? Math.round(a.totalCost) : 0, 0) + " ₽") +
+    "</div>" + basisNoteHtml();
 }
 
 function renderPanelStyle(a){
@@ -483,10 +513,10 @@ function renderPanelStyle(a){
     pls.push({cls:"ok", title:"Нет данных о расходе", d:"Добавьте две заправки с пробегом — появится оценка."});
   }else if(drift !== null && drift < 0){
     pls.push({cls:"ok", title:"Расход в норме", d:"Сейчас " + FL.fmt(a.avg, 2) + " л/100км · ниже прошлого на " + FL.fmt(Math.abs(drift), 2)});
-  }else if(drift !== null && drift > 12 * 0.01 * prev){
-    pls.push({cls:"bad", title:"Расход растёт", d:"Сейчас " + FL.fmt(a.avg, 2) + " л/100км против " + FL.fmt(prev, 2)});
+  }else if(drift !== null && drift > anomalyMarginPct() * 0.01 * prev){
+    pls.push({cls:"warn", title:"Расход растёт — проверьте", d:"Сейчас " + FL.fmt(a.avg, 2) + " л/100км, выше среднего на " + FL.fmt(drift / prev * 100, 0) + "%"});
   }else{
-    pls.push({cls:"warn", title:"Расход средний", d:"Сейчас " + FL.fmt(a.avg, 2) + " л/100км — следите"});
+    pls.push({cls:"ok", title:"Расход в норме", d:"Сейчас " + FL.fmt(a.avg, 2) + " л/100км — в пределах вашего среднего"});
   }
   pls.push({cls:a.avgPrice !== null && a.avgPrice > 60 ? "warn" : "ok", title:"Цена " + (a.avgPrice === null ? "топлива" : FL.fmt(a.avgPrice, 2) + " ₽/л"), d:a.avgPrice === null ? "нет данных о цене" : "≈ " + FL.fmt(Math.round(a.totalCost || 0), 0) + " ₽ за период"});
   var hot = FL.store.activeReminders().filter(function(r){ return FL.analyze.reminderStatus(r, a).level > 0; });
@@ -495,7 +525,7 @@ function renderPanelStyle(a){
     return "<div class='st-pl " + p.cls + "'><div class='q'><span class='dot'></span>" + esc(p.title) + "</div><div class='d'>" + p.d + "</div></div>";
   }).join("");
   if(out){
-    host.innerHTML = "<div class='panel'><div class='panel-head'><h2>Пульт</h2><span class='aside-note'>Три ответа вместо отчёта</span></div><div style='padding:12px 16px 16px'>" + out + "</div></div>";
+    host.innerHTML = "<div class='panel'><div class='panel-head'><h2>Пульт</h2><span class='aside-note'>Три ответа вместо отчёта</span></div><div style='padding:12px 16px 16px'>" + out + "</div></div>" + basisNoteHtml();
   }else{
     host.innerHTML = "<div class='st-empty'>Нет данных — добавьте заправки.</div>";
   }
@@ -519,7 +549,10 @@ function renderByStyle(){
   }else{
     if(classic) classic.hidden = true;
     if(alt) alt.hidden = false;
-    if(style === "gauges") renderGaugesStyle(a);
+    if(!a.fills && alt){
+      var em = emptyJournal(a);
+      alt.innerHTML = "<div class='panel'><div class='st-empty'><b>" + FL.esc(em.title) + "</b><div>" + FL.esc(em.text) + "</div></div></div>";
+    }else if(style === "gauges") renderGaugesStyle(a);
     else if(style === "buckets") renderBucketsStyle(a);
     else if(style === "diagnostic") renderDiagnosticStyle(a);
     else if(style === "compare") renderCompareStyle(a);

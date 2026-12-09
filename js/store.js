@@ -208,14 +208,25 @@ function seedDemo(){
   });
 }
 
+function bestVehicleByEntries(){
+  var counts = {}, best = null, bestN = 0;
+  (FL.entries || []).forEach(function(e){ counts[e.vehicleId] = (counts[e.vehicleId] || 0) + 1; });
+  FL.vehicles.forEach(function(v){
+    var n = counts[v.id] || 0;
+    if(n > bestN){ best = v.id; bestN = n; }
+  });
+  return best;
+}
+
 function applyData(data){
   FL.entries = (data.entries || []).map(normalizeEntry).filter(Boolean);
   FL.expenses = (data.expenses || []).map(normalizeExpense).filter(Boolean);
   FL.reminders = (data.reminders || []).map(normalizeReminder).filter(Boolean);
   FL.vehicles = normalizeVehicles(data.vehicles || (data.vehicle ? [data.vehicle] : []));
-  FL.activeVehicleId = (typeof data.activeVehicleId === "string" && getVehicleById(data.activeVehicleId))
+  var explicit = typeof data.activeVehicleId === "string" && getVehicleById(data.activeVehicleId);
+  FL.activeVehicleId = explicit
     ? data.activeVehicleId
-    : FL.vehicles[0].id;
+    : (bestVehicleByEntries() || FL.vehicles[0].id);
   syncVehicle();
   FL.entries.forEach(function(e){ if(!getVehicleById(e.vehicleId)) e.vehicleId = FL.activeVehicleId; });
   FL.expenses.forEach(function(x){ if(!getVehicleById(x.vehicleId)) x.vehicleId = FL.activeVehicleId; });
@@ -324,6 +335,7 @@ FL.store = {
   revision: revision,
   activeList: function(){ return FL.entries.filter(function(e){ return e.vehicleId === FL.activeVehicleId; }); },
   vehicleEntriesCount: function(id){ return FL.entries.filter(function(e){ return e.vehicleId === id; }).length; },
+  bestVehicleByEntries: bestVehicleByEntries,
   vehicleLabel: function(v){
     var parts = [v.name, v.model].filter(function(x){ return x && x.trim(); });
     return parts.length ? parts.join(" · ") : "без названия";

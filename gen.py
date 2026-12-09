@@ -37,9 +37,6 @@ for d in dirs:
 STORE_PASS = os.environ.get("FUEL_LOG_STORE_PASS", "").strip()
 KEY_ALIAS = os.environ.get("FUEL_LOG_KEY_ALIAS", "fuellog").strip() or "fuellog"
 ks_path = root / "app" / "keystore.jks"
-legacy_b64 = root / "signing.b64"
-
-
 def load_keystore():
     env_b64 = os.environ.get("FUEL_LOG_KEYSTORE_B64", "").strip()
     if env_b64:
@@ -54,10 +51,6 @@ def load_keystore():
             print("keystore: FUEL_LOG_KEYSTORE_PATH")
             return True
         print("keystore: FUEL_LOG_KEYSTORE_PATH not found:", env_path)
-    if legacy_b64.exists():
-        ks_path.write_bytes(base64.b64decode(legacy_b64.read_text(encoding="utf-8").strip()))
-        print("keystore: legacy signing.b64 (public; replace with FUEL_LOG_KEYSTORE_B64)")
-        return True
     if ks_path.exists():
         print("keystore: existing app/keystore.jks")
         return True
@@ -160,6 +153,8 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -206,6 +201,7 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
 files["app/src/main/res/xml/file_paths.xml"] = """<?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="updates" path="updates/" />
+    <cache-path name="camera" path="camera/" />
 </paths>
 """
 
@@ -272,10 +268,12 @@ public class MainActivity extends Activity {
     private static final int REQUEST_PICK_FILE = 8001;
     private static final int REQUEST_SAVE_FILE = 8002;
     private static final int REQUEST_STORAGE = 8003;
+    private static final int REQUEST_CAPTURE = 8004;
 
     private WebView web;
     private VoiceBridge voice;
     private ValueCallback<Uri[]> fileCallback;
+    private Uri pendingCameraUri;
     private byte[] pendingBytes;
     private String pendingName;
     private byte[] pendingDownloadBytes;
@@ -303,14 +301,35 @@ public class MainActivity extends Activity {
                     fileCallback.onReceiveValue(null);
                 }
                 fileCallback = callback;
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("*/*");
+                boolean capture = params != null && params.isCaptureEnabled();
+                String type = "*/*";
+                if (params != null) {
+                    String[] accept = params.getAcceptTypes();
+                    if (accept != null && accept.length > 0 && accept[0] != null && accept[0].length() > 0) {
+                        type = accept[0];
+                    }
+                }
                 try {
-                    startActivityForResult(Intent.createChooser(intent, "Выберите файл"), REQUEST_PICK_FILE);
+                    if (capture && type.startsWith("image/")) {
+                        Intent intent = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                        java.io.File dir = new java.io.File(getCacheDir(), "camera");
+                        if (!dir.exists()) dir.mkdirs();
+                        java.io.File photo = new java.io.File(dir, "receipt-" + System.currentTimeMillis() + ".jpg");
+                        pendingCameraUri = androidx.core.content.FileProvider.getUriForFile(
+                                MainActivity.this, getPackageName() + ".files", photo);
+                        intent.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, pendingCameraUri);
+                        intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivityForResult(intent, REQUEST_CAPTURE);
+                    } else {
+                        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType(type);
+                        startActivityForResult(Intent.createChooser(intent, "Выберите файл"), REQUEST_PICK_FILE);
+                    }
                     return true;
                 } catch (Exception e) {
                     fileCallback = null;
+                    pendingCameraUri = null;
                     return false;
                 }
             }
@@ -352,6 +371,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_CAPTURE) {
+            Uri picked = (resultCode == RESULT_OK) ? pendingCameraUri : null;
+            pendingCameraUri = null;
+            if (fileCallback != null) {
+                fileCallback.onReceiveValue(picked != null ? new Uri[]{ picked } : null);
+                fileCallback = null;
+            }
+            return;
+        }
         if (requestCode == REQUEST_PICK_FILE) {
             Uri picked = (resultCode == RESULT_OK && data != null && data.getData() != null) ? data.getData() : null;
             if (fileCallback != null) {

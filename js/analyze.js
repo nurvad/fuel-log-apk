@@ -13,10 +13,12 @@ function analyze(){
   _cache.result = result;
   return result;
 }
-function computeAnalyze(){
-  var list = FL.store.activeList().sort(function(a, b){
+function sortByTime(list){
+  return list.slice().sort(function(a, b){
     return (FL.timeOf(a) - FL.timeOf(b)) || ((a.odo || 0) - (b.odo || 0));
   });
+}
+function buildRows(list){
   var rows = [], prev = null;
   list.forEach(function(e){
     var dist = null, l100 = null;
@@ -27,7 +29,9 @@ function computeAnalyze(){
     rows.push({e:e, dist:dist, l100:l100});
     if(e.odo !== null) prev = e;
   });
-
+  return rows;
+}
+function buildSegments(rows){
   var ff = [], anchor = -1;
   for(var i = 0; i < rows.length; i++){
     if(!rows[i].e.full || rows[i].e.odo === null) continue;
@@ -48,16 +52,37 @@ function computeAnalyze(){
     }
     anchor = i;
   }
-
-  var sumVol = 0, sumDist = 0;
-  if(ff.length){
-    ff.forEach(function(s){ sumVol += s.vol; sumDist += s.dist; });
+  return ff;
+}
+function segmentsFor(list){
+  return buildSegments(buildRows(sortByTime(list || FL.store.activeList())));
+}
+function summarizeSegments(ff){
+  var vol = 0, dist = 0;
+  ff.forEach(function(s){ vol += s.vol; dist += s.dist; });
+  return {vol: vol, dist: dist, l100: dist > 0 ? vol / dist * 100 : null};
+}
+function segmentHigh(l100, avg){
+  if(l100 === null || !isFinite(l100) || avg === null || !isFinite(avg) || avg <= 0) return false;
+  var margin = (FL.ANOMALY && FL.ANOMALY.marginPct) || 25;
+  var floor = (FL.ANOMALY && FL.ANOMALY.minL100) || 0;
+  return l100 > avg * (1 + margin / 100) && l100 >= floor;
+}
+function computeAnalyze(){
+  var list = sortByTime(FL.store.activeList());
+  var rows = buildRows(list);
+  var ff = buildSegments(rows);
+  var seg = summarizeSegments(ff);
+  var avg = null;
+  if(seg.dist > 0){
+    avg = seg.l100;
   }else{
+    var sumVol = 0, sumDist = 0;
     rows.forEach(function(r){
       if(r.dist !== null){ sumVol += r.e.vol; sumDist += r.dist; }
     });
+    avg = sumDist > 0 ? sumVol / sumDist * 100 : null;
   }
-  var avg = sumDist > 0 ? sumVol / sumDist * 100 : null;
 
   var totalVol = 0, totalCost = 0, costVol = 0, odoMin = null, odoMax = null;
   FL.store.activeList().forEach(function(e){
@@ -216,6 +241,9 @@ function reminderTarget(r){
 }
 
 FL.analyze.analyze = analyze;
+FL.analyze.segments = segmentsFor;
+FL.analyze.summarizeSegments = summarizeSegments;
+FL.analyze.segmentHigh = segmentHigh;
 FL.analyze.maxTank = maxTank;
 FL.analyze.tankEstimate = tankEstimate;
 FL.analyze.countCosted = countCosted;

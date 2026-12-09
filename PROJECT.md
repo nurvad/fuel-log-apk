@@ -3,11 +3,13 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.10 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.12 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
 2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
-2.0.9 — поддержка автора, 2.0.10 — Сбер отдельной строкой) следить по `CHANGELOG` в `config.js`.
+2.0.9 — поддержка автора, 2.0.10 — Сбер отдельной строкой,
+2.0.11 — голос и ошибки распознавания, 2.0.12 — пустой экран/импорт, подписи баз,
+мягкий флаг расхода, камера) следить по `CHANGELOG` в `config.js`.
 Экран — WebView, вёрстка и логика в `js/`, нативная часть генерируется `gen.py` на Java.
 
 ---
@@ -65,7 +67,7 @@ config → core → store → parse → analyze → charts → report → voice
   `FUEL_COLORS`, `FUEL_ALIASES` (старые метки → новые), `FUEL_LIST` (варианты в мастере),
   `EXPENSE_CATEGORIES`/`EXPENSE_BY_ID`,
 `REMINDER_TYPES`/`REMINDER_BY_ID`, `ICON_EDIT`, `ICON_DEL`, `CHANGELOG`, `VOICE_ERRORS`,
-  `APP_VERSION`, `UPDATE_INFO_URL`, `DEFAULT_STYLE`, `STYLES` (массив `{id, name, desc}`:
+  `APP_VERSION`, `ANOMALY` (marginPct/minL100 для мягкого флага расхода), `UPDATE_INFO_URL`, `DEFAULT_STYLE`, `STYLES` (массив `{id, name, desc}`:
   `classic`, `gauges`, `buckets`, `diagnostic`, `compare`, `panel`),
   `DONATE` (ссылки `sbp` — общая СБП-страница и `sbpSber` — страница Сбера по номеру
   телефона, получатель `recipient` и `banks` — `{id, name, mark,
@@ -81,7 +83,9 @@ config → core → store → parse → analyze → charts → report → voice
   `vehicleEntriesCount`, `vehicleLabel`, `expenseLabel`, `expenseColor`), `revision()`.
   `saveState(source)` логирует размер, источник и ревизию и предупреждает о пустом
   сохранении; `loadState` не подменяет непустые данные пустым состоянием, демо создаёт
-  только при реально первом запуске.
+  только при реально первом запуске. `applyData` выбирает `activeVehicleId` по машине
+  с записями (`bestVehicleByEntries`), если в данных нет валидного `activeVehicleId`;
+  явный id пользователя имеет приоритет.
   Поля напоминания: `dueDate`, `dueOdo`, `everyKm`, `everyMonths`, `lastDone`,
   `lastOdo`, `doneDate` (подробно — §8).
   Низкоуровневый IndexedDB спрятан в `FL._db = {open, get, put, snapshot}`.
@@ -89,7 +93,10 @@ config → core → store → parse → analyze → charts → report → voice
   склейка тысяч, относительные даты, топливо на слух.
 - **analyze.js** — `FL.analyze.analyze()` с кэшем по `store.revision()`,
   `invalidate()`, `maxOdoValue()`, `maxTank()`, `tankEstimate(a)`, `countCosted()`,
-  `ownershipStats()`; напоминания: `reminderDue(r)` (эффективный срок),
+  `ownershipStats()`, `segments(list)` / `summarizeSegments(ff)` (общий расчёт
+  отрезков «полный бак → полный бак»), `segmentHigh(l100, avg)` (мягкий флаг:
+  выше личного среднего на `ANOMALY.marginPct`, не ниже `minL100`); напоминания:
+  `reminderDue(r)` (эффективный срок),
   `reminderStatus(r,a)`, `reminderTarget(r)`, `addMonthsIso(iso, months)`. Модель срока — §8.
 - **charts.js** — `renderLine`, `renderBars`, `renderGauge`. Режим графика живёт в
   `FL.chartMode` (`consumption` / `price` / `odo` / `sum`), данные готовит `dashboard.js`.
@@ -157,7 +164,9 @@ config → core → store → parse → analyze → charts → report → voice
   первой строке), шапка необязательна; колонки по названиям (дата/пробег/литры/
   топливо/полный бак/сумма) или позиционно `дата;пробег;литры;топливо;полный;сумма`;
   даты `ГГГГ-ММ-ДД` и `ДД.ММ.ГГГГ`, десятичная запятая, `да/1/true` для полного бака.
-  Дубликаты (vol+date+odo) пропускаются.
+  Дубликаты (vol+date+odo) пропускаются. Импорт реальных записей удаляет демо
+  (`demo:true`) и выбирает активной машину с записями (`bestVehicleByEntries`),
+  чтобы после импорта журнал не оставался пустым.
 - **events.js** — `bindEvents()`: FAB, мастер, экраны, формы, лог, импорт, resize;
   FAB-жест изолирован в объекте `fabTag = {timer, pressing, recording}` (короткий тап →
   `openWizard(null)`, удержание 520 мс → `FL.voice.startVoice()`, отпускание/`pointercancel`/
@@ -309,6 +318,16 @@ config → core → store → parse → analyze → charts → report → voice
   Второй аргумент — только для кадров анимации; постоянного состояния примерки нет
   (`FL.gaugeValue` удалён в 2.0.7), данные не меняются. Повторный тап перезапускает
   анимацию с нуля. Не добавлять сюда ползунок/сброс — пользователь их убрал.
+- `bestVehicleByEntries` / `applyData` (2.0.12) — активная машина выбирается по
+  записям, только если в данных нет валидного `activeVehicleId`. Импорт переключает
+  активную машину, только когда у текущей 0 записей; не переключать насильно, иначе
+  пользователь потеряет выбранный пустой автомобиль.
+- Флаг расхода (2.0.12) — `segmentHigh` и `ANOMALY` (`marginPct` 25, `minL100` 10).
+  Не возвращать жёсткие пороги 12 / 12 %: нормальный отрезок при высоком личном
+  среднем не должен краснеть, а пометка значит «проверьте», не «ошибка».
+- Подписи баз (2.0.12) — `basisNote()`/`#basisNote` и `<small>` в PDF должны совпадать
+  с фактическими формулами `analyze()`: расход и ₽/км — по ff, остальное — по всем
+  заправкам. Не подписывать среднюю цену «по полным бакам» — она по всем чекам.
 
 ## 5. Правила правки (для ИИ)
 
@@ -381,6 +400,15 @@ config → core → store → parse → analyze → charts → report → voice
     По нажатию на банк раскрываются реквизиты, «Скопировать реквизиты» кладёт блок
     в буфер и закрывает шторку с тостом. Футер остаётся видимым при смене стиля
     главного экрана (`#dashClassic`/`#dashAlt` не должны его скрывать).
+23. Импорт копии, где записи лежат на другом авто: активной становится машина с
+    записями, демо исчезает, журнал показывает импортированные заправки (не пусто).
+24. Пустой журнал различает причины: «Журнал пуст — добавьте первую заправку» и
+    «У этого автомобиля нет записей» (когда данные есть у других авто).
+25. Мастер → «Сфотографировать» открывает камеру, «Из файлов» — выбор изображения;
+    фото прикрепляется и сохраняется в записи.
+26. Главный экран и PDF подписывают базы: «по полным отрезкам» (расход, ₽/км) и
+    «по всем заправкам» (пробег, литры, траты, цена). Флаг расхода — только выше
+    личного среднего на 25 % с пометкой «проверьте», а не как ошибка.
 
 ## 7. Сборка
 
@@ -393,6 +421,11 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 - `gen.py` читает версию из первой строки `version.txt` и сам подставляет
   `APP_VERSION` в `assets/js/config.js` и `versionCode` в `app/build.gradle`.
+  `versionCode = major*10000 + minor*100 + patch` (2.0.12 → 20012), поэтому при
+  выпуске он растёт сам; `applicationId` и ключ подписи не меняются. Fallback на
+  закоммиченный `signing.b64` удалён: без `FUEL_LOG_KEYSTORE_B64` (или
+  `FUEL_LOG_KEYSTORE_PATH` локально) сборка не подпишется — тихой подписи старым
+  ключом больше нет.
 - Подпись: keystore и пароль передаются через Actions secrets
   `FUEL_LOG_KEYSTORE_B64` и `FUEL_LOG_STORE_PASS`; локально можно указать
   `FUEL_LOG_KEYSTORE_PATH`. `gen.py` пишет keystore в `app/` и никогда не сохраняет
