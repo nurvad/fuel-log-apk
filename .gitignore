@@ -1,1 +1,19 @@
-IyDQodC10LrRgNC10YLRiyDigJQg0L3QtSDQt9Cw0LPRgNGD0LbQsNGC0YwKc2lnbmluZy5iNjQKKi5qa3MKKi5rZXlzdG9yZQoqLnAxMgp0b2tlbi50eHQKLmdpdGh1Yi10b2tlbi50eHQqCgojINCh0LPQtdC90LXRgNC40YDQvtCy0LDQvdC+IGdlbi5weSDigJQg0YHQvtCx0LjRgNCw0LXRgtGB0Y8g0LIgQ0kg0LjQtyDQuNGB0YXQvtC00L3QuNC60L7QsgphcHAvCgojINCb0L7QutCw0LvRjNC90YvQtSDQsNGA0YLQtdGE0LDQutGC0YsKKi5hcGsKKi56aXAKCiMg0J7QtNC90L7RgNCw0LfQvtCy0YvQtSDQuNC90YHRgtGA0YPQvNC10L3RgtGLINC4INCw0YDRgtC10YTQsNC60YLRiyDQv9Cw0YLRh9C10LkKcGF0Y2hmaXgucHkKKi5vcmlnCioucmVq
+# Секреты — не загружать
+signing.b64
+*.jks
+*.keystore
+*.p12
+token.txt
+.github-token.txt*
+
+# Сгенерировано gen.py — собирается в CI из исходников
+app/
+
+# Локальные артефакты
+*.apk
+*.zip
+
+# Одноразовые инструменты и артефакты патчей
+patchfix.py
+*.orig
+*.rej

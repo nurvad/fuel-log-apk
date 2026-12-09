@@ -1,1 +1,2 @@
-Mi4wLjE5Cmh0dHBzOi8vZ2l0aHViLmNvbS9udXJ2YWQvZnVlbC1sb2ctYXBrL3JlbGVhc2VzL2Rvd25sb2FkL3YyLjAuMTkvYXBwLXJlbGVhc2UuYXBr
+2.0.19
+https://github.com/nurvad/fuel-log-apk/releases/download/v2.0.19/app-release.apk
