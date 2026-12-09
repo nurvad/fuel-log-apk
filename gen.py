@@ -2,7 +2,12 @@
 import base64
 import os
 import pathlib
+import re
 import shutil
+
+STORE = (os.environ.get("FUEL_LOG_STORE", "github") or "github").strip().lower()
+if STORE not in ("github", "rustore"):
+    raise SystemExit("FUEL_LOG_STORE must be github or rustore")
 
 root = pathlib.Path(__file__).resolve().parent
 main = root / "app" / "src" / "main"
@@ -638,6 +643,7 @@ public class MainActivity extends Activity {
         });
     }
 
+    // >>> updater
     public void installApk(final String url, final String name) {
         runOnUiThread(new Runnable() {
             @Override
@@ -769,6 +775,7 @@ public class MainActivity extends Activity {
             idx = q2;
         }
     }
+    // <<< updater
 
     @Override
     public void onBackPressed() {
@@ -1003,6 +1010,7 @@ public class FilesBridge {
         activity.printHtml(html);
     }
 
+    // >>> updater
     @JavascriptInterface
     public void downloadAndInstall(final String url, final String name) {
         if (url == null || url.length() == 0) {
@@ -1010,6 +1018,7 @@ public class FilesBridge {
         }
         activity.installApk(url, name);
     }
+    // <<< updater
 
     @JavascriptInterface
     public void log(final String level, final String msg) {
@@ -1250,6 +1259,28 @@ public class VoiceBridge {
 }
 """
 
+if STORE == "rustore":
+    man = files["app/src/main/AndroidManifest.xml"]
+    man = man.replace('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n', "")
+    if "REQUEST_INSTALL_PACKAGES" in man:
+        raise SystemExit("rustore: REQUEST_INSTALL_PACKAGES still in manifest")
+    files["app/src/main/AndroidManifest.xml"] = man
+
+    fpaths = files["app/src/main/res/xml/file_paths.xml"]
+    fpaths = fpaths.replace('    <cache-path name="updates" path="updates/" />\n', "")
+    files["app/src/main/res/xml/file_paths.xml"] = fpaths
+
+    for key in (
+        "app/src/main/java/ru/multitool/fuellog/MainActivity.java",
+        "app/src/main/java/ru/multitool/fuellog/FilesBridge.java",
+    ):
+        src = files[key]
+        src = re.sub(r"[ \t]*// >>> updater.*?// <<< updater\n?", "", src, flags=re.S)
+        if "installApk" in src or "downloadAndInstall" in src:
+            raise SystemExit("rustore: updater block survived in " + key)
+        files[key] = src
+    print("store build: updater removed from manifest and java")
+
 for path, text in files.items():
     target = root / path
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -1271,9 +1302,28 @@ for src_rel, dst in web_sources:
 
 js_dst = assets_dir / "js"
 for s in sorted((root / "js").glob("*.js")) if (root / "js").exists() else []:
+    if s.name == "update-store.js":
+        continue
+    if s.name == "update.js" and STORE == "rustore":
+        continue
     js_dst.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(s, js_dst / s.name)
     copied += 1
+
+if STORE == "rustore":
+    shutil.copyfile(root / "js" / "update-store.js", js_dst / "update.js")
+    copied += 1
+    idx_path = assets_dir / "index.html"
+    _html = idx_path.read_text(encoding="utf-8")
+    _old_btn = '<button class="primary wide" type="button" id="btnUpdate">Проверить обновление</button>'
+    _new_btn = '<button class="primary wide" type="button" id="btnUpdate">Открыть в RuStore</button>'
+    _old_note = "Приложение проверит последнюю версию и предложит скачать APK, если она новее."
+    _new_note = "Обновления выходят в RuStore — кнопка откроет карточку приложения."
+    if _old_btn not in _html or _old_note not in _html:
+        raise SystemExit("rustore: update UI text not found in index.html")
+    _html = _html.replace(_old_btn, _new_btn).replace(_old_note, _new_note)
+    idx_path.write_text(_html, encoding="utf-8")
+    print("store build: update UI switched to RuStore")
 
 cfg_path = js_dst / "config.js"
 if cfg_path.exists():
@@ -1281,9 +1331,13 @@ if cfg_path.exists():
     _text = cfg_path.read_text(encoding="utf-8")
     _text = _re.sub(r'FL\.APP_VERSION\s*=\s*"[^"]*"',
                     'FL.APP_VERSION = "%s"' % APP_VERSION, _text, count=1)
+    if STORE == "rustore":
+        _text = _re.sub(r'FL\.UPDATE_INFO_URL[^\n]*\n', "", _text)
+        if "UPDATE_INFO_URL" in _text:
+            raise SystemExit("rustore: UPDATE_INFO_URL still in assets/config.js")
     cfg_path.write_text(_text, encoding="utf-8")
     print("app version injected into assets")
 
 print("web assets copied:", copied)
 
-print("project generated:", len(files) + 1, "files; signed:", signed)
+print("project generated:", len(files) + 1, "files; signed:", signed, "store:", STORE)

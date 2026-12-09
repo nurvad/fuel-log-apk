@@ -7,10 +7,10 @@ FL.LS_KEY = "fuel-log.v2";
 FL.DEFAULT_VEHICLE_ID = "v1";
 FL.ADMIN_EMAIL = "nurv_ad@mail.ru";
 
-/* ---- Поддержка автора: только СБП-ссылка. Остальные способы — на странице проекта ---- */
+/* ---- Поддержка автора: все способы перевода — на странице проекта ---- */
 FL.DONATE = {
-  sbp: "https://c2c.cbrpay.ru/AS1I002SRCPG5SJ68O1RJTNCLVI5JCPR",
-  moreUrl: ""
+  pageUrl: "",
+  sbp: "https://c2c.cbrpay.ru/AS1I002SRCPG5SJ68O1RJTNCLVI5JCPR"
 };
 
 FL.FUELS = [

@@ -276,8 +276,6 @@ function closeSettings(){ FL.el("settingsScreen").hidden = true; }
 
 /* ---- Поддержка автора: СБП в приложении, остальные способы — на странице проекта ---- */
 function openDonate(){
-  var more = FL.el("donateMore");
-  if(more) more.hidden = !(FL.DONATE && FL.DONATE.moreUrl);
   FL.log && FL.log("I", "screen: donate");
   var d = FL.el("donateDialog");
   FL.openDialog(d);
@@ -291,8 +289,11 @@ function openDonateUrl(url){
   }
   try{ window.open(url, "_blank"); }catch(err){}
 }
-function openDonateSbp(){ openDonateUrl(FL.DONATE && FL.DONATE.sbp); }
-function openDonateMore(){ openDonateUrl(FL.DONATE && FL.DONATE.moreUrl); }
+function openDonatePay(){
+  var url = (FL.DONATE && (FL.DONATE.pageUrl || FL.DONATE.sbp)) || "";
+  if(!url){ FL.toast("Способы перевода пока не настроены"); return; }
+  openDonateUrl(url);
+}
 function openEdit(id){
   var e = null;
   FL.entries.forEach(function(x){ if(x.id === id) e = x; });

@@ -72,8 +72,7 @@ function bindEvents(){
   on("donateBtnReminders", "click", openDonate);
   on("donateBtnExpenses", "click", openDonate);
   on("donateClose", "click", closeDonate);
-  on("donateSbp", "click", openDonateSbp);
-  on("donateMore", "click", openDonateMore);
+  on("donatePay", "click", openDonatePay);
   on("donateDialog", "click", function(ev){
     var d = FL.el("donateDialog");
     if(!d || ev.target !== d) return;
