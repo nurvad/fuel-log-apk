@@ -107,6 +107,7 @@ input,select,textarea{font:inherit;color:inherit}
 .hero-gauge{position:relative;z-index:1;justify-self:end;width:300px;max-width:100%}
 .hero-gauge svg{width:100%;height:auto;display:block;cursor:pointer}
 .g-tick{font:600 11px ui-monospace,Consolas,monospace;fill:#7d8a80}
+.hero-gauge .needleg{transform-box:view-box;transform-origin:150px 148px}
 .tankline{margin-top:18px;max-width:330px}
 .tankline + .tankline{margin-top:12px}
 .tankline-row{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:#a9b5ac;margin-bottom:7px;flex-wrap:wrap}

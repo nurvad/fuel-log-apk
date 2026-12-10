@@ -114,17 +114,26 @@ function renderKpis(a){
   var bn = FL.el("basisNote");
   if(bn) bn.textContent = basisNote();
 
-  FL.charts.renderGauge(avg, secondary ? secondary.avg : null);
+  FL.charts.renderGauge(gaugeNeedle(primary), gaugeNeedle(secondary));
+}
+function gaugeNeedle(f){
+  if(!f || f.avg === null || f.avg === undefined || !isFinite(f.avg)) return null;
+  return {
+    v: f.avg,
+    label: f.label,
+    color: (FL.FUEL_COLORS && FL.FUEL_COLORS[f.label]) || "#f0a92a"
+  };
 }
 var _gaugeAnim = null;
-function paintGaugeValue(a, v1, v2){
+function paintGaugeText(a, v1){
   var primary = a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
   if(FL.el("kpiConsumption")) FL.el("kpiConsumption").textContent = FL.fmt(v1, 2);
   if(FL.el("kpiPerKm") && primary && primary.avgPrice !== null){
     FL.el("kpiPerKm").textContent = FL.fmt((a.avgPrice !== null ? a.avgPrice : primary.avgPrice) * v1 / 100, 2);
   }
-  FL.charts.renderGauge(v1, v2);
 }
+/* Тап по прибору: стрелки мгновенно уводятся в 0 и едут к цели CSS-переходом,
+   цифры «Средний расход» и «Цена километра» досчитываются кадрами. */
 function animateGauge(){
   var a = FL.lastAnalyze;
   var primary = a && a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
@@ -132,50 +141,30 @@ function animateGauge(){
   if(!a || !primary || primary.avg === null || !isFinite(primary.avg)) return;
   if(_gaugeAnim) _gaugeAnim();
   var now = function(){ return (window.performance && performance.now) ? performance.now() : Date.now(); };
-  var timer = 0, stopped = false;
-  var to1 = primary.avg, to2 = secondary && secondary.avg !== null ? secondary.avg : null;
-  var DURATION = 700;
-  /* Последовательная анимация: сначала первая стрелка от нуля до своего
-     значения, по завершении — вторая от нуля до своего. */
+  var to1 = primary.avg;
+  var to2 = (secondary && secondary.avg !== null && isFinite(secondary.avg)) ? secondary.avg : null;
+  var DURATION = 600;
+  var timer = 0, target = 0, stopped = false;
+  FL.charts.updateGaugeNeedles(0, to2 === null ? null : 0, true);
+  target = setTimeout(function(){
+    if(!stopped) FL.charts.updateGaugeNeedles(to1, to2);
+  }, 16);
   var t0 = now();
   var step = function(){
     if(stopped) return;
-    if(to2 === null){
-      var p1 = Math.min(1, (now() - t0) / DURATION);
-      var e1 = 1 - Math.pow(1 - p1, 3);
-      paintGaugeValue(a, to1 * e1, null);
-      if(p1 < 1){ timer = setTimeout(step, 16); return; }
-      stopped = true;
-      paintGaugeValue(a, to1, null);
-      FL.log && FL.log("I", "gauge: animate -> " + FL.fmt(to1, 2));
-      return;
-    }
-    var p = Math.min(1, (now() - t0) / (DURATION * 2));
-    var cur1, cur2;
-    if(p < 0.5){
-      var q = Math.min(1, p / 0.5);
-      var e = 1 - Math.pow(1 - q, 3);
-      cur1 = to1 * e;
-      cur2 = 0;
-    }else{
-      cur1 = to1;
-      var q2 = Math.min(1, (p - 0.5) / 0.5);
-      var e2 = 1 - Math.pow(1 - q2, 3);
-      cur2 = to2 * e2;
-    }
-    paintGaugeValue(a, cur1, cur2);
-    if(p < 1){
-      timer = setTimeout(step, 16);
-    }else{
-      stopped = true;
-      paintGaugeValue(a, to1, to2);
-      FL.log && FL.log("I", "gauge: animate -> " + FL.fmt(to1, 2) + " / " + FL.fmt(to2, 2));
-    }
+    var p = Math.min(1, (now() - t0) / DURATION);
+    var e = 1 - Math.pow(1 - p, 3);
+    paintGaugeText(a, to1 * e);
+    if(p < 1){ timer = setTimeout(step, 16); return; }
+    stopped = true;
+    paintGaugeText(a, to1);
+    FL.log && FL.log("I", "gauge: animate -> " + FL.fmt(to1, 2) + (to2 === null ? "" : " / " + FL.fmt(to2, 2)));
   };
-  _gaugeAnim = function(){ stopped = true; clearTimeout(timer); };
+  _gaugeAnim = function(){ stopped = true; clearTimeout(timer); clearTimeout(target); };
   step();
 }
 FL.animateGauge = animateGauge;
+
 function renderMainChart(a){
   var host = FL.el("chartMain");
   var pts = [], foot = "";
