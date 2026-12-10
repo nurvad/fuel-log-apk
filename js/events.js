@@ -114,11 +114,9 @@ function bindEvents(){
   on("btnUpdate", "click", checkUpdate);
   on("updateCancel", "click", function(){ FL.closeDialog(FL.el("updateDialog")); });
   on("updateInstall", "click", installUpdate);
-  on("keyMigrationLater", "click", function(){ FL.closeDialog(FL.el("keyMigrationDialog")); });
-  on("keyMigrationExport", "click", function(){
-    FL.report.exportJSON();
-    FL.closeDialog(FL.el("keyMigrationDialog"));
-    FL.toast("Файл сохранён. Удалите приложение и установите 2.0");
+  on("changelog", "click", function(ev){
+    var b = ev.target.closest("[data-clg]");
+    if(b && FL.toggleChangelog) FL.toggleChangelog(+b.dataset.clg);
   });
   on("btnHelp", "click", function(){
     FL.el("sheetTitle").textContent = "Как писать";
@@ -267,16 +265,23 @@ function bindEvents(){
   on("garageDelete", "click", function(){
     if(FL.vehicles.length <= 1){ FL.toast("Единственное авто удалить нельзя"); return; }
     var cnt = FL.store.vehicleEntriesCount(FL.activeVehicleId);
-    var msg = "Удалить «" + FL.store.vehicleLabel(FL.vehicle) + "»" + (cnt ? " и " + cnt + " " + FL.plural(cnt, "запись", "записи", "записей") : "") + "? Действие необратимо.";
+    var expCnt = FL.store.activeExpenses().length;
+    var remCnt = FL.store.activeReminders().length;
+    var parts = [];
+    if(cnt) parts.push(cnt + " " + FL.plural(cnt, "запись", "записи", "записей"));
+    if(expCnt) parts.push(expCnt + " " + FL.plural(expCnt, "расход", "расхода", "расходов"));
+    if(remCnt) parts.push(remCnt + " " + FL.plural(remCnt, "напоминание", "напоминания", "напоминаний"));
+    var msg = "Удалить «" + FL.store.vehicleLabel(FL.vehicle) + "»" +
+      (parts.length ? " вместе с " + parts.join(", ") : "") + "? Действие необратимо.";
     if(!confirm(msg)) return;
-    var gone = FL.activeVehicleId;
-    FL.vehicles = FL.vehicles.filter(function(v){ return v.id !== gone; });
-    FL.entries = FL.entries.filter(function(e){ return e.vehicleId !== gone; });
-    FL.activeVehicleId = FL.vehicles[0].id;
-    FL.store.syncVehicle();
+    var gone = FL.activeVehicleId, name = FL.store.vehicleLabel(FL.vehicle);
+    var c = FL.store.purgeVehicle(gone);
+    FL.store.clearLastAdded();
     commit();
     renderGarage();
-    FL.log && FL.log("I", "vehicle: delete id=" + gone + " name=" + FL.store.vehicleLabel(FL.vehicle) + ", left=" + FL.vehicles.length);
+    FL.log && FL.log("I", "vehicle: delete id=" + gone + " name=" + name +
+      " entries=" + c.entries + " expenses=" + c.expenses + " reminders=" + c.reminders +
+      ", left=" + FL.vehicles.length);
     FL.toast("Авто удалено");
   });
   on("vehicleCancel", "click", function(){ FL.closeDialog(FL.el("vehicleDialog")); });
@@ -333,7 +338,11 @@ function bindEvents(){
     var target = null;
     FL.entries.forEach(function(x){ if(x.id === FL.editingId) target = x; });
     if(target){
-      target.date = (d || FL.isoLocal(new Date()).slice(0,10)) + "T" + FL.pad2(new Date(target.date).getHours() || 9) + ":" + FL.pad2(new Date(target.date).getMinutes() || 0);
+      var prev = new Date(target.date);
+      var prevOk = !isNaN(prev.getTime());
+      target.date = (d || FL.isoLocal(new Date()).slice(0,10)) + "T" +
+        FL.pad2(prevOk ? prev.getHours() : 9) + ":" +
+        FL.pad2(prevOk ? prev.getMinutes() : 0);
       var odo = FL.num(f.elements.odo.value);
       target.odo = odo === null ? null : odo;
       target.vol = Math.max(0.1, FL.num(f.elements.vol.value) || target.vol);
@@ -357,7 +366,12 @@ function bindEvents(){
     FL.closeDialog(FL.el("editDialog"));
   });
 
-  on("tableSearch", "input", function(ev){ FL.tableQuery = ev.target.value; renderTable(FL.analyze.analyze()); });
+  var tableSearchTimer = null;
+  on("tableSearch", "input", function(ev){
+    FL.tableQuery = ev.target.value;
+    clearTimeout(tableSearchTimer);
+    tableSearchTimer = setTimeout(function(){ renderTable(FL.analyze.analyze()); }, 150);
+  });
   on("btnBackupNow", "click", function(){
     var ok = FL.report.autoBackup(true);
     if(ok){ closeSettings(); }
@@ -460,6 +474,7 @@ function bindEvents(){
       FL.entries = [];
       FL.expenses = [];
       FL.reminders = [];
+      FL.store.clearLastAdded();
       FL.log && FL.log("I", "reset: cleared " + total + " records, vehicle=" + FL.vehicle.id);
       commit();
       closeSettings();
@@ -467,8 +482,7 @@ function bindEvents(){
     }
   });
   on("btnClearDemo", "click", function(){
-    FL.entries = FL.entries.filter(function(e){ return !e.demo; });
-    commit();
+    dropDemo();
     FL.toast("Демонстрационные записи удалены");
   });
   on("fileImport", "change", function(ev){
@@ -480,7 +494,7 @@ function bindEvents(){
     readImportFile(file, function(text){
       try{ importAnyText(String(text)); }
       catch(err){
-        FL.log && FL.log("W", "import: failed " + (err && err.message ? err.message : err));
+        FL.err("IMPORT_FAILED", "fileImport", err);
         FL.toast("Не получилось прочитать файл — нужен JSON или CSV");
       }
       ev.target.value = "";
@@ -495,7 +509,7 @@ function bindEvents(){
     readImportFile(file, function(text){
       try{ importCsvText(String(text)); }
       catch(err){
-        FL.log && FL.log("W", "importCsv: failed " + (err && err.message ? err.message : err));
+        FL.err("CSV_IMPORT_FAILED", "fileImportCsv", err);
         FL.toast("Не получилось прочитать CSV — проверьте колонки и разделитель");
       }
       ev.target.value = "";
@@ -507,7 +521,7 @@ function bindEvents(){
     window.__importGuard = now;
     try{ importAnyText(String(text)); }
     catch(err){
-      FL.log && FL.log("W", "import: native failed " + (err && err.message ? err.message : err));
+      FL.err("IMPORT_FAILED", "nativeImport", err);
       FL.toast("Не получилось прочитать файл — нужен JSON или CSV");
     }
   };

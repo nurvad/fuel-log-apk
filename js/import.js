@@ -35,8 +35,8 @@ function importTextFile(text){
   }
   var hadDemo = (FL.entries || []).some(function(e){ return e.demo; });
   if(hadDemo && arr.some(function(e){ return e && !e.demo; })){
-    FL.entries = FL.entries.filter(function(e){ return !e.demo; });
-    FL.log && FL.log("I", "import: dropped demo entries before import");
+    var droppedDemo = FL.store.dropDemo();
+    if(droppedDemo) FL.log && FL.log("I", "import: dropped " + droppedDemo + " demo entries before import");
   }
   if(Array.isArray(data.vehicles) && data.vehicles.length){
     data.vehicles.forEach(function(rawV){
@@ -46,10 +46,15 @@ function importTextFile(text){
     if(typeof data.activeVehicleId === "string" && FL.store.getVehicleById(data.activeVehicleId)) FL.activeVehicleId = data.activeVehicleId;
     FL.store.syncVehicle();
   }
-  var addedEntries = 0, addedExpenses = 0, addedReminders = 0, skipped = 0;
+  var addedEntries = 0, addedExpenses = 0, addedReminders = 0, skipped = 0, photosDropped = 0;
   data.expenses.forEach(function(rawX){
     var x = FL.store.normalizeExpense(rawX);
     if(!x){ skipped++; return; }
+    if(x.photo && FL.photoBytes(x.photo) > FL.SYSTEM.MAX_PHOTO_BYTES){
+      FL.errOnce("photo-import-exp", "PHOTO_TOO_LARGE", "importExpense", FL.photoBytes(x.photo));
+      x.photo = "";
+      photosDropped++;
+    }
     if(!FL.store.getVehicleById(x.vehicleId)) x.vehicleId = FL.activeVehicleId;
     if(FL.expenses.some(function(y){ return sameExpense(y, x); })){ skipped++; return; }
     FL.expenses.push(x);
@@ -58,6 +63,11 @@ function importTextFile(text){
   arr.forEach(function(rawE){
     var e = FL.store.normalizeEntry(rawE);
     if(!e){ skipped++; return; }
+    if(e.photo && FL.photoBytes(e.photo) > FL.SYSTEM.MAX_PHOTO_BYTES){
+      FL.errOnce("photo-import-entry", "PHOTO_TOO_LARGE", "importEntry", FL.photoBytes(e.photo));
+      e.photo = "";
+      photosDropped++;
+    }
     if(!FL.store.getVehicleById(e.vehicleId)) e.vehicleId = FL.activeVehicleId;
     if(hasEntryDup(e)){ skipped++; return; }
     delete e.demo;
@@ -93,6 +103,7 @@ function importTextFile(text){
     msg += " (" + parts.join(", ") + ")";
   }
   if(skipped) msg += ", уже было " + skipped;
+  if(photosDropped) msg += ", фото отброшено: " + photosDropped;
   FL.toast(msg);
   FL.log && FL.log("I", "import: entries+" + addedEntries + " expenses+" + addedExpenses + " reminders+" + addedReminders + " skipped=" + skipped);
   markOnboarded();

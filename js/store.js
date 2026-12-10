@@ -8,7 +8,7 @@ FL.expenses = [];
 FL.reminders = [];
 FL.vehicles = [];
 FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
-FL.vehicle = {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
+FL.vehicle = {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:FL.SYSTEM.DEFAULT_TANK_L, extra:FL.SYSTEM.DEFAULT_EXTRA_L, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
 FL.editingVehicleId = null;
 FL.storageOk = true;
 
@@ -20,21 +20,39 @@ function safeId(v){
   return /^[A-Za-z0-9_-]{1,64}$/.test(s) ? s : "";
 }
 
-var DB_NAME = "fuel-log", DB_VERSION = 1, DB_SNAPSHOTS = 10, dbPromise = null;
+var DB_NAME = "fuel-log", DB_VERSION = 1, dbPromise = null;
+/* «Неизвестно» отличается от «пусто»: при сбое нельзя засевать демо. */
+var storage = {db:"unknown", reason:"", readFailed:false};
+FL.storage = storage;
 function dbOpen(){
   if(dbPromise) return dbPromise;
   dbPromise = new Promise(function(resolve){
-    if(!window.indexedDB){ resolve(null); return; }
+    if(!window.indexedDB){ storage.db = "missing"; storage.reason = "no-indexeddb"; resolve(null); return; }
     var req;
-    try{ req = indexedDB.open(DB_NAME, DB_VERSION); }catch(err){ resolve(null); return; }
+    try{ req = indexedDB.open(DB_NAME, DB_VERSION); }
+    catch(err){
+      storage.db = "failed"; storage.reason = "open-exception";
+      FL.err("DB_OPEN_FAILED", "dbOpen", err);
+      resolve(null);
+      return;
+    }
     req.onupgradeneeded = function(){
       var db = req.result;
       if(!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
       if(!db.objectStoreNames.contains("snap")) db.createObjectStore("snap", {keyPath: "ts"});
     };
-    req.onsuccess = function(){ resolve(req.result); };
-    req.onerror = function(){ resolve(null); };
-    req.onblocked = function(){ resolve(null); };
+    req.onsuccess = function(){ storage.db = "ok"; resolve(req.result); };
+    req.onerror = function(){
+      storage.db = "failed";
+      storage.reason = (req.error && req.error.name) || "open";
+      FL.err("DB_OPEN_FAILED", "dbOpen", storage.reason);
+      resolve(null);
+    };
+    req.onblocked = function(){
+      storage.db = "blocked"; storage.reason = "blocked";
+      FL.err("DB_OPEN_FAILED", "dbOpen", "blocked");
+      resolve(null);
+    };
   });
   return dbPromise;
 }
@@ -44,9 +62,17 @@ function dbGet(key){
     return new Promise(function(resolve){
       try{
         var r = db.transaction("kv", "readonly").objectStore("kv").get(key);
-        r.onsuccess = function(){ resolve(r.result || null); };
-        r.onerror = function(){ resolve(null); };
-      }catch(err){ resolve(null); }
+        r.onsuccess = function(){ storage.readFailed = false; resolve(r.result || null); };
+        r.onerror = function(){
+          storage.readFailed = true;
+          FL.errOnce("dbget:" + key, "DB_READ_FAILED", key, r.error);
+          resolve(null);
+        };
+      }catch(err){
+        storage.readFailed = true;
+        FL.errOnce("dbget-exc:" + key, "DB_READ_FAILED", key, err);
+        resolve(null);
+      }
     });
   });
 }
@@ -58,12 +84,19 @@ function dbPut(key, value){
         var tx = db.transaction("kv", "readwrite");
         tx.objectStore("kv").put(value, key);
         tx.oncomplete = function(){ resolve(true); };
-        tx.onerror = function(){ resolve(false); };
-      }catch(err){ resolve(false); }
+        tx.onerror = function(){
+          FL.errOnce("dbput:" + key, "DB_WRITE_FAILED", key, tx.error);
+          resolve(false);
+        };
+      }catch(err){
+        FL.errOnce("dbput-exc:" + key, "DB_WRITE_FAILED", key, err);
+        resolve(false);
+      }
     });
   });
 }
 function dbSnapshot(data){
+  if(!FL.SYSTEM.DB_SNAPSHOTS) return Promise.resolve();
   return dbOpen().then(function(db){
     if(!db) return;
     return new Promise(function(resolve){
@@ -73,7 +106,7 @@ function dbSnapshot(data){
         store.put({ts: Date.now(), state: data});
         store.getAllKeys().onsuccess = function(ev){
           var keys = ev.target.result.slice().sort(function(a, b){ return a - b; });
-          while(keys.length > DB_SNAPSHOTS){ store.delete(keys.shift()); }
+          while(keys.length > FL.SYSTEM.DB_SNAPSHOTS){ store.delete(keys.shift()); }
         };
         tx.oncomplete = function(){ resolve(); };
         tx.onerror = function(){ resolve(); };
@@ -81,7 +114,22 @@ function dbSnapshot(data){
     });
   });
 }
-FL._db = {open: dbOpen, get: dbGet, put: dbPut, snapshot: dbSnapshot};
+function dbLatestSnapshot(){
+  return dbOpen().then(function(db){
+    if(!db) return null;
+    return new Promise(function(resolve){
+      try{
+        var r = db.transaction("snap", "readonly").objectStore("snap").openCursor(null, "prev");
+        r.onsuccess = function(ev){ var c = ev.target.result; resolve(c ? c.value : null); };
+        r.onerror = function(){ resolve(null); };
+      }catch(err){
+        FL.errOnce("snap-read", "SNAPSHOT_READ_FAILED", "dbLatestSnapshot", err);
+        resolve(null);
+      }
+    });
+  });
+}
+FL._db = {open: dbOpen, get: dbGet, put: dbPut, snapshot: dbSnapshot, latestSnapshot: dbLatestSnapshot};
 
 function readLegacy(){
   try{
@@ -89,11 +137,14 @@ function readLegacy(){
     if(!raw) return null;
     var data = JSON.parse(raw);
     return (data && Array.isArray(data.entries)) ? data : null;
-  }catch(err){ return null; }
+  }catch(err){
+    FL.errOnce("legacy-read", "LEGACY_READ_FAILED", "readLegacy", err);
+    return null;
+  }
 }
 
 function defaultVehicle(){
-  return {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:60, extra:8, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
+  return {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:FL.SYSTEM.DEFAULT_TANK_L, extra:FL.SYSTEM.DEFAULT_EXTRA_L, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
 }
 /* Метка топлива из файла/формы: только известные значения, старые алиасы — по таблице. */
 function normalizeFuel(v){
@@ -145,6 +196,29 @@ function syncVehicle(){
   FL.vehicle = getVehicleById(FL.activeVehicleId) || FL.vehicles[0] || defaultVehicle();
   FL.activeVehicleId = FL.vehicle.id;
   return FL.vehicle;
+}
+
+/* Удаляет авто вместе с его данными. Раньше расходы и напоминания оставались
+   и при следующей загрузке applyData переназначал их на активное авто. */
+function purgeVehicle(id){
+  var out = {vehicle:0, entries:0, expenses:0, reminders:0};
+  if(!id) return out;
+  var before = FL.vehicles.length;
+  FL.vehicles = FL.vehicles.filter(function(v){ return v.id !== id; });
+  out.vehicle = before - FL.vehicles.length;
+  before = FL.entries.length;
+  FL.entries = FL.entries.filter(function(e){ return e.vehicleId !== id; });
+  out.entries = before - FL.entries.length;
+  before = FL.expenses.length;
+  FL.expenses = FL.expenses.filter(function(x){ return x.vehicleId !== id; });
+  out.expenses = before - FL.expenses.length;
+  before = FL.reminders.length;
+  FL.reminders = FL.reminders.filter(function(r){ return r.vehicleId !== id; });
+  out.reminders = before - FL.reminders.length;
+  if(!FL.vehicles.length) FL.vehicles = [defaultVehicle()];
+  if(FL.activeVehicleId === id) FL.activeVehicleId = FL.vehicles[0].id;
+  syncVehicle();
+  return out;
 }
 
 function sanitizePhoto(p){
@@ -272,13 +346,19 @@ function applyData(data){
   FL.entries.forEach(function(e){ if(!getVehicleById(e.vehicleId)) e.vehicleId = FL.activeVehicleId; });
   FL.expenses.forEach(function(x){ if(!getVehicleById(x.vehicleId)) x.vehicleId = FL.activeVehicleId; });
   FL.reminders.forEach(function(r){ if(!getVehicleById(r.vehicleId)) r.vehicleId = FL.activeVehicleId; });
+  touch("applyData");
 }
 
 var _revision = 0;
 function revision(){ return _revision; }
+function touch(source){
+  _revision++;
+  if(FL.analyze && FL.analyze.invalidate) FL.analyze.invalidate();
+  FL.log && FL.log("I", "store: touch " + (source || "?") + " rev=" + _revision);
+  return _revision;
+}
 
 function saveState(source){
-  _revision++;
   var data = {entries: FL.entries, expenses: FL.expenses, reminders: FL.reminders, vehicles: FL.vehicles, activeVehicleId: FL.activeVehicleId, vehicle: FL.vehicle};
   var nE = (FL.entries || []).length, nX = (FL.expenses || []).length, nR = (FL.reminders || []).length;
   var first = nE ? String(FL.entries[0].id || "") : "-";
@@ -326,15 +406,32 @@ function loadState(){
       return;
     }
     if(!stored && !legacy){
-      FL.log && FL.log("I", "store: first run, seeding demo");
-      FL.entries = seedDemo();
-      FL.expenses = [];
-      FL.reminders = [];
-      FL.vehicles = [defaultVehicle()];
-      FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
-      syncVehicle();
-      saveState("load:seed");
-      return;
+      if(storage.db !== "ok" || storage.readFailed){
+        FL.storageWarning = "Хранилище недоступно (" + (storage.reason || "read failed") +
+          ") — журнал не загружен. Сохраните копию и перезапустите приложение, прежде чем добавлять записи.";
+        FL.err(storage.db !== "ok" ? "DB_OPEN_FAILED" : "DB_READ_FAILED",
+          "loadState", storage.db + "/" + storage.reason);
+        return;
+      }
+      return dbLatestSnapshot().then(function(snap){
+        if(snap){
+          applyData(snap.state);
+          var n = (snap.state && snap.state.entries) ? snap.state.entries.length : 0;
+          FL.storageWarning = "Основная запись не найдена — журнал восстановлен из локальной копии" +
+            (n ? "" : " (копия пустая)") + ".";
+          FL.log && FL.log("I", "store: restored from snapshot ts=" + snap.ts + " len=" + n);
+          saveState("load:snapshot");
+          return;
+        }
+        FL.log && FL.log("I", "store: first run, seeding demo");
+        FL.entries = seedDemo();
+        FL.expenses = [];
+        FL.reminders = [];
+        FL.vehicles = [defaultVehicle()];
+        FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
+        syncVehicle();
+        saveState("load:seed");
+      });
     }
     FL.log && FL.log("W", "store: nothing to load, staying empty (db=" + !!stored + " legacy=" + !!legacy + ")");
   }).catch(function(err){
@@ -366,6 +463,19 @@ function reportActiveMismatch(){
   }
 }
 
+/* Возвращает число удалённых демо-записей. Без saveState и рендера:
+   вызывающий сам решает, когда делать commit (важно для импорта). */
+function dropDemo(){
+  var before = FL.entries.length;
+  FL.entries = FL.entries.filter(function(e){ return !e.demo; });
+  return before - FL.entries.length;
+}
+
+var _lastAddedId = null;
+function noteAdded(id){ _lastAddedId = id || null; }
+function lastAdded(){ return _lastAddedId; }
+function clearLastAdded(){ _lastAddedId = null; }
+
 FL.store = {
   defaultVehicle: defaultVehicle,
   normalizeEntry: normalizeEntry,
@@ -380,6 +490,12 @@ FL.store = {
   saveState: saveState,
   loadState: loadState,
   revision: revision,
+  touch: touch,
+  purgeVehicle: purgeVehicle,
+  dropDemo: dropDemo,
+  noteAdded: noteAdded,
+  lastAdded: lastAdded,
+  clearLastAdded: clearLastAdded,
   activeList: function(){ return FL.entries.filter(function(e){ return e.vehicleId === FL.activeVehicleId; }); },
   vehicleEntriesCount: function(id){ return FL.entries.filter(function(e){ return e.vehicleId === id; }).length; },
   bestVehicleByEntries: bestVehicleByEntries,

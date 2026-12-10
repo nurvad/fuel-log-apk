@@ -21,7 +21,8 @@ function renderLogMeta(){
   var bytes = t.length;
   try{ bytes = new Blob([t]).size; }catch(err){}
   var size = bytes < 1024 ? bytes + " Б" : FL.fmt(bytes / 1024, 1) + " КБ";
-  host.textContent = lines + " " + FL.plural(lines, "строка", "строки", "строк") + " · " + size;
+  var cap = FL.SYSTEM.LOG_MAX_BYTES ? " из " + FL.fmt(FL.SYSTEM.LOG_MAX_BYTES / 1024, 0) + " КБ" : "";
+  host.textContent = lines + " " + FL.plural(lines, "строка", "строки", "строк") + " · " + size + cap;
 }
 
 function openSettings(){
@@ -39,7 +40,7 @@ function openSettings(){
   FL.el("changelog").innerHTML = groups.map(function(g, i){
     var open = i === 0 ? " open" : "";
     return '<li class="changelog-group' + open + '" id="clg-' + i + '">' +
-      '<button type="button" class="changelog-group-title" aria-expanded="' + (i === 0 ? "true" : "false") + '" onclick="FL.toggleChangelog(' + i + ')">' +
+      '<button type="button" class="changelog-group-title" aria-expanded="' + (i === 0 ? "true" : "false") + '" data-clg="' + i + '">' +
       '<span class="changelog-toggle">' + (i === 0 ? "−" : "+") + "</span>" +
       'Версия ' + FL.esc(g.version) +
       (g.date ? ' <span class="changelog-date">' + FL.esc(g.date) + "</span>" : "") +

@@ -27,6 +27,7 @@ function saveEntry(entry){
   if(!normalized){ FL.toast("Проверьте литры — запись не сохранена"); return; }
   entry = normalized;
   FL.entries.push(entry);
+  FL.store.noteAdded(entry.id);
   commit();
   var a = FL.analyze.analyze();
   var row = null;
@@ -44,44 +45,34 @@ function saveEntry(entry){
 function undoLast(){
   var scoped = FL.store.activeList();
   if(!scoped.length){ FL.toast("Записывать пока нечего"); return; }
-  var list = scoped.slice().sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
-  var victim = list[0];
+  var victim = null;
+  var addedId = FL.store.lastAdded();
+  if(addedId){
+    for(var i = 0; i < scoped.length; i++){
+      if(scoped[i].id === addedId){ victim = scoped[i]; break; }
+    }
+  }
+  if(!victim){
+    var list = scoped.slice().sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
+    victim = list[0];
+  }
   FL.entries = FL.entries.filter(function(e){ return e.id !== victim.id; });
+  FL.store.clearLastAdded();
   commit();
   FL.log && FL.log("I", "undoLast: removed id=" + victim.id + " vol=" + victim.vol + " fuel=" + victim.fuel + ", total=" + FL.entries.length);
   FL.toast("Удалено: " + FL.dateShort(victim.date) + " · " + FL.fmt(victim.vol, 1) + " л " + victim.fuel);
 }
 function markOnboarded(){ FL.lsSet("fuel-log.onboarded", "1"); }
 function dropDemo(){
-  var before = FL.entries.length;
-  FL.entries = FL.entries.filter(function(e){ return !e.demo; });
-  if(FL.entries.length !== before){ commit(); }
+  if(FL.store.dropDemo()) commit();
 }
 function maybeOnboard(){
   try{
     if(FL.lsGet("fuel-log.onboarded", "") === "1") return;
     var d = FL.el("onboardingDialog");
     FL.openDialog(d);
-  }catch(err){}
-}
-
-function maybeKeyMigration(){
-  try{
-    if(FL.APP_VERSION !== "1.7.9") return;
-    if(FL.lsGet("fuel-log.keyMigrationDone", "") === "1") return;
-    var hasData = (FL.entries || []).some(function(e){ return !e.demo; }) ||
-      (FL.expenses || []).length > 0 || (FL.reminders || []).length > 0;
-    if(!hasData) return;
-    var tries = 0;
-    var tick = function(){
-      if(FL.lsGet("fuel-log.keyMigrationDone", "") === "1") return;
-      if(document.querySelector("dialog[open]")){
-        if(tries < 6){ tries++; setTimeout(tick, 1500); }
-        return;
-      }
-      FL.openDialog(FL.el("keyMigrationDialog"));
-    };
-    setTimeout(tick, 1200);
-  }catch(err){}
+  }catch(err){
+    FL.err("ONBOARD_FAILED", "maybeOnboard", err);
+  }
 }
 

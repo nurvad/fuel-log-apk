@@ -135,7 +135,10 @@ function renderBars(host, items, o){
 function bindGaugeClick(host){
   if(host._gaugeBound) return;
   host._gaugeBound = true;
-  host.addEventListener("click", function(){
+  host.addEventListener("click", function(ev){
+    if(ev && ev.preventDefault) ev.preventDefault();
+    // убрать фокус, чтобы при тапе не появлялось выделение элемента
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if(FL.animateGauge) FL.animateGauge();
   });
 }

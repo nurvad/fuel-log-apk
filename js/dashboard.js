@@ -101,7 +101,7 @@ function renderKpis(a){
 
   FL.el("kpiVolume").textContent = a.fills ? FL.fmt(a.totalLitres, 1) : "—";
   var fillsText = a.fills ? a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") : "пока пусто";
-  if(secondary) fillsText += " · " + FL.esc(secondary.label) + " " + FL.fmt(secondary.totalVol, 1) + " л";
+  if(secondary) fillsText += " · " + secondary.label + " " + FL.fmt(secondary.totalVol, 1) + " л";
   FL.el("kpiFills").textContent = fillsText;
 
   FL.el("kpiCost").textContent = a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—";
@@ -336,22 +336,27 @@ function tableMatches(r, q){
 }
 function renderTable(a){
   var body = FL.el("tableBody");
-  var rows = a.rows.slice().reverse();
+  /* В a.rows лежат и синтетические строки второго топлива (id «<id>.g»):
+     у них нет записи, поэтому кнопки правки и удаления молча не работали.
+     Показываем только реальные записи; литры второго вида идут в «+». */
+  var realIds = {};
+  FL.store.activeList().forEach(function(e){ realIds[e.id] = true; });
+  var realRows = a.rows.filter(function(r){ return realIds[r.e.id]; });
+  var rows = realRows.slice().reverse();
   var q = (FL.tableQuery || "").trim().toLowerCase();
   if(q) rows = rows.filter(function(r){ return tableMatches(r, q); });
 
-  if(!rows.length && a.rows.length){
-    FL.log && FL.log("W", "table: filter '" + q + "' hid all " + a.rows.length + " rows");
+  if(!rows.length && realRows.length){
     body.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:18px 8px">' +
-      'По запросу «' + FL.esc(q) + '» ничего не найдено. Всего записей: ' + a.rows.length + '.</td></tr>';
+      'По запросу «' + FL.esc(q) + '» ничего не найдено. Всего записей: ' + realRows.length + '.</td></tr>';
     FL.el("emptyState").hidden = true;
     FL.el("tableWrap").style.display = "";
-    FL.el("tableNote").textContent = "0 из " + a.rows.length;
+    FL.el("tableNote").textContent = "0 из " + realRows.length;
     return;
   }
 
   var has = rows.length > 0;
-  var empty = emptyJournal(a);
+  var empty = emptyJournal({rows: realRows});
   FL.el("emptyState").innerHTML = "<b>" + FL.esc(empty.title) + "</b>" + FL.esc(empty.text);
   FL.el("emptyState").hidden = has;
   FL.el("tableWrap").style.display = has ? "" : "none";
@@ -385,6 +390,17 @@ function renderDemoBanner(){
   var hasDemo = FL.store.activeList().some(function(e){ return e.demo; });
   FL.el("demoBanner").hidden = !hasDemo;
 }
+function renderStorageBanner(){
+  var host = FL.el("storageBanner");
+  if(!host) return;
+  var msg = FL.storageWarning || "";
+  host.hidden = !msg;
+  if(!msg) return;
+  host.innerHTML = "<span>" + FL.esc(msg) + "</span>" +
+    '<button type="button" id="btnStorageExport">Сохранить копию</button>';
+  var b = FL.el("btnStorageExport");
+  if(b) b.onclick = function(){ FL.report.exportJSON(); };
+}
 
 
 function renderByStyle(){
@@ -416,6 +432,7 @@ function renderByStyle(){
     else renderGaugesStyle(a);
   }
   renderDemoBanner();
+  renderStorageBanner();
   renderReminderBanner();
 }
 
@@ -424,7 +441,7 @@ function renderAll(){
 }
 
 function commit(){
-  FL.analyze.invalidate();
+  FL.store.touch("commit");
   FL.log && FL.log("I", "commit: saving " + FL.entries.length + " entries, vehicle=" + FL.vehicle.id);
   FL.store.saveState("commit");
   renderAll();

@@ -16,8 +16,20 @@ function readPhoto(file, cb){
         var c = document.createElement("canvas");
         c.width = w; c.height = h;
         c.getContext("2d").drawImage(img, 0, 0, w, h);
-        cb(c.toDataURL("image/jpeg", 0.65));
-      }catch(err){ FL.toast("Не удалось обработать фото"); }
+        var q = 0.65, out = c.toDataURL("image/jpeg", q);
+        while(FL.photoBytes(out) > FL.SYSTEM.MAX_PHOTO_BYTES && q > 0.3){
+          q = Math.round((q - 0.1) * 100) / 100;
+          out = c.toDataURL("image/jpeg", q);
+        }
+        if(FL.photoBytes(out) > FL.SYSTEM.MAX_PHOTO_BYTES){
+          FL.toast("Фото слишком большое — выберите меньшее");
+          return;
+        }
+        cb(out);
+      }catch(err){
+        FL.err("PHOTO_FAILED", "readPhoto", err);
+        FL.toast("Не удалось обработать фото");
+      }
     };
     img.onerror = function(){ FL.toast("Не удалось открыть фото"); };
     img.src = reader.result;
@@ -130,7 +142,7 @@ function renderWizard(){
         '<label class="ghost">Сфотографировать<input type="file" id="wizPhotoCam" accept="image/*" capture="environment" hidden></label>' +
         '<label class="ghost">Из файлов<input type="file" id="wizPhoto" accept="image/*" hidden></label>' +
       '</div>' +
-      (d.photo ? '<div class="wiz-hint">Фото чека прикреплено</div><img class="photo-view" style="max-height:150px" src="' + d.photo + '" alt="Фото чека">' : "");
+      (d.photo ? '<div class="wiz-hint">Фото чека прикреплено</div><img class="photo-view" style="max-height:150px" src="' + FL.esc(d.photo) + '" alt="Фото чека">' : "");
   }
   FL.el("wizBody").innerHTML = html;
   var bindPhoto = function(id){
