@@ -19,48 +19,73 @@ function lastPpl(){
   }
   return null;
 }
-function saveEntry(entry){
-  if(!entry.vehicleId) entry.vehicleId = FL.vehicle.id || FL.DEFAULT_VEHICLE_ID;
-  /* Нормализация на входе: мастер и голос собирают объект вручную, а второе
-     топливо должно попасть в базу только вместе с объёмом и валидной меткой. */
-  var normalized = FL.store.normalizeEntry(entry);
-  if(!normalized){ FL.toast("Проверьте литры — запись не сохранена"); return; }
-  entry = normalized;
-  FL.entries.push(entry);
-  FL.store.noteAdded(entry.id);
+/* Каждый вид топлива — своя строка журнала (2.0.23): бензин и газ сохраняются
+   двумя записями с общим пробегом. Тогда ₽/л и л/100 км считаются по каждому
+   виду точно, а не делятся из общего чека, и заправка только газом (или только
+   бензином) не требует заполнять второе поле. */
+function saveEntries(list){
+  var saved = [];
+  (list || []).forEach(function(entry){
+    if(!entry) return;
+    if(!entry.vehicleId) entry.vehicleId = FL.vehicle.id || FL.DEFAULT_VEHICLE_ID;
+    /* Нормализация на входе: мастер и голос собирают объект вручную, а объём и
+       метка топлива должны быть валидны до записи в базу. */
+    var normalized = FL.store.normalizeEntry(entry);
+    if(!normalized) return;
+    FL.entries.push(normalized);
+    saved.push(normalized);
+  });
+  if(!saved.length){ FL.toast("Проверьте литры — запись не сохранена"); return []; }
+  FL.store.noteAdded(saved.map(function(e){ return e.id; }));
   commit();
   var a = FL.analyze.analyze();
-  var row = null;
-  for(var i = 0; i < a.rows.length; i++) if(a.rows[i].e.id === entry.id) row = a.rows[i];
-  var parts = [FL.fmt(entry.vol, 1) + (entry.vol2 ? " + " + FL.fmt(entry.vol2, 1) : "") + " л " + entry.fuel + (entry.vol2 ? " + " + entry.fuel2 : "")];
-  if(row && row.l100 !== null) parts.push(FL.fmt(row.l100, 2) + " л/100 км");
-  FL.log && FL.log("I", "saveEntry: OK id=" + entry.id + " vol=" + entry.vol + (entry.vol2 ? " vol2=" + entry.vol2 : "") + " fuel=" + entry.fuel + " odo=" + entry.odo + ", total=" + FL.entries.length);
+  var parts = saved.map(function(e){ return FL.fmt(e.vol, 1) + " л " + e.fuel; });
+  var last = saved[saved.length - 1];
+  for(var i = 0; i < a.rows.length; i++){
+    if(a.rows[i].e.id === last.id && a.rows[i].l100 !== null) parts.push(FL.fmt(a.rows[i].l100, 2) + " л/100 км");
+  }
+  FL.log && FL.log("I", "saveEntry: OK ids=" + saved.map(function(e){ return e.id; }).join(",") +
+    " rows=" + saved.map(function(e){ return e.fuel + " " + e.vol; }).join(" + ") +
+    " odo=" + last.odo + ", total=" + FL.entries.length);
   FL.toast("Записано · " + parts.join(" · "));
+  /* У газовой строки свой бак: объём сверяется с tank2, а не с бензиновым. */
   var cap1 = FL.analyze.maxTank(), cap2 = FL.analyze.maxTank2 ? FL.analyze.maxTank2() : 0;
-  var tooMuch = entry.vol > cap1 + 0.5 || (entry.vol2 > 0 && cap2 > 0 && entry.vol2 > cap2 + 0.5);
+  var gasLabel = FL.vehicle.fuel2 || "";
+  var tooMuch = saved.some(function(e){
+    var cap = (cap2 > 0 && gasLabel && e.fuel === gasLabel) ? cap2 : cap1;
+    return cap > 0 && e.vol > cap + 0.5;
+  });
   if(tooMuch){
     setTimeout(function(){ FL.toast("Объём больше бака — проверьте цифры"); }, 2900);
   }
+  return saved;
+}
+function saveEntry(entry){
+  var saved = saveEntries([entry]);
+  return saved.length ? saved[0] : null;
 }
 function undoLast(){
   var scoped = FL.store.activeList();
   if(!scoped.length){ FL.toast("Записывать пока нечего"); return; }
-  var victim = null;
-  var addedId = FL.store.lastAdded();
-  if(addedId){
-    for(var i = 0; i < scoped.length; i++){
-      if(scoped[i].id === addedId){ victim = scoped[i]; break; }
-    }
+  var ids = FL.store.lastAddedList ? FL.store.lastAddedList() : [];
+  if(!ids.length){
+    var addedId = FL.store.lastAdded();
+    ids = addedId ? [addedId] : [];
   }
-  if(!victim){
+  var victims = scoped.filter(function(e){ return ids.indexOf(e.id) >= 0; });
+  if(!victims.length){
     var list = scoped.slice().sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
-    victim = list[0];
+    victims = [list[0]];
   }
-  FL.entries = FL.entries.filter(function(e){ return e.id !== victim.id; });
+  var kill = {};
+  victims.forEach(function(v){ kill[v.id] = true; });
+  FL.entries = FL.entries.filter(function(e){ return !kill[e.id]; });
   FL.store.clearLastAdded();
   commit();
-  FL.log && FL.log("I", "undoLast: removed id=" + victim.id + " vol=" + victim.vol + " fuel=" + victim.fuel + ", total=" + FL.entries.length);
-  FL.toast("Удалено: " + FL.dateShort(victim.date) + " · " + FL.fmt(victim.vol, 1) + " л " + victim.fuel);
+  FL.log && FL.log("I", "undoLast: removed ids=" + victims.map(function(v){ return v.id; }).join(",") +
+    " rows=" + victims.map(function(v){ return v.fuel + " " + v.vol; }).join(" + ") + ", total=" + FL.entries.length);
+  FL.toast("Удалено: " + FL.dateShort(victims[0].date) + " · " +
+    victims.map(function(v){ return FL.fmt(v.vol, 1) + " л " + v.fuel; }).join(", "));
 }
 function markOnboarded(){ FL.lsSet("fuel-log.onboarded", "1"); }
 function dropDemo(){

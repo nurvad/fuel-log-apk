@@ -59,9 +59,13 @@ var wiz = {step: 0, data: {odo: null, vol: null, fuel: "АИ-95", ppl: null, ful
 function wizVehicleFuel(){ return (FL.vehicle && FL.vehicle.fuel) || "АИ-95"; }
 function wizVehicleFuel2(){ return (FL.vehicle && FL.vehicle.fuel2) || ""; }
 function openWizard(prefill){
+  var carFuel = wizVehicleFuel(), carFuel2 = wizVehicleFuel2();
+  /* Если у авто два вида, основным всегда идёт бензин из настроек, а не метка
+     прошлой записи: иначе после заправки газом «основным» становился газ,
+     второе поле исчезало и газовый объём было некуда вписать (2.0.23). */
   wiz.data = {
-    odo: null, vol: null, fuel: lastFuel() || wizVehicleFuel(), ppl: null, full: true, photo: null,
-    vol2: null, fuel2: wizVehicleFuel2(), ppl2: null
+    odo: null, vol: null, fuel: carFuel2 ? carFuel : (lastFuel() || carFuel), ppl: null, full: true, photo: null,
+    vol2: null, fuel2: carFuel2, ppl2: null
   };
   if(prefill){
     for(var k in prefill){ if(prefill[k] !== null && prefill[k] !== undefined) wiz.data[k] = prefill[k]; }
@@ -112,7 +116,7 @@ function renderWizard(){
     if(d.fuel2){
       html += '<div class="wiz-q wiz-sub">Второе топливо · ' + FL.esc(d.fuel2) + "</div>" +
         wizNumberField("wizInput2", d.vol2, "л") +
-        '<div class="wiz-hint">Если второе топливо не заливали — оставьте пустым.</div>';
+        '<div class="wiz-hint">Заполните только то топливо, которое заливали. Пустое поле — значит этого топлива в чеке нет.</div>';
     }
   }else if(s === 2){
     html = '<div class="wiz-q">Топливо</div><div class="fuel-grid">' + wizFuelOptions(d.fuel, false) + "</div>";
@@ -120,19 +124,23 @@ function renderWizard(){
       html += '<div class="wiz-q wiz-sub">Второе топливо</div><div class="fuel-grid">' + wizFuelOptions(d.fuel2, true) + "</div>";
     }
   }else if(s === 3){
-    var sum = (d.ppl !== null && d.vol) ? d.ppl * d.vol : null;
-    html = '<div class="wiz-q">Цена за литр' + (d.fuel2 && d.vol2 > 0 ? " · " + FL.esc(d.fuel) : "") + "</div>" +
-      wizNumberField("wizInput", d.ppl, "₽/л");
-    if(d.fuel2 && d.vol2 > 0){
+    /* Цена спрашивается только для того топлива, у которого есть объём:
+       при заправке одним газом поле бензина не показываем и не требуем. */
+    if(d.vol > 0){
+      var sum = (d.ppl !== null && d.vol) ? d.ppl * d.vol : null;
+      html += '<div class="wiz-q">Цена за литр' + (d.fuel2 ? " · " + FL.esc(d.fuel) : "") + "</div>" +
+        wizNumberField("wizInput", d.ppl, "₽/л") +
+        (sum ? '<div class="wiz-hint">' + FL.esc(d.fuel) + ": " + FL.fmt(d.vol, 1) + " л ≈ " + FL.fmt(Math.round(sum)) + " ₽</div>" : "");
+    }
+    if(d.vol2 > 0){
       var sum2 = (d.ppl2 !== null && d.vol2) ? d.ppl2 * d.vol2 : null;
-      html += '<div class="wiz-q wiz-sub">Цена второго топлива · ' + FL.esc(d.fuel2) + "</div>" +
-        wizNumberField("wizInput2", d.ppl2, "₽/л");
-      if(sum !== null || sum2 !== null){
-        var total = (sum || 0) + (sum2 || 0);
-        html += '<div class="wiz-hint">сумма за оба ≈ ' + FL.fmt(Math.round(total)) + " ₽</div>";
-      }
-    }else if(sum){
-      html += '<div class="wiz-hint">сумма ≈ ' + FL.fmt(Math.round(sum)) + " ₽</div>";
+      html += '<div class="wiz-q' + (d.vol > 0 ? " wiz-sub" : "") + '">Цена за литр · ' + FL.esc(d.fuel2) + "</div>" +
+        wizNumberField("wizInput2", d.ppl2, "₽/л") +
+        (sum2 ? '<div class="wiz-hint">' + FL.esc(d.fuel2) + ": " + FL.fmt(d.vol2, 1) + " л ≈ " + FL.fmt(Math.round(sum2)) + " ₽</div>" : "");
+    }
+    if(d.vol > 0 && d.vol2 > 0 && (d.ppl !== null || d.ppl2 !== null)){
+      var total = (d.ppl || 0) * d.vol + (d.ppl2 || 0) * d.vol2;
+      html += '<div class="wiz-hint">итого за чек ≈ ' + FL.fmt(Math.round(total)) + " ₽</div>";
     }
   }else{
     html = '<div class="wiz-q">Бак</div><div class="two-big">' +
@@ -158,7 +166,7 @@ function renderWizard(){
   bindPhoto("wizPhotoCam");
   FL.el("wizBack").style.visibility = s === 0 ? "hidden" : "visible";
   FL.el("wizNext").textContent = s === 4 ? "Сохранить" : "Далее";
-  var inp = FL.el("wizInput");
+  var inp = FL.el("wizInput") || FL.el("wizInput2");
   if(inp){ setTimeout(function(){ inp.focus(); if(s === 0){ try{ inp.select(); }catch(err){} } }, 80); }
 }
 function wizNext(){
@@ -179,45 +187,59 @@ function wizNext(){
     d.odo = v;
     FL.log && FL.log("I", "wizard: step0 odo=" + v);
   }else if(s === 1){
-    var vol = parseFloat((FL.el("wizInput") || {}).value);
-    if(!isFinite(vol) || vol <= 0){ FL.log && FL.log("W", "wizard: step1 invalid vol"); FL.toast("Введите литры"); return; }
-    d.vol = vol;
+    var volMax = (FL.PARSE_LIMITS && FL.PARSE_LIMITS.VOL_MAX) || 400;
+    var volRaw = parseFloat((FL.el("wizInput") || {}).value);
     var vol2El = FL.el("wizInput2");
-    if(vol2El && d.fuel2){
-      var vol2 = parseFloat(vol2El.value);
-      d.vol2 = isFinite(vol2) && vol2 > 0 ? Math.min(400, vol2) : null;
-      if(d.vol2 === null) d.ppl2 = null;
+    var vol2Raw = vol2El ? parseFloat(vol2El.value) : NaN;
+    d.vol = isFinite(volRaw) && volRaw > 0 ? Math.min(volMax, volRaw) : 0;
+    d.vol2 = (d.fuel2 && isFinite(vol2Raw) && vol2Raw > 0) ? Math.min(volMax, vol2Raw) : 0;
+    if(!(d.vol > 0) && !(d.vol2 > 0)){
+      FL.log && FL.log("W", "wizard: step1 no volumes");
+      FL.toast("Введите литры хотя бы одного топлива");
+      return;
     }
-    FL.log && FL.log("I", "wizard: step1 vol=" + vol + (d.vol2 ? " vol2=" + d.vol2 : ""));
+    if(!(d.vol2 > 0)) d.ppl2 = null;
+    FL.log && FL.log("I", "wizard: step1 vol=" + d.vol + (d.vol2 ? " vol2=" + d.vol2 : ""));
   }else if(s === 3){
-    var ppl = parseFloat((FL.el("wizInput") || {}).value);
-    if(!isFinite(ppl) || ppl <= 0){ FL.log && FL.log("W", "wizard: step3 invalid ppl"); FL.toast("Введите цену за литр"); return; }
-    d.ppl = ppl;
-    var ppl2El = FL.el("wizInput2");
-    if(ppl2El && d.vol2 > 0){
-      var ppl2 = parseFloat(ppl2El.value);
-      d.ppl2 = isFinite(ppl2) && ppl2 > 0 ? ppl2 : 0;
+    if(d.vol > 0){
+      var ppl = parseFloat((FL.el("wizInput") || {}).value);
+      if(!isFinite(ppl) || ppl <= 0){ FL.log && FL.log("W", "wizard: step3 invalid ppl"); FL.toast("Введите цену за литр"); return; }
+      d.ppl = ppl;
+    }else{
+      d.ppl = null;
     }
-    FL.log && FL.log("I", "wizard: step3 ppl=" + ppl + (d.vol2 > 0 ? " ppl2=" + d.ppl2 : ""));
+    if(d.vol2 > 0){
+      var ppl2El = FL.el("wizInput2");
+      var ppl2 = ppl2El ? parseFloat(ppl2El.value) : NaN;
+      if(!isFinite(ppl2) || ppl2 <= 0){
+        FL.log && FL.log("W", "wizard: step3 invalid ppl2");
+        FL.toast("Введите цену за литр · " + d.fuel2);
+        return;
+      }
+      d.ppl2 = ppl2;
+    }else{
+      d.ppl2 = null;
+    }
+    FL.log && FL.log("I", "wizard: step3 ppl=" + d.ppl + (d.vol2 > 0 ? " ppl2=" + d.ppl2 : ""));
   }
   if(s < 4){ wiz.step++; renderWizard(); return; }
-  var vol2Final = d.vol2 > 0 ? d.vol2 : 0;
-  var fuel2Final = vol2Final > 0 ? (d.fuel2 || wizVehicleFuel2()) : "";
-  var cost = Math.round((d.ppl * d.vol + (d.ppl2 || 0) * vol2Final) * 100) / 100;
-  FL.saveEntry && FL.saveEntry({
-    id: FL.uid(),
-    date: FL.isoLocal(new Date()),
-    odo: d.odo,
-    vol: d.vol,
-    fuel: d.fuel,
-    vol2: vol2Final,
-    fuel2: fuel2Final,
-    full: d.full,
-    cost: cost,
-    photo: FL.store.sanitizePhoto(d.photo)
-  });
-  FL.log && FL.log("I", "wizard: SAVED odo=" + d.odo + " vol=" + d.vol + " fuel=" + d.fuel +
-    (vol2Final ? " vol2=" + vol2Final + " fuel2=" + fuel2Final : "") +
-    " full=" + d.full + " ppl=" + d.ppl + " cost=" + cost);
+  /* Одна строка журнала — один вид топлива: цена литра, литры и расход
+     считаются по каждому виду отдельно, пробег у строк может совпадать. */
+  var date = FL.isoLocal(new Date());
+  var photo = FL.store.sanitizePhoto(d.photo);
+  var list = [];
+  if(d.vol > 0){
+    list.push({id: FL.uid(), date: date, odo: d.odo, vol: d.vol, fuel: d.fuel,
+      full: d.full, cost: Math.round(d.ppl * d.vol * 100) / 100, photo: photo});
+  }
+  if(d.vol2 > 0){
+    /* Фото чека храним один раз — на первой строке пары (лимит 2 МБ). */
+    list.push({id: FL.uid(), date: date, odo: d.odo, vol: d.vol2, fuel: d.fuel2 || wizVehicleFuel2(),
+      full: d.full, cost: Math.round(d.ppl2 * d.vol2 * 100) / 100, photo: list.length ? "" : photo});
+  }
+  FL.saveEntries ? FL.saveEntries(list) : FL.saveEntry(list[0]);
+  FL.log && FL.log("I", "wizard: SAVED odo=" + d.odo + " rows=" +
+    list.map(function(e){ return e.fuel + " " + e.vol + "×" + (e.cost || 0); }).join(" + ") +
+    " full=" + d.full);
   closeWizard();
 }

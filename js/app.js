@@ -8,6 +8,7 @@ FL.tableQuery = "";
 
 FL.openWizard = openWizard;
 FL.saveEntry = saveEntry;
+FL.saveEntries = saveEntries;
 FL.renderAll = renderAll;
 FL.openReminders = openReminders;
 FL.bindEvents = bindEvents;

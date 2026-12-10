@@ -98,11 +98,16 @@ function renderGaugesStyle(a){
       stTile("Пробег", a.totalDist === null || a.totalDist <= 0 ? "—" : FL.fmt(a.totalDist), "км", a.odoMin !== null ? FL.fmt(a.odoMin) + " → " + FL.fmt(a.odoMax) + " км" : "укажите пробег") +
       stTile("Залито", a.fills ? FL.fmt(a.totalLitres, 1) : "—", "л", a.fills ? fillsSub(a) : "пока пусто") +
       stTile("Расходы", a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—", "₽", a.fills ? "по всем · чек " + FL.fmt(Math.round(a.totalCost / FL.analyze.countCosted()), 0) + " ₽" : "—") +
-      stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "по полным · цена " + FL.fmt(a.avgPrice, 2) + " ₽/л") +
+      stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "по полным · " + (priceOwner(a) ? priceOwner(a) + " " : "") + FL.fmt(a.avgPrice, 2) + " ₽/л") +
     "</div>" + basisNoteHtml();
 }
 function stTile(l, v, u, sub){
   return "<div class='st-tile panel'><div class='tl'>" + esc(l) + "</div><div class='tv'>" + v + (u ? "<small>" + esc(u) + "</small>" : "") + "</div><div class='ts'>" + esc(sub || "") + "</div></div>";
+}
+/* При двух видах топлива avgPrice — цена доминантного вида, поэтому подпись
+   называет вид: иначе «средняя цена 78,34 ₽/л» выглядит общей для бензина и газа. */
+function priceOwner(a){
+  return (a && a.byFuel && a.byFuel.length > 1 && a.byFuel[0]) ? a.byFuel[0].label : "";
 }
 
 function renderBucketsStyle(a){
@@ -174,7 +179,7 @@ function renderDiagnosticStyle(a){
       stTile("Пробег", a.totalDist === null || a.totalDist <= 0 ? "—" : FL.fmt(a.totalDist), "км", a.odoMin !== null ? FL.fmt(a.odoMin) + " → " + FL.fmt(a.odoMax) + " км" : "укажите пробег") +
       stTile("Залито", a.fills ? FL.fmt(a.totalLitres, 1) : "—", "л", a.fills ? fillsSub(a) : "пока пусто") +
       stTile("Расходы", a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—", "₽", "по всем · чеков " + FL.analyze.countCosted()) +
-      stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "по полным · цена " + FL.fmt(a.avgPrice, 2) + " ₽/л") +
+      stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "по полным · " + (priceOwner(a) ? priceOwner(a) + " " : "") + FL.fmt(a.avgPrice, 2) + " ₽/л") +
     "</div>" + basisNoteHtml();
 }
 
@@ -205,7 +210,7 @@ function renderCompareStyle(a){
     "<div class='st-grid'>" +
       stTile("Заправок сейчас", String(now ? now.fills : 0), "", past ? "в прошлом периоде " + past.fills : "нет прошлого периода") +
       stTile("Средний расход", a.avg === null ? "—" : FL.fmt(a.avg, 2), "л/100", "по полным отрезкам") +
-      stTile("Средняя цена", a.avgPrice === null ? "—" : FL.fmt(a.avgPrice, 2), "₽/л", "по всем заправкам") +
+      stTile("Средняя цена", a.avgPrice === null ? "—" : FL.fmt(a.avgPrice, 2), "₽/л", "по всем заправкам" + (priceOwner(a) ? " · " + priceOwner(a) : "")) +
       stTile("Цена километра", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", "по полным · всего " + FL.fmt(a.totalCost ? Math.round(a.totalCost) : 0, 0) + " ₽") +
     "</div>" + basisNoteHtml();
 }

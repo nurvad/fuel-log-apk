@@ -131,6 +131,12 @@ input,select,textarea{font:inherit;color:inherit}
 .tankbar{position:relative;height:8px;border-radius:99px;background:rgba(255,255,255,.13)}
 .tankbar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#e09a26,#f6c463);transition:width .35s ease}
 .tankbar .tankmark{position:absolute;top:-3px;bottom:-3px;width:2px;border-radius:2px;background:rgba(255,255,255,.5)}
+/* Чтение шкалы спидометра по видам топлива (2.0.23): цвет точки = цвет дуги. */
+.hero-fuels{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:14px;max-width:340px}
+.hero-fuels[hidden]{display:none}
+.fuel-chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#a9b5ac}
+.fuel-chip b{color:#f2f5ef;font-weight:600;font-variant-numeric:tabular-nums}
+.fuel-chip .fuel-chip-u{color:#7d8a80;font-size:11.5px}
 
 .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .kpi{padding:14px 16px 15px;display:flex;flex-direction:column;gap:5px;min-width:0}

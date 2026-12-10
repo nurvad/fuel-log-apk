@@ -76,7 +76,7 @@ function renderKpis(a){
   }else if(a.byFuel.length <= 1){
     method = primary.method === "full" ? "по полным отрезкам" : "по всем отрезкам (нет двух полных баков)";
   }else{
-    method = "бензин и газ — по своим полным отрезкам";
+    method = primary.label + " и " + secondary.label + " — по своим полным отрезкам";
   }
   FL.el("methodNote").textContent = method;
 
@@ -108,13 +108,35 @@ function renderKpis(a){
   FL.el("kpiCostSub").textContent = a.fills ? "по всем заправкам · чек ≈ " + FL.fmt(Math.round(a.totalCost / FL.analyze.countCosted()), 0) + " ₽" : "—";
 
   FL.el("kpiPerKm").textContent = a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2);
-  FL.el("kpiPriceSub").textContent = a.avgPrice === null ? "—"
-    : "по всем литрам · " + FL.fmt(a.avgPrice, 2) + " ₽/л";
+  /* Средняя цена — по каждому виду отдельно: одно «среднее» по бензину и газу
+     не имеет смысла (60,86 ₽/л — это смесь 78 и 54). */
+  var priceBits = [];
+  (a.byFuel || []).forEach(function(f){
+    priceBits.push(f.label + " " + (f.avgPrice === null ? "—" : FL.fmt(f.avgPrice, 2)));
+  });
+  FL.el("kpiPriceSub").textContent = !priceBits.length ? "—"
+    : (priceBits.length > 1 ? priceBits.join(" · ") : "по всем литрам · " + priceBits[0]) + " ₽/л";
 
   var bn = FL.el("basisNote");
   if(bn) bn.textContent = basisNote();
 
+  renderFuelLegend(a);
   FL.charts.renderGauge(gaugeNeedle(primary), gaugeNeedle(secondary));
+}
+/* Чтение шкалы спидометра по каждому виду: цвет дуги и стрелки = цвет вида,
+   число рядом — его расход. Без этой строки второй вид на приборе не прочитать. */
+function renderFuelLegend(a){
+  var host = FL.el("fuelLegend");
+  if(!host) return;
+  var list = (a.byFuel || []).filter(function(f){ return f.avg !== null; });
+  if(list.length < 2){ host.hidden = true; host.innerHTML = ""; return; }
+  host.hidden = false;
+  host.innerHTML = list.map(function(f){
+    var color = (FL.FUEL_COLORS && FL.FUEL_COLORS[f.label]) || "#146c4a";
+    return '<span class="fuel-chip"><i class="dot" style="background:' + color + '"></i>' +
+      FL.esc(f.label) + ' <b>' + FL.fmt(f.avg, 2) + '</b>' +
+      '<span class="fuel-chip-u">л/100 км</span></span>';
+  }).join("");
 }
 function gaugeNeedle(f){
   if(!f || f.avg === null || f.avg === undefined || !isFinite(f.avg)) return null;
@@ -125,11 +147,13 @@ function gaugeNeedle(f){
   };
 }
 var _gaugeAnim = null;
-function paintGaugeText(a, v1){
-  var primary = a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
+function paintGaugeText(a, v1, p){
   if(FL.el("kpiConsumption")) FL.el("kpiConsumption").textContent = FL.fmt(v1, 2);
-  if(FL.el("kpiPerKm") && primary && primary.avgPrice !== null){
-    FL.el("kpiPerKm").textContent = FL.fmt((a.avgPrice !== null ? a.avgPrice : primary.avgPrice) * v1 / 100, 2);
+  /* Цена километра едет к своему же итогу (a.costPerKm), а не считается из
+     средней цены литра: при двух видах такая оценка давала не то число,
+     которое показывает плашка после анимации. */
+  if(FL.el("kpiPerKm") && a.costPerKm !== null){
+    FL.el("kpiPerKm").textContent = FL.fmt(a.costPerKm * (p === undefined ? 1 : p), 2);
   }
 }
 /* Тап по прибору: стрелки мгновенно уводятся в 0 и едут к цели CSS-переходом,
@@ -154,10 +178,10 @@ function animateGauge(){
     if(stopped) return;
     var p = Math.min(1, (now() - t0) / DURATION);
     var e = 1 - Math.pow(1 - p, 3);
-    paintGaugeText(a, to1 * e);
+    paintGaugeText(a, to1 * e, e);
     if(p < 1){ timer = setTimeout(step, 16); return; }
     stopped = true;
-    paintGaugeText(a, to1);
+    paintGaugeText(a, to1, 1);
     FL.log && FL.log("I", "gauge: animate -> " + FL.fmt(to1, 2) + (to2 === null ? "" : " / " + FL.fmt(to2, 2)));
   };
   _gaugeAnim = function(){ stopped = true; clearTimeout(timer); clearTimeout(target); };
@@ -208,8 +232,9 @@ function renderMainChart(a){
         tip: FL.dateShort(e.date) + " · " + FL.fmt(ppl, 2) + " ₽/л · " + e.fuel + (e.vol2 ? " + " + e.fuel2 : "")
       };
     }).filter(Boolean);
+    var chartAvg = (a.avgPriceAll !== null && a.avgPriceAll !== undefined) ? a.avgPriceAll : a.avgPrice;
     FL.charts.renderLine(host, pts, {
-      color: "#b4610f", fmtY: function(v){ return FL.fmt(v, 0); }, fmtAvg: FL.fmt(a.avgPrice, 2), avg: a.avgPrice,
+      color: "#b4610f", fmtY: function(v){ return FL.fmt(v, 0); }, fmtAvg: FL.fmt(chartAvg, 2), avg: chartAvg,
       label: "Динамика цены за литр",
       empty: "Укажите стоимость топлива — появится график цены."
     });
@@ -364,7 +389,12 @@ function renderTable(a){
   body.innerHTML = rows.map(function(r){
     var e = r.e;
     var litres = e.vol + (e.vol2 || 0);
-    var ppl = e.cost !== null ? e.cost / litres : null;
+    /* ₽/л и расход — по своему виду. Легаси-чек с двумя видами помечается «≈»:
+       сумма в нём общая, точную цену литра из неё не вывести. */
+    var ppl = (e.cost !== null && litres > 0) ? e.cost / litres : null;
+    var dist = (r.dist && r.dist > 0) ? r.dist : 0;
+    var l100 = dist > 0 ? e.vol / dist * 100 : null;
+    var l100b = (dist > 0 && e.vol2 > 0) ? e.vol2 / dist * 100 : null;
     var fuelCell = '<span class="fuel-tag"><span class="dot" style="background:' + (FL.FUEL_COLORS[e.fuel] || "#146c4a") + '"></span>' + FL.esc(e.fuel) + "</span>";
     if(e.vol2 > 0){
       fuelCell += ' <span class="fuel-tag"><span class="dot" style="background:' + (FL.FUEL_COLORS[e.fuel2] || "#146c4a") + '"></span>' + FL.esc(e.fuel2) + "</span>";
@@ -377,9 +407,10 @@ function renderTable(a){
       '<td class="ta-r num">' + litresCell + "</td>" +
       '<td>' + fuelCell + "</td>" +
       '<td><span class="badge ' + (e.full ? "full" : "part") + '">' + (e.full ? "полный" : "неполный") + "</span></td>" +
-      '<td class="ta-r num">' + (ppl === null ? "—" : FL.fmt(ppl, 2)) + "</td>" +
+      '<td class="ta-r num">' + (ppl === null ? "—" : (e.vol2 > 0 ? "≈" : "") + FL.fmt(ppl, 2)) + "</td>" +
       '<td class="ta-r num">' + (e.cost === null ? "—" : FL.fmt(e.cost, 0)) + "</td>" +
-      '<td class="ta-r num">' + (r.l100 === null ? "—" : FL.fmt(r.l100, 2)) + "</td>" +
+      '<td class="ta-r num">' + (l100 === null ? "—" : FL.fmt(l100, 2) +
+        (l100b === null ? "" : ' <span class="fuel-meta">+' + FL.fmt(l100b, 2) + "</span>")) + "</td>" +
       '<td class="row-actions">' +
         '<button class="icon-btn" type="button" data-act="edit" data-id="' + FL.esc(e.id) + '" aria-label="Изменить запись от ' + FL.dateFull(e.date) + '">' + FL.ICON_EDIT + "</button>" +
         '<button class="icon-btn" type="button" data-act="del" data-id="' + FL.esc(e.id) + '" aria-label="Удалить запись от ' + FL.dateFull(e.date) + '">' + FL.ICON_DEL + "</button>" +

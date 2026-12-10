@@ -471,10 +471,16 @@ function dropDemo(){
   return before - FL.entries.length;
 }
 
-var _lastAddedId = null;
-function noteAdded(id){ _lastAddedId = id || null; }
-function lastAdded(){ return _lastAddedId; }
-function clearLastAdded(){ _lastAddedId = null; }
+/* Одна заправка двух видов сохраняется двумя записями (2.0.23), поэтому
+   «Отменить» должно снимать весь пакет: храним список id, а не один id. */
+var _lastAddedIds = [];
+function noteAdded(id){
+  if(Object.prototype.toString.call(id) === "[object Array]") _lastAddedIds = id.filter(Boolean);
+  else _lastAddedIds = id ? [id] : [];
+}
+function lastAdded(){ return _lastAddedIds.length ? _lastAddedIds[_lastAddedIds.length - 1] : null; }
+function lastAddedList(){ return _lastAddedIds.slice(); }
+function clearLastAdded(){ _lastAddedIds = []; }
 
 FL.store = {
   defaultVehicle: defaultVehicle,
@@ -495,6 +501,7 @@ FL.store = {
   dropDemo: dropDemo,
   noteAdded: noteAdded,
   lastAdded: lastAdded,
+  lastAddedList: lastAddedList,
   clearLastAdded: clearLastAdded,
   activeList: function(){ return FL.entries.filter(function(e){ return e.vehicleId === FL.activeVehicleId; }); },
   vehicleEntriesCount: function(id){ return FL.entries.filter(function(e){ return e.vehicleId === id; }).length; },

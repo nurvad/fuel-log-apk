@@ -32,9 +32,12 @@ function buildRows(list){
   var rows = [], prev = null;
   list.forEach(function(e){
     var dist = null, l100 = null;
-    if(e.odo !== null && prev && prev.odo !== null && e.odo > prev.odo){
+    /* Пробег может совпасть с предыдущей записью: два вида топлива заливают на
+       одной заправке. Тогда dist = 0 (отрезка нет), а не «нет данных»: иначе
+       такая строка обнуляла весь отрезок полного бака (2.0.23). */
+    if(e.odo !== null && prev && prev.odo !== null && e.odo >= prev.odo){
       dist = e.odo - prev.odo;
-      l100 = entryEqVol(e) / dist * 100;
+      l100 = dist > 0 ? entryEqVol(e) / dist * 100 : null;
     }
     rows.push({e:e, dist:dist, l100:l100});
     if(e.odo !== null) prev = e;
@@ -42,24 +45,35 @@ function buildRows(list){
   return rows;
 }
 function buildSegments(rows){
-  var ff = [], anchor = -1, ratio = fuelRatio();
+  var ff = [], anchor = -1, ratio = fuelRatio(), carry = 0, carry2 = 0;
   for(var i = 0; i < rows.length; i++){
     if(!rows[i].e.full || rows[i].e.odo === null) continue;
     if(anchor >= 0){
-      var vol = 0, vol2 = 0, dist = 0, ok = true;
+      var vol = carry, vol2 = carry2, dist = 0, ok = true;
       for(var j = anchor + 1; j <= i; j++){
         vol += rows[j].e.vol;
         vol2 += rows[j].e.vol2 || 0;
         if(rows[j].dist === null){ ok = false; break; }
         dist += rows[j].dist;
       }
-      var volEq = vol + vol2 * ratio;
-      if(ok && dist > 0){
+      if(ok && dist === 0){
+        /* Две полные заправки на одном пробеге (долили на той же АЗС): отрезка
+           нет, но литры реальные — переносим их в следующий отрезок, иначе
+           объём молча терялся (2.0.23). */
+        carry = vol;
+        carry2 = vol2;
+      }else if(ok){
+        var volEq = vol + vol2 * ratio;
         ff.push({
           vol: vol, vol2: vol2, volEq: volEq, dist: dist, l100: volEq / dist * 100,
           from: rows[anchor].e, to: rows[i].e,
           label: FL.dateShort(rows[i].e.date)
         });
+        carry = 0;
+        carry2 = 0;
+      }else{
+        carry = 0;
+        carry2 = 0;
       }
     }
     anchor = i;
@@ -90,7 +104,10 @@ function fuelConsumption(label, list){
   var totalVol = 0, totalCost = 0, costLitres = 0;
   list.forEach(function(e){
     totalVol += e.vol;
-    if(e.cost !== null){ totalCost += e.cost; costLitres += e.vol; }
+    /* Чек с двумя видами общий: его сумма не делится на литры одного вида,
+       иначе средняя цена вида завышается (напр. 4962 ₽ / 29 л = 171 ₽/л).
+       Такие чеки в цену не входят — это видно и в разбивке «По видам». */
+    if(e.cost !== null && !(e.vol2 > 0)){ totalCost += e.cost; costLitres += e.vol; }
   });
   var seg = summarizeSegments(ff);
   var avg = null;
@@ -153,7 +170,11 @@ function computeAnalyze(){
   totalVol2 = secondary ? secondary.totalVol : 0;
   var totalDist = (odoMin !== null && odoMax !== null) ? odoMax - odoMin : null;
   var totalLitres = byFuel.reduce(function(sum, f){ return sum + f.totalVol; }, 0);
-  var avgPrice = costLitres > 0 ? totalCost / costLitres : null;
+  var avgPriceAll = costLitres > 0 ? totalCost / costLitres : null;
+  /* «Средняя цена литра» по всем чекам при двух видах — смесь (78 и 54 → 60,9).
+     Наружу отдаём цену доминантного вида, общая остаётся в avgPriceAll для
+     графика цены, где в одной линии лежат все заправки. */
+  var avgPrice = (byFuel.length > 1 && primary.avgPrice !== null) ? primary.avgPrice : avgPriceAll;
 
   /* ₽/км: при одном виде — как раньше (расход × средняя цена литра),
      при двух — честно делим общие траты на общий пробег. */
@@ -173,7 +194,7 @@ function computeAnalyze(){
     byFuel: byFuel, fuelLabels: labels,
     avg2: secondary ? secondary.avg : null, ff2: secondary ? secondary.ff : [],
     totalVol: primary.totalVol, totalVol2: totalVol2, totalLitres: totalLitres,
-    totalCost: totalCost, avgPrice: avgPrice,
+    totalCost: totalCost, avgPrice: avgPrice, avgPriceAll: avgPriceAll,
     totalDist: totalDist, odoMin: odoMin, odoMax: odoMax,
     costPerKm: costPerKm, fills: src.length,
     best: primary.best, worst: primary.worst, delta: primary.delta
@@ -183,7 +204,7 @@ function emptyResult(){
   return {
     rows: [], ff: [], avg: null, method: "segment", byFuel: [], fuelLabels: [],
     avg2: null, ff2: [], totalVol: 0, totalVol2: 0, totalLitres: 0,
-    totalCost: 0, avgPrice: null, totalDist: null, odoMin: null, odoMax: null,
+    totalCost: 0, avgPrice: null, avgPriceAll: null, totalDist: null, odoMin: null, odoMax: null,
     costPerKm: null, fills: 0, best: null, worst: null, delta: null
   };
 }
@@ -210,6 +231,13 @@ function tankEstimate(a){
   }
   var petroList = src.filter(function(e){ return !isGas(e); });
   var gasList = src.filter(isGas);
+  /* Легаси-чеки держат газ в vol2 бензиновой записи: без этого газовый бак
+     считался пустым («Газ ≈ 0,0 л» при залитых 75 л). */
+  src.forEach(function(e){
+    if(e.vol2 > 0 && gasLabel && e.fuel2 === gasLabel){
+      gasList.push({date: e.date, odo: e.odo, vol: e.vol2, full: e.full});
+    }
+  });
   var level = levelFor(petroList, cap, FL.num(FL.vehicle.tank) || FL.SYSTEM.DEFAULT_TANK_L) || 0;
   var level2 = cap2 > 0 ? (levelFor(gasList, cap2, FL.num(FL.vehicle.tank2) || 0) || 0) : 0;
 
