@@ -220,12 +220,25 @@ function tankEstimate(a){
   var gasLabel = FL.vehicle.fuel2 || "";
   var isGas = function(e){ return gasLabel && e.fuel === gasLabel; };
   var cap = maxTank(), cap2 = maxTank2();
+  /* расход для оценки остатка — по доминантному виду (PROJECT.md, «Остаток
+     второго бака»: оба бака оцениваются одним расходом). Объявлен до levelFor,
+     потому что levelFor читает pkm при каждом вызове. */
+  var primary = a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
+  var pkm = primary && primary.avg !== null ? primary.avg / 100 : null;
+  /* 2.0.24: уровень идёт по записям и между заправками уменьшается на
+     пройденный пробег. Раньше он только прибавлялся и упирался в ёмкость,
+     поэтому «полный» бак навсегда оставался полным, а «хватит на ~N км»
+     не реагировало на новые заправки. */
   function levelFor(list, capacity, nominal){
     if(!list.length) return null;
     var sorted = list.slice().sort(function(x, y){ return FL.timeOf(x) - FL.timeOf(y) || ((x.odo||0) - (y.odo||0)); });
-    var level = 0;
+    var level = 0, prevOdo = null;
     sorted.forEach(function(e){
+      if(prevOdo !== null && e.odo !== null && e.odo >= prevOdo && pkm){
+        level = Math.max(0, level - (e.odo - prevOdo) * pkm);
+      }
       level = e.full ? Math.min(capacity, Math.max(e.vol, nominal)) : Math.min(capacity, level + e.vol);
+      if(e.odo !== null) prevOdo = e.odo;
     });
     return level;
   }
@@ -241,19 +254,11 @@ function tankEstimate(a){
   var level = levelFor(petroList, cap, FL.num(FL.vehicle.tank) || FL.SYSTEM.DEFAULT_TANK_L) || 0;
   var level2 = cap2 > 0 ? (levelFor(gasList, cap2, FL.num(FL.vehicle.tank2) || 0) || 0) : 0;
 
-  /* расход для оценки остатка — по виду, заполняющему бак */
-  var primary = a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
-  var pkm = primary && primary.avg !== null ? primary.avg / 100 : null;
-  var last = src.slice().sort(function(x, y){ return FL.timeOf(x) - FL.timeOf(y); })[src.length - 1];
-  var top = 0;
-  src.forEach(function(e){ if(e.odo !== null && e.odo > top) top = e.odo; });
-  var dist = last && last.odo !== null ? Math.max(0, top - last.odo) : 0;
-  var now = pkm !== null ? Math.max(0, level - dist * pkm) : level;
-  var now2 = level2;
+  /* 2.0.24: отдельного «догоняющего» вычитания top − last.odo больше нет.
+     Расход уже учтён в levelFor, повторное списание давало двойной счёт
+     при записи с меньшим пробегом. now2 тоже всегда из levelFor. */
+  var now = level, now2 = level2;
   var gasPrimary = primary && primary.label === gasLabel;
-  if(cap2 > 0 && pkm !== null && gasPrimary){
-    now2 = Math.max(0, level2 - dist * pkm);
-  }
   var eqNow = now + now2 * (gasPrimary ? 1 : (FL.analyze.fuelRatio ? FL.analyze.fuelRatio() : 1));
   return {
     level: now, level2: now2,
