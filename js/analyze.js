@@ -188,7 +188,7 @@ function emptyResult(){
   };
 }
 
-function maxTank(){ return (FL.num(FL.vehicle.tank) || 60) + (FL.num(FL.vehicle.extra) || 0); }
+function maxTank(){ return (FL.num(FL.vehicle.tank) || FL.SYSTEM.DEFAULT_TANK_L) + (FL.num(FL.vehicle.extra) || 0); }
 function maxTank2(){ return FL.num(FL.vehicle.tank2) || 0; }
 
 /* Остаток по баку считается по заправкам своего вида: бензиновый бак —
@@ -210,7 +210,7 @@ function tankEstimate(a){
   }
   var petroList = src.filter(function(e){ return !isGas(e); });
   var gasList = src.filter(isGas);
-  var level = levelFor(petroList, cap, FL.num(FL.vehicle.tank) || 60) || 0;
+  var level = levelFor(petroList, cap, FL.num(FL.vehicle.tank) || FL.SYSTEM.DEFAULT_TANK_L) || 0;
   var level2 = cap2 > 0 ? (levelFor(gasList, cap2, FL.num(FL.vehicle.tank2) || 0) || 0) : 0;
 
   /* расход для оценки остатка — по виду, заполняющему бак */
@@ -312,7 +312,7 @@ function reminderStatus(r, a){
   if(due.date){
     var dd = new Date(due.date + "T09:00").getTime();
     if(isFinite(dd)){
-      var days = Math.ceil((dd - Date.now()) / 86400000);
+      var days = Math.ceil((dd - Date.now()) / FL.SYSTEM.MS_PER_DAY);
       if(days < 0){ reasons.push("просрочено на " + Math.abs(days) + " " + FL.plural(Math.abs(days), "день", "дня", "дней")); level = Math.max(level, 2); }
       else if(days === 0){ reasons.push("сегодня"); level = Math.max(level, 1); }
       else if(days <= 30){ reasons.push("через " + days + " " + FL.plural(days, "день", "дня", "дней")); level = Math.max(level, 1); }

@@ -121,7 +121,7 @@ function fuelVolumes(text){
   fuels.forEach(function(f, fi){
     vols.forEach(function(v, vi){
       var d = v.start >= f.end ? v.start - f.end : (f.start >= v.end ? f.start - v.end : 0);
-      if(d <= 26) pairs.push({fi: fi, vi: vi, d: d});
+      if(d <= FL.PARSE_LIMITS.FUEL_VOL_WINDOW) pairs.push({fi: fi, vi: vi, d: d});
     });
   });
 
@@ -176,11 +176,11 @@ function parseFill(raw){
     if(fuelSpan && m.index >= fuelSpan[0] && m.index < fuelSpan[1]) continue;
     var val = parseFloat(m[0].replace(",", "."));
     if(!isFinite(val)) continue;
-    var after = text.slice(m.index + m[0].length, m.index + m[0].length + 18).replace(/^\s+/, "");
-    var before = text.slice(Math.max(0, m.index - 18), m.index);
+    var after = text.slice(m.index + m[0].length, m.index + m[0].length + FL.PARSE_LIMITS.NUM_CONTEXT).replace(/^\s+/, "");
+    var before = text.slice(Math.max(0, m.index - FL.PARSE_LIMITS.NUM_CONTEXT), m.index);
     var role = null;
     if(/^за\s+литр|^₽\s*\/\s*л|^р\s*\/\s*л|^\/\s*л/.test(after)) role = "ppl";
-    else if(/^(л|литр|литра|литров|л\.)(?![а-я])/.test(after) && val <= 200) role = "vol";
+    else if(/^(л|литр|литра|литров|л\.)(?![а-я])/.test(after) && val <= FL.PARSE_LIMITS.VOL_MAX_STATED) role = "vol";
     else if(/^(р|руб|руб\.|рублей|рубля|₽)(?![а-я])/.test(after)) role = "money";
     else if(/^(км|km)(?![а-я])/.test(after)) role = "odo";
     else if(/(пробег|одометр|спидометр|показани[ея]|общий|пробегу)\s*[:\-]?\s*$/.test(before)) role = "odo";
@@ -201,7 +201,7 @@ function parseFill(raw){
 
   nums.forEach(function(n){
     if(n.role !== "money") return;
-    if(n.val <= 500){
+    if(n.val <= FL.PARSE_LIMITS.PPL_MAX){
       if(res.ppl === null) res.ppl = n.val;
       else if(res.cost === null) res.cost = n.val;
     }else if(res.cost === null){
@@ -223,15 +223,15 @@ function parseFill(raw){
 
   var rest = nums.filter(function(n){ return !n.role; }).sort(function(a, b){ return b.val - a.val; });
   rest.forEach(function(n){
-    if(res.odo === null && n.val >= 8000){ res.odo = n.val; return; }
-    var looksOdo = n.val >= 800 && (maxOdo === null || n.val > maxOdo);
+    if(res.odo === null && n.val >= FL.PARSE_LIMITS.ODO_BIG){ res.odo = n.val; return; }
+    var looksOdo = n.val >= FL.PARSE_LIMITS.ODO_HINT && (maxOdo === null || n.val > maxOdo);
     if(res.odo === null && looksOdo){ res.odo = n.val; return; }
     if(hasExplicitMoney){ return; }
-    if(res.ppl === null && res.cost === null && n.val >= 20 && n.val <= 500){ res.ppl = n.val; return; }
-    if(res.vol === null && n.val > 0 && n.val <= 200){ res.vol = n.val; return; }
+    if(res.ppl === null && res.cost === null && n.val >= FL.PARSE_LIMITS.PPL_MIN && n.val <= FL.PARSE_LIMITS.PPL_MAX){ res.ppl = n.val; return; }
+    if(res.vol === null && n.val > 0 && n.val <= FL.PARSE_LIMITS.VOL_MAX_STATED){ res.vol = n.val; return; }
     if(res.cost === null){ res.cost = n.val; return; }
   });
-  if(res.ppl !== null && res.ppl > 500){
+  if(res.ppl !== null && res.ppl > FL.PARSE_LIMITS.PPL_MAX){
     if(res.cost === null) res.cost = res.ppl;
     res.ppl = null;
   }
@@ -262,11 +262,11 @@ function parseFill(raw){
     }
   }
 
-  if(res.vol !== null && (res.vol <= 0 || res.vol > 400)) res.vol = null;
-  if(res.vol2 !== null && (res.vol2 <= 0 || res.vol2 > 400)){ res.vol2 = null; res.fuel2 = null; }
+  if(res.vol !== null && (res.vol <= 0 || res.vol > FL.PARSE_LIMITS.VOL_MAX)) res.vol = null;
+  if(res.vol2 !== null && (res.vol2 <= 0 || res.vol2 > FL.PARSE_LIMITS.VOL_MAX)){ res.vol2 = null; res.fuel2 = null; }
   if(res.vol2 === null) res.fuel2 = null;
-  if(res.odo !== null && (res.odo < 0 || res.odo > 3000000)) res.odo = null;
-  if(res.cost !== null && (res.cost <= 0 || res.cost > 200000)) res.cost = null;
+  if(res.odo !== null && (res.odo < 0 || res.odo > FL.PARSE_LIMITS.ODO_MAX)) res.odo = null;
+  if(res.cost !== null && (res.cost <= 0 || res.cost > FL.PARSE_LIMITS.COST_MAX)) res.cost = null;
   return res;
 }
 

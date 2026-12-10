@@ -72,6 +72,8 @@ input,select,textarea{font:inherit;color:inherit}
 }
 .banner[hidden]{display:none}
 .banner button{background:none;border:0;padding:0;font-size:13px;font-weight:600;color:#8a5a08;text-decoration:underline;cursor:pointer}
+.banner.err{background:#fbf0ee;border-color:#e0bdb8;color:#7a2e22}
+.banner.err button{color:#a13b2c}
 
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 396px;gap:16px;align-items:start}
 .grid > *{min-width:0}
@@ -104,7 +106,15 @@ input,select,textarea{font:inherit;color:inherit}
 }
 .pill.down{background:rgba(94,214,148,.15);color:#7ee0a4}
 .pill.up{background:rgba(240,169,42,.16);color:#f4bd63}
-.hero-gauge{position:relative;z-index:1;justify-self:end;width:300px;max-width:100%}
+.hero-gauge{
+  position:relative;z-index:1;justify-self:end;width:300px;max-width:100%;
+  user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;   /* убирает светло-синий квадрат при тапе */
+  -webkit-touch-callout:none;
+  outline:none;
+}
+.hero-gauge:focus,.hero-gauge:active,.hero-gauge svg:focus{outline:none;box-shadow:none}
+.hero-gauge *{-webkit-tap-highlight-color:transparent}
 .hero-gauge svg{width:100%;height:auto;display:block;cursor:pointer}
 .g-tick{font:600 11px ui-monospace,Consolas,monospace;fill:#7d8a80}
 .hero-gauge .needleg{transform-box:view-box;transform-origin:150px 148px}

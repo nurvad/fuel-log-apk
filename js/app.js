@@ -17,4 +17,3 @@ FL.initStyle = initStyle;
 FL.renderByStyle = renderByStyle;
 FL.renderStyleSelect = renderStyleSelect;
 FL.maybeOnboard = maybeOnboard;
-FL.maybeKeyMigration = maybeKeyMigration;

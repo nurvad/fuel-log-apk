@@ -100,15 +100,11 @@ function checkUpdateAtStart(){
 }
 
 function scheduleStartupUpdate(){
-  var tries = 0;
-  var tick = function(){
+  if(FL._updateChecked) return;
+  FL.whenDialogsFree(function(){
     if(FL._updateChecked) return;
-    var busy = document.querySelector("dialog[open]");
-    if(busy && tries < 6){ tries++; setTimeout(tick, 1500); return; }
-    if(busy){ FL._updateChecked = true; FL.log && FL.log("I", "checkUpdate: skipped, dialog busy"); return; }
     checkUpdateAtStart();
-  };
-  setTimeout(tick, 1200);
+  });
 }
 
 FL.scheduleStartupUpdate = scheduleStartupUpdate;

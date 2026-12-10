@@ -5,6 +5,56 @@ window.FL = window.FL || {};
 
 FL.el = function(id){ return document.getElementById(id); };
 
+/* Единая точка записи ошибок. console.error уже перехвачен в main.js и уходит
+   в AndroidFiles.log с уровнем E, поэтому второй вызов моста здесь не нужен:
+   иначе каждая ошибка пишется в лог дважды. */
+FL.err = function(code, where, details){
+  var d = details;
+  if(d instanceof Error) d = d.message;
+  else if(d !== null && typeof d === "object"){
+    try{ d = JSON.stringify(d); }catch(e){ d = String(d); }
+  }
+  var msg = "[" + code + "] " + (where || "?") +
+    (d === undefined || d === null || d === "" ? "" : ": " + d);
+  if(window.console && console.error){
+    try{ console.error(msg); return; }catch(e){}
+  }
+  if(FL.log) FL.log("E", msg);
+};
+var _errSeen = {};
+/* Повторяющиеся сбои не должны вытеснять из лога (200 КБ) всё остальное. */
+FL.errOnce = function(key, code, where, details, ttlMs){
+  var t = Date.now(), ttl = ttlMs || 60000;
+  if(_errSeen[key] && t - _errSeen[key] < ttl) return;
+  _errSeen[key] = t;
+  FL.err(code, where, details);
+};
+
+/* Размер data-URL в байтах без декодирования. */
+FL.photoBytes = function(dataUrl){
+  var s = typeof dataUrl === "string" ? dataUrl : "";
+  var i = s.indexOf(",");
+  return i < 0 ? 0 : Math.floor((s.length - i - 1) * 3 / 4);
+};
+
+/* Общее ожидание закрытых диалогов для одноразовых стартовых задач. */
+FL.whenDialogsFree = function(fn, initialDelayMs){
+  var tries = 0;
+  var tick = function(){
+    if(document.querySelector("dialog[open]")){
+      if(tries < FL.SYSTEM.DIALOG_RETRIES){
+        tries++;
+        setTimeout(tick, FL.SYSTEM.DIALOG_RETRY_MS);
+        return;
+      }
+      FL.log && FL.log("I", "whenDialogsFree: gave up (dialog busy)");
+      return;
+    }
+    fn();
+  };
+  setTimeout(tick, initialDelayMs === undefined ? FL.SYSTEM.DIALOG_INITIAL_MS : initialDelayMs);
+};
+
 FL.nfCache = {};
 FL.fmt = function(v, d){
   if(v === null || v === undefined || !isFinite(v)) return "—";
@@ -63,10 +113,14 @@ FL.lsGet = function(key, fallback){
     var v = localStorage.getItem(key);
     return v === null ? (fallback === undefined ? null : fallback) : v;
   }catch(err){
+    FL.errOnce("lsg:" + key, "LS_GET_FAILED", key, err);
     return fallback === undefined ? null : fallback;
   }
 };
 FL.lsSet = function(key, value){
   try{ localStorage.setItem(key, value); return true; }
-  catch(err){ return false; }
+  catch(err){
+    FL.errOnce("lss:" + key, "LS_SET_FAILED", key, err);
+    return false;
+  }
 };

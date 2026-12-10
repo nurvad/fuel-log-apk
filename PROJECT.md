@@ -3,7 +3,7 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.20 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.0.21 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
 2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
@@ -14,7 +14,9 @@
 2.0.16 — безопасность импорта, приватность логов, политика, старые WebView,
 2.0.17 — два вида топлива и газ, 2.0.18 — раздельный учёт бензина и газа,
 2.0.19 — экранирование ввода и меток топлива, снят BOM из index.html,
-2.0.20 — плавный спидометр, шкала от 0, цвета топлива) следить по `CHANGELOG` в `config.js`.
+2.0.20 — плавный спидометр, шкала от 0, цвета топлива,
+2.0.21 — надёжность хранилища, каскадное удаление авто, отмена последней записи,
+снятие tap-highlight спидометра) следить по `CHANGELOG` в `config.js`.
 Экран — WebView, вёрстка и логика в `js/`, нативная часть генерируется `gen.py` на Java.
 
 ---
@@ -106,7 +108,12 @@ config → core → store → parse → analyze → charts → report → voice
   явный id пользователя имеет приоритет.
   Поля напоминания: `dueDate`, `dueOdo`, `everyKm`, `everyMonths`, `lastDone`,
   `lastOdo`, `doneDate` (подробно — §8).
-  Низкоуровневый IndexedDB спрятан в `FL._db = {open, get, put, snapshot}`.
+  Низкоуровневый IndexedDB спрятан в `FL._db = {open, get, put, snapshot, latestSnapshot}`;
+  состояние хранилища — `FL.storage = {db, reason, readFailed}`, предупреждение для
+  баннера — `FL.storageWarning` (2.0.21). `touch(source)` — единственный источник
+  `revision()`. `purgeVehicle(id)` удаляет авто вместе с его записями, расходами и
+  напоминаниями; `dropDemo()` / `noteAdded(id)` / `lastAdded()` / `clearLastAdded()` —
+  демо и «Отменить последнюю добавленную».
 - **parse.js** — `parseFill(text)` → `{odo, vol, vol2, cost, ppl, fuel, fuel2, full}`;
   числа словами, склейка тысяч, относительные даты, топливо на слух.
   `fuelVolumes(text)` привязывает объёмы к названиям топлива («40 литров 95-го и
@@ -163,19 +170,21 @@ config → core → store → parse → analyze → charts → report → voice
   `initStyle` читает `localStorage["fuel-log.style"]`, проверяет id по `FL.STYLES` и
   пишет результат в `FL.styleMode` (по умолчанию `FL.DEFAULT_STYLE`).
 - **entries.js** — `saveEntry`, `undoLast`, `recentEntries`, `lastFuel`, `lastPpl`,
-  `markOnboarded`, `dropDemo`, `maybeOnboard` (онбординг; вызывается из `main.js`),
-  `maybeKeyMigration` — предупреждение о смене ключа подписи; работает только в 1.7.9
-  и только при наличии реальных записей (не демо). `saveEntry` проставляет
-  `vehicleId` активного авто и прогоняет запись через `normalizeEntry`, поэтому
-  `vol2/fuel2` не могут сохраниться без объёма и валидной метки.
+  `markOnboarded`, `dropDemo`, `maybeOnboard` (онбординг; вызывается из `main.js`).
+  `saveEntry` проставляет `vehicleId` активного авто и прогоняет запись через
+  `normalizeEntry`, поэтому `vol2/fuel2` не могут сохраниться без объёма и валидной
+  метки; id добавленной записи запоминается (`FL.store.noteAdded`), чтобы «Отменить»
+  удаляло именно её. `maybeKeyMigration` удалена в 2.0.21 (предупреждение 1.7.9
+  больше не актуально).
 - **dashboard.js** — `renderAll()` → `renderByStyle()` и всё для «Классики».
   `renderByStyle()` переключает контейнеры `#dashClassic`/`#dashAlt` через `hidden`:
   для `classic` вызывает полный набор блоков (`renderVehicle`, `renderKpis`,
   `renderTank`, `renderOwnership`, `renderMainChart`, `renderMonths`, `renderBreakdown`,
   `renderTable`); для остальных стилей зовёт рендер из `styles.js` (по имени стиля).
   Также `renderKpis`, `renderTank`, `renderMainChart`, `renderMonths`, `renderBreakdown`,
-  `renderOwnership`, `renderTable`, `renderDemoBanner`, `renderReminderBanner`,
-  `emptyJournal`, `basisNote(±Html)`, `anomalyMarginPct`, `animateGauge`, `commit()`.
+  `renderOwnership`, `renderTable`, `renderDemoBanner`, `renderStorageBanner`,
+  `renderReminderBanner`, `emptyJournal`, `basisNote(±Html)`, `anomalyMarginPct`,
+  `animateGauge`, `commit()`.
   «Залито» и разбивка по видам используют `totalLitres` (фактические литры),
   расход — приведённый `avg`; `renderTank` показывает второй бак (`#tankLine2`)
   только когда у авто есть второе топливо. `renderTable` отличает «записей нет» от
@@ -243,21 +252,23 @@ config → core → store → parse → analyze → charts → report → voice
   `#styleSelect` (change) пишет `FL.styleMode` и `localStorage["fuel-log.style"]`,
   логирует `style: -> <id>` и вызывает `FL.renderByStyle()` — без `commit()`;
   в форме напоминания подставляет якоря `lastDone`/`lastOdo` (см. §8); `logMail`
-  собирает письмо админу — шапка с версией и датой плюс весь текст лога (§9);
-  `keyMigrationExport`/`keyMigrationLater` — экспорт JSON и закрытие предупреждения
-  о смене ключа. С 2.0.3 точечно логирует действия: добавление/правку/удаление
-  записи, расхода и напоминания, смену авто, экспорт и автобэкап.
+  собирает письмо админу — шапка с версией и датой плюс весь текст лога (§9).
+  С 2.0.3 точечно логирует действия: добавление/правку/удаление
+  записи, расхода и напоминания, смену авто, экспорт и автобэкап. С 2.0.21 удаление
+  авто идёт через `FL.store.purgeVehicle` (записи, расходы и напоминания удаляются
+  вместе с ним), журнал изменений раскрывается делегированием по `data-clg`, поиск
+  в таблице срабатывает после паузы 150 мс (`tableSearch`).
   С 2.0.17 форма авто отправляет `fuel/fuel2/tank2/extra2/ratio` (при `fuel2 = ""`
   баки второго топлива обнуляются), мастер ловит `data-fuel2` и сбрасывает `vol2/ppl2`
   при выборе «Нет», правка записи сохраняет/сбрасывает `vol2/fuel2`.
 - **app.js** — `FL.chartMode`, `FL.tableQuery` и публичный API: `FL.openWizard`,
   `FL.saveEntry`, `FL.renderAll`, `FL.openReminders`, `FL.bindEvents`, `FL.lastFuel`,
   `FL.initTheme`, `FL.initStyle`, `FL.renderByStyle`, `FL.renderStyleSelect`,
-  `FL.maybeOnboard`, `FL.maybeKeyMigration`.
+  `FL.maybeOnboard`.
 - **main.js** — перехват `console.*`, `error`, `unhandledrejection` в `FL.log`
   (уходит в нативный лог), `init()` по `DOMContentLoaded`; после `bindEvents`,
   `initTheme` и `initStyle` загружает состояние и после онбординга вызывает
-  `FL.maybeKeyMigration()` (только 1.7.9) и `FL.scheduleStartupUpdate()` (см. §2 update.js).
+  `FL.scheduleStartupUpdate()` (см. §2 update.js).
 
 ## 3. Инварианты — не нарушать
 
@@ -271,10 +282,12 @@ config → core → store → parse → analyze → charts → report → voice
 2. **Диалоги открываются только через `FL.openDialog(d)`, закрываются через
    `FL.closeDialog(d)`.** Не писать `d.showModal()`, `d.setAttribute("open","")` и
    `d.close()` в новом коде.
-3. **Любое изменение данных идёт через `commit()`.** Он делает: `invalidate`, лог,
-   `saveState`, `renderAll`, `autoBackup`.
-4. **Правка данных без `saveState` требует `FL.analyze.invalidate()`.** Обычно это не
-   нужно: `saveState()` поднимает `revision()`, и кэш сам себя сбрасывает.
+3. **Любое изменение данных идёт через `commit()`.** Он делает: `touch` (инвалидация
+   кэша), лог, `saveState`, `renderAll`, `autoBackup`.
+4. **Ревизию состояния поднимает `FL.store.touch(source)`, а не `saveState()`.**
+   `commit()` вызывает `touch()` перед сохранением, `applyData()` — после загрузки.
+   `saveState()` ревизию не меняет. Кэш `analyze` привязан к `revision()`: мутация
+   без `touch()` оставит расчёт устаревшим.
 5. **Не переименовывать** ключи `localStorage` (`fuel-log.*`), имена IndexedDB,
    `DEFAULT_VEHICLE_ID`, id записей — это миграция пользовательских данных.
    Метку топлива можно переименовать только через `FUEL_ALIASES` + `normalizeEntry`,
@@ -314,6 +327,9 @@ config → core → store → parse → analyze → charts → report → voice
     пользовательских данных.
 
 ## 4. Хрупкие места (проверять после каждой правки)
+
+- `store.touch()` — единственный источник `revision()`. Не возвращать `_revision++`
+  в `saveState`: кэш `analyze` перестанет реагировать на изменения без сохранения.
 
 - `FL.openDialog` — был рекурсивным вызовом. Сейчас тело: `showModal`, иначе `open`.
 - `bindEvents` — список подписок должен совпадать с id в `index.html`;
@@ -365,18 +381,18 @@ config → core → store → parse → analyze → charts → report → voice
 - `installApk` — если ассет в ответе API не найден, APK качается напрямую по ссылке из
   `version.txt`. Правки нативной загрузки действуют только после установки версии,
   которая их содержит: починить обновление «снаружи» уже установленного APK нельзя.
-- `maybeKeyMigration` — предупреждение о смене ключа. Жёстко ограничено проверкой
-  `FL.APP_VERSION === "1.7.9"`: в 1.7.9 показывается, в 2.0.0 — нет. Не снимать
-  проверку версии, иначе предупреждение появится у уже переустановившихся.
+- `maybeKeyMigration` — удалена в 2.0.21 вместе с обработчиками `keyMigrationLater`/
+  `keyMigrationExport`. Разметка `#keyMigrationDialog` в `index.html` осталась мёртвой;
+  не возвращать функцию в `app.js`/`main.js` без разметки и наоборот.
 - Подпись в CI: `gen.py` берёт ключ из `FUEL_LOG_KEYSTORE_B64` и пароль из
   `FUEL_LOG_STORE_PASS`; без них сборка падает. Не добавлять fallback на ключ,
   закоммиченный в репозиторий.
 - 2.0.0 не устанавливается поверх 1.7.9 — другая подпись. Это ожидаемо: экспорт JSON,
   удаление 1.7.9, установка 2.0.0, импорт. Не «чинить» это переподписью старого APK.
-- `scheduleStartupUpdate` — одна проверка за запуск, через 1,2 с после `init()`; пока
-  открыт любой `dialog[open]`, ждёт (до 6 попыток по 1,5 с). Ошибки при старте молчат.
-  Не вызывать `checkUpdate` напрямую из `init()` — это покажет тосты и сломает «тихий»
-  сценарий. Флаг — `FL._updateChecked`.
+- `scheduleStartupUpdate` — одна проверка за запуск через `FL.whenDialogsFree`:
+  старт через 1,2 с, пока открыт любой `dialog[open]` — до 6 попыток по 1,5 с.
+  Ошибки при старте молчат. Не вызывать `checkUpdate` напрямую из `init()` — это
+  покажет тосты и сломает «тихий» сценарий. Флаг — `FL._updateChecked`.
 - `renderLogMeta` — значение рядом с кнопкой считается из `AndroidFiles.getLog()` при
   открытии настроек и после «Очистить». `#logMeta` лежит внутри `#btnShowLog`; не
   заменять `textContent` кнопки целиком, иначе span пропадёт.
@@ -792,3 +808,35 @@ odo  = dueOdo  || (lastOdo  + everyKm)
 Проверено в браузере на демо-данных: две стрелки (АИ-95 / АИ-G100), шкала 0…10,
 рост шкалы до 0…32 при расходе 29,5, один вид без второго бака, тап — плавный
 переход от 0 к значению, ошибок в консоли нет.
+## 13. Релиз 2.0.21 (10.12.2026): надёжность хранилища и мелкие фиксы
+
+Патч `ПАТЧ-2.0.21-объединённый.md` применён с тремя поправками (риск-анализ —
+`риск-анализ-патча-2.0.21.md` в папке проекта, вне репозитория).
+
+Что изменилось:
+
+- `store.js`: состояние хранилища (`db`/`reason`/`readFailed`), предупреждение
+  `FL.storageWarning` и баннер `#storageBanner`; при сбое IDB демо больше не
+  засевается; при пропаже ключа `state` журнал восстанавливается из последнего
+  снапшота (`dbLatestSnapshot`); `purgeVehicle` чистит записи/расходы/напоминания;
+  `noteAdded`/`lastAdded` для «Отменить»; `touch()` вместо `_revision++` в
+  `saveState`.
+- Единый канал ошибок: `FL.err`/`FL.errOnce`/`FL.photoBytes`/`FL.whenDialogsFree`
+  в `core.js`; молчаливые `catch` в `lsGet`/`lsSet`, `dbGet`/`dbPut`,
+  `readLegacy`, импорте и онбординге пишут в лог один раз.
+- `FL.SYSTEM` и `FL.PARSE_LIMITS` в `config.js` вместо литералов.
+  **`VOL_MAX_STATED` (200) отделён от `VOL_MAX` (400):** дословная замена 200 → 400
+  в `parse.js` расширила бы распознавание объёма и увела бы суммы в литры.
+- Фото: лимит 2 МБ на съёмке (снижение качества по шагам) и на импорте.
+- Таблица: только реальные записи, синтетическая строка газа больше не дублируется;
+  поиск с паузой 150 мс.
+- `styles.css`: `.hero-gauge` без tap-highlight. **`touch-action:none` и
+  `cursor:grab` из патча не добавлены** — перетаскивания нет, а `touch-action:none`
+  блокирует прокрутку страницы пальцем по прибору.
+- Удалена `maybeKeyMigration` (`entries.js`, `app.js`, `main.js`, обработчики
+  в `events.js`); разметка `#keyMigrationDialog` оставлена мёртвой.
+- CI: `node --check` по всем `js/*.js` и сверка `version.txt` с `FL.APP_VERSION`
+  в исходнике и в собранных ассетах.
+
+Остаточные риски: испорченное (но существующее) значение `state` не восстанавливается
+из снапшота; `dbPromise` не переоткрывается до перезапуска; снапшоты занимают квоту.

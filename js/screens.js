@@ -199,7 +199,7 @@ function setActiveVehicle(id){
 }
 function openVehicle(id){
   FL.editingVehicleId = id && FL.store.getVehicleById(id) ? id : null;
-  var v = FL.editingVehicleId ? FL.store.getVehicleById(FL.editingVehicleId) : {name:"", model:"", tank:60, extra:8, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
+  var v = FL.editingVehicleId ? FL.store.getVehicleById(FL.editingVehicleId) : {name:"", model:"", tank:FL.SYSTEM.DEFAULT_TANK_L, extra:FL.SYSTEM.DEFAULT_EXTRA_L, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
   var f = FL.el("vehicleForm");
   FL.el("vehicleTitle").textContent = FL.editingVehicleId ? "Изменить авто" : "Новое авто";
   f.elements.name.value = v.name || "";
