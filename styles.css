@@ -29,8 +29,14 @@
   --axis:#8b948c;
   --grid-stroke:#e6e9e0;
 }
-*,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
+*,*::before,*::after{
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;   /* убирает светло-синий «квадрат» при тапе у всех кнопок */
+}
+html{
+  -webkit-text-size-adjust:100%;
+  -webkit-tap-highlight-color:transparent;   /* страховка: свойство наследуется, но закрепляем и на корне */
+}
 body{
   margin:0;
   color:var(--ink);
