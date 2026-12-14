@@ -529,3 +529,24 @@ tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .donate-sbp .dw small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
 .donate-sbp .da{color:var(--accent);font-size:16px}
 .donate-legal{font-size:11px;color:var(--muted);line-height:1.4;border-top:1px solid var(--line-2);padding:10px 16px calc(14px + env(safe-area-inset-bottom));margin:12px 0 0}
+
+/* --- 2.0.25: шкала и hero под альбомную ориентацию ---------------------------
+   После поворота телефона WebView отдаёт ~800–960 CSS px (1920 px / dpr 2),
+   поэтому срабатывает media (max-width:1023px): hero становится одноколоночным,
+   а спидометр замирает на 240 px. Ниже — две колонки и размер прибора от ширины
+   и высоты экрана. Масштабируется только сам SVG (width:100%); разметка,
+   стрелки, дуги, анимация и расчёт расхода не меняются. */
+@media (orientation:landscape) and (min-width:560px) and (max-width:1180px){
+  .hero{
+    grid-template-columns:minmax(0,1fr) minmax(240px,42%);
+    gap:18px 20px;
+    padding:18px 20px;
+  }
+  .hero-gauge{
+    justify-self:end;
+    width:100%;
+    max-width:360px;             /* запасной вариант для старых WebView без min() */
+    max-width:min(360px,80vh);   /* не выше экрана: альбом на низком окне */
+  }
+  .tankline{max-width:min(100%,460px)}
+}

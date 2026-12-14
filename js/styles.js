@@ -30,10 +30,10 @@ function segStats(a, segs){
       if(e.cost !== null){ cost += e.cost; costVol += e.vol + (e.vol2 || 0); }
     }
   });
-  var ratio = FL.analyze.fuelRatio ? FL.analyze.fuelRatio() : 1;
   return {
     vol: vol, vol2: vol2, dist: dist, fills: fills,
-    l100: dist > 0 ? (vol + vol2 * ratio) / dist * 100 : null,
+    /* 2.0.25: только литры своего вида — второй вид в подписи, но не в л/100. */
+    l100: dist > 0 ? vol / dist * 100 : null,
     ppl: costVol > 0 ? cost / costVol : null,
     cost: cost > 0 ? cost : null,
     perKm: (dist > 0 && cost > 0) ? cost / dist : null

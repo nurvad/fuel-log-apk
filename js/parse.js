@@ -67,6 +67,17 @@ function mergeThousands(t){
   }while(t !== prev);
   return t;
 }
+/* «78 рублей 77 копеек» — одна цена, а не два числа. Без склейки копейки
+   отбрасывались, и сумма считалась по целой цене: 27 л × 78 = 2106 вместо
+   2126,79. Дробь уже с разделителем («78,5 рублей 30 копеек») оставляем как
+   есть — копейки тогда только уточнение. */
+function mergeKopecks(t){
+  return t.replace(/(\d+)([.,]\d{1,2})?\s*(руб(?:л[а-я]*)?|р\.?|₽)\s*(?:и\s+)?(\d{1,2})\s*коп(?:ейк[а-я]*|еек|\.)?(?![а-я])/g,
+    function(all, rub, frac, word, kop){
+      var val = frac ? rub + frac : rub + "." + (kop.length < 2 ? "0" + kop : kop);
+      return val + " " + word;
+    });
+}
 function parseDateText(text, now){
   var d;
   if(/позавчера/.test(text)){
@@ -156,7 +167,7 @@ function fuelVolumes(text){
 }
 
 function parseFill(raw){
-  var text = mergeThousands(convertNumbers(speakFuelNames(normalizeText(raw))));
+  var text = mergeKopecks(mergeThousands(convertNumbers(speakFuelNames(normalizeText(raw)))));
   var now = new Date();
   var res = {date: parseDateText(text, now), vol:null, vol2:null, odo:null, cost:null, ppl:null, fuel:null, fuel2:null, full:null, raw:text};
   var fuelSpan = null;

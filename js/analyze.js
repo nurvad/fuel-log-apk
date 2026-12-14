@@ -31,21 +31,28 @@ function sortByTime(list){
 function buildRows(list){
   var rows = [], prev = null;
   list.forEach(function(e){
-    var dist = null, l100 = null;
-    /* Пробег может совпасть с предыдущей записью: два вида топлива заливают на
-       одной заправке. Тогда dist = 0 (отрезка нет), а не «нет данных»: иначе
-       такая строка обнуляла весь отрезок полного бака (2.0.23). */
-    if(e.odo !== null && prev && prev.odo !== null && e.odo >= prev.odo){
+    var dist = null, l100 = null, noOdo = false;
+    if(e.odoReset) prev = null;
+    if(e.odo === null){
+      noOdo = true;
+      if(prev) dist = 0;
+    }else if(prev && prev.odo !== null && e.odo >= prev.odo){
+      /* Пробег может совпасть с предыдущей записью: два вида топлива заливают
+         на одной заправке. Тогда dist = 0 (отрезка нет), а не «нет данных»:
+         иначе такая строка обнуляла бы весь отрезок полного бака (2.0.23). */
       dist = e.odo - prev.odo;
-      l100 = dist > 0 ? entryEqVol(e) / dist * 100 : null;
+      /* 2.0.25: расход отрезка — только литры своего вида. Раньше сюда входил
+         приведённый объём бензина и газа (`entryEqVol`), и в бензиновую цепочку
+         попадали литры газа из чека с двумя видами. */
+      l100 = dist > 0 ? e.vol / dist * 100 : null;
     }
-    rows.push({e:e, dist:dist, l100:l100});
+    rows.push({e:e, dist:dist, l100:l100, noOdo:noOdo});
     if(e.odo !== null) prev = e;
   });
   return rows;
 }
 function buildSegments(rows){
-  var ff = [], anchor = -1, ratio = fuelRatio(), carry = 0, carry2 = 0;
+  var ff = [], anchor = -1, carry = 0, carry2 = 0;
   for(var i = 0; i < rows.length; i++){
     if(!rows[i].e.full || rows[i].e.odo === null) continue;
     if(anchor >= 0){
@@ -53,8 +60,8 @@ function buildSegments(rows){
       for(var j = anchor + 1; j <= i; j++){
         vol += rows[j].e.vol;
         vol2 += rows[j].e.vol2 || 0;
-        if(rows[j].dist === null){ ok = false; break; }
-        dist += rows[j].dist;
+        if(rows[j].dist === null && !rows[j].noOdo){ ok = false; break; }
+        dist += rows[j].dist || 0;
       }
       if(ok && dist === 0){
         /* Две полные заправки на одном пробеге (долили на той же АЗС): отрезка
@@ -63,9 +70,9 @@ function buildSegments(rows){
         carry = vol;
         carry2 = vol2;
       }else if(ok){
-        var volEq = vol + vol2 * ratio;
         ff.push({
-          vol: vol, vol2: vol2, volEq: volEq, dist: dist, l100: volEq / dist * 100,
+          vol: vol, vol2: vol2, volEq: vol, dist: dist, l100: vol / dist * 100,
+          incomplete: !!rows[i].e.missed,
           from: rows[anchor].e, to: rows[i].e,
           label: FL.dateShort(rows[i].e.date)
         });
@@ -84,10 +91,15 @@ function segmentsFor(list){
   return buildSegments(buildRows(sortByTime(list || FL.store.activeList())));
 }
 function summarizeSegments(ff){
-  var vol = 0, vol2 = 0, dist = 0, ratio = fuelRatio();
-  ff.forEach(function(s){ vol += s.vol; vol2 += s.vol2 || 0; dist += s.dist; });
-  var volEq = vol + vol2 * ratio;
-  return {vol: vol, vol2: vol2, volEq: volEq, dist: dist, l100: dist > 0 ? volEq / dist * 100 : null};
+  var vol = 0, vol2 = 0, dist = 0;
+  /* 2.0.25: отрезок считается только своим видом. Отрезки с незалогированной
+     заправкой (`incomplete`) в средний расход не входят. */
+  ff.forEach(function(s){
+    if(s.incomplete) return;
+    vol += s.vol; vol2 += s.vol2 || 0; dist += s.dist;
+  });
+  return {vol: vol, vol2: vol2, volEq: vol, dist: dist,
+          l100: dist > 0 ? vol / dist * 100 : null};
 }
 function segmentHigh(l100, avg){
   if(l100 === null || !isFinite(l100) || avg === null || !isFinite(avg) || avg <= 0) return false;
@@ -159,16 +171,25 @@ function computeAnalyze(){
   var primary = byFuel[0], secondary = byFuel[1] || null;
 
   var totalCost = 0, costLitres = 0, odoMin = null, odoMax = null;
-  var totalVol2 = 0;
+  var totalVol2 = 0, costed = 0;
   src.forEach(function(e){
-    if(e.cost !== null){ totalCost += e.cost; costLitres += e.vol + (e.vol2 || 0); }
+    if(e.cost !== null){ totalCost += e.cost; costLitres += e.vol + (e.vol2 || 0); costed++; }
     if(e.odo !== null){
       if(odoMin === null || e.odo < odoMin) odoMin = e.odo;
       if(odoMax === null || e.odo > odoMax) odoMax = e.odo;
     }
   });
   totalVol2 = secondary ? secondary.totalVol : 0;
-  var totalDist = (odoMin !== null && odoMax !== null) ? odoMax - odoMin : null;
+  /* 2.0.26: пробег — сумма приростов по времени, а не odoMax − odoMin: после
+     замены приборки (новый отсчёт одометра) разница давала завышенный пробег. */
+  var sorted = sortByTime(src);
+  var totalDist = null, prev = null, acc = 0, has = false;
+  sorted.forEach(function(e){
+    if(e.odo === null) return;
+    if(prev !== null && !e.odoReset && e.odo >= prev){ acc += e.odo - prev; has = true; }
+    prev = e.odo;
+  });
+  totalDist = has ? acc : null;
   var totalLitres = byFuel.reduce(function(sum, f){ return sum + f.totalVol; }, 0);
   var avgPriceAll = costLitres > 0 ? totalCost / costLitres : null;
   /* «Средняя цена литра» по всем чекам при двух видах — смесь (78 и 54 → 60,9).
@@ -177,10 +198,11 @@ function computeAnalyze(){
   var avgPrice = (byFuel.length > 1 && primary.avgPrice !== null) ? primary.avgPrice : avgPriceAll;
 
   /* ₽/км: при одном виде — как раньше (расход × средняя цена литра),
-     при двух — честно делим общие траты на общий пробег. */
+     при двух — честно делим общие траты на общий пробег. Если суммы указаны не
+     у всех заправок, вывод — «≈» (см. costPartial), а не 0,00 ₽/км. */
   var costPerKm = null;
   if(totalDist !== null && totalDist > 0 && byFuel.length > 1){
-    costPerKm = totalCost / totalDist;
+    costPerKm = totalCost > 0 ? totalCost / totalDist : null;
   }else if(primary.avg !== null && primary.avgPrice !== null){
     costPerKm = primary.avg / 100 * (secondary ? (avgPrice !== null ? avgPrice : primary.avgPrice) : primary.avgPrice);
   }
@@ -196,7 +218,7 @@ function computeAnalyze(){
     totalVol: primary.totalVol, totalVol2: totalVol2, totalLitres: totalLitres,
     totalCost: totalCost, avgPrice: avgPrice, avgPriceAll: avgPriceAll,
     totalDist: totalDist, odoMin: odoMin, odoMax: odoMax,
-    costPerKm: costPerKm, fills: src.length,
+    costPerKm: costPerKm, costPartial: costed < src.length, fills: src.length,
     best: primary.best, worst: primary.worst, delta: primary.delta
   };
 }
@@ -205,7 +227,7 @@ function emptyResult(){
     rows: [], ff: [], avg: null, method: "segment", byFuel: [], fuelLabels: [],
     avg2: null, ff2: [], totalVol: 0, totalVol2: 0, totalLitres: 0,
     totalCost: 0, avgPrice: null, avgPriceAll: null, totalDist: null, odoMin: null, odoMax: null,
-    costPerKm: null, fills: 0, best: null, worst: null, delta: null
+    costPerKm: null, costPartial: true, fills: 0, best: null, worst: null, delta: null
   };
 }
 
@@ -374,6 +396,9 @@ FL.analyze.analyze = analyze;
 FL.analyze.segments = segmentsFor;
 FL.analyze.summarizeSegments = summarizeSegments;
 FL.analyze.segmentHigh = segmentHigh;
+FL.analyze.fuelConsumption = fuelConsumption;
+FL.analyze.buildRows = buildRows;
+FL.analyze.buildSegments = buildSegments;
 FL.analyze.fuelRatio = fuelRatio;
 FL.analyze.entryEqVol = entryEqVol;
 FL.analyze.maxTank = maxTank;

@@ -107,7 +107,11 @@ function renderKpis(a){
   FL.el("kpiCost").textContent = a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—";
   FL.el("kpiCostSub").textContent = a.fills ? "по всем заправкам · чек ≈ " + FL.fmt(Math.round(a.totalCost / FL.analyze.countCosted()), 0) + " ₽" : "—";
 
-  FL.el("kpiPerKm").textContent = a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2);
+  /* 2.0.25: если суммы указаны не у всех заправок, «≈» показывает, что цена
+     километра неполная — вместо 0,00 ₽/км (было при двух видах без сумм). */
+  FL.el("kpiPerKm").textContent = (a.costPartial ? "≈" : "") +
+    (a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2));
+  FL.el("kpiPerKm").title = a.costPartial ? "не у всех заправок указана сумма" : "";
   /* Средняя цена — по каждому виду отдельно: одно «среднее» по бензину и газу
      не имеет смысла (60,86 ₽/л — это смесь 78 и 54). */
   var priceBits = [];
@@ -153,7 +157,8 @@ function paintGaugeText(a, v1, p){
      средней цены литра: при двух видах такая оценка давала не то число,
      которое показывает плашка после анимации. */
   if(FL.el("kpiPerKm") && a.costPerKm !== null){
-    FL.el("kpiPerKm").textContent = FL.fmt(a.costPerKm * (p === undefined ? 1 : p), 2);
+    FL.el("kpiPerKm").textContent = (a.costPartial ? "≈" : "") +
+      FL.fmt(a.costPerKm * (p === undefined ? 1 : p), 2);
   }
 }
 /* Тап по прибору: стрелки мгновенно уводятся в 0 и едут к цели CSS-переходом,
