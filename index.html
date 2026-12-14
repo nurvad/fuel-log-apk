@@ -65,6 +65,15 @@
 
   <div class="banner" id="reminderBanner" hidden></div>
 
+  <div class="year-banner" id="yearBanner" hidden>
+    <button class="year-banner-main" type="button" id="yearBannerOpen">
+      <span class="year-banner-ico" aria-hidden="true">✦</span>
+      <span class="year-banner-text" id="yearBannerText">Мой год на дороге</span>
+    </button>
+    <span class="year-banner-go" aria-hidden="true">Смотреть</span>
+    <button class="year-banner-x" type="button" id="yearBannerHide" aria-label="Скрыть">×</button>
+  </div>
+
   <div class="grid">
     <div class="col-main">
       <div id="dashAlt" hidden></div>
@@ -279,6 +288,7 @@
           <option value="all">Всё время</option>
         </select>
       </div>
+      <button class="primary wide" type="button" id="btnYear">Мой год на дороге</button>
       <button class="primary wide" type="button" id="btnPdf">PDF-отчёт</button>
       <p class="set-note">Откроется системный диалог печати — выберите «Сохранить как PDF».</p>
     </section>
@@ -535,6 +545,68 @@
   </div>
 </dialog>
 
+<dialog class="year-sheet" id="yearDialog" tabindex="-1" aria-labelledby="yearTitle">
+  <div class="year-head">
+    <button class="icon-btn" type="button" id="yearBack" aria-label="Закрыть">←</button>
+    <div>
+      <h2 id="yearTitle">Мой год на дороге</h2>
+      <div class="year-period" id="yearPeriod">итоги года</div>
+    </div>
+    <span class="year-badge" id="yearBadge">—</span>
+  </div>
+
+  <div class="year-layout">
+    <section class="ny-card" id="nyCard" aria-label="Итоги года: заправки, литры, деньги">
+      <canvas id="yearSnow" aria-hidden="true"></canvas>
+      <div class="year-garland" id="yearGarland" aria-hidden="true"></div>
+      <div class="ny-top">
+        <span class="ny-eyebrow"><span id="yearEyebrow">—</span> · год на дороге</span>
+        <span class="ny-star" aria-hidden="true">✦</span>
+      </div>
+      <div class="ny-figures">
+        <div class="ny-fig"><b id="yearFills">0</b><span>заправок</span></div>
+        <div class="ny-fig"><b id="yearLitres">0</b><span>литров</span></div>
+        <div class="ny-fig"><b><span id="yearMoney">0</span><span class="unit">₽</span></b><span>потрачено</span></div>
+      </div>
+      <div class="ny-wish">
+        <div class="ny-wish-line">Зелёного света</div>
+        <div class="ny-wish-line">и свободных дорог</div>
+        <div class="ny-wish-sign">С Новым годом!</div>
+      </div>
+    </section>
+
+    <section class="year-stats" id="yearStats" aria-label="Подробности года">
+      <div class="year-tile"><div class="k">Пробег</div>
+        <div class="v"><span id="yearDist">—</span> <small>км</small></div>
+        <div class="d" id="yearDistSub">по заправкам</div></div>
+      <div class="year-tile"><div class="k">Средний расход</div>
+        <div class="v"><span id="yearAvg">—</span> <small>л/100 км</small></div>
+        <div class="d" id="yearAvgSub">по полным бакам</div></div>
+      <div class="year-tile"><div class="k">Средний чек</div>
+        <div class="v"><span id="yearCheck">—</span> <small>₽</small></div>
+        <div class="d">за заправку</div></div>
+      <div class="year-tile"><div class="k">Самый дорогой месяц</div>
+        <div class="v" id="yearMonth">—</div>
+        <div class="d" id="yearMonthSub">—</div></div>
+      <div class="year-tile"><div class="k">Лучший отрезок</div>
+        <div class="v"><span id="yearBest">—</span> <small>л/100</small></div>
+        <div class="d" id="yearBestSub">—</div></div>
+      <div class="year-tile"><div class="k">Цена километра</div>
+        <div class="v"><span id="yearPerKm">—</span> <small>₽/км</small></div>
+        <div class="d" id="yearPerKmSub">топливо + расходы</div></div>
+    </section>
+  </div>
+
+  <div class="year-switch" id="yearSwitch" role="group" aria-label="Год"></div>
+
+  <p class="year-empty" id="yearEmpty" hidden>За этот год записей нет. Выберите другой год.</p>
+
+  <div class="year-actions">
+    <button class="primary wide" type="button" id="yearShare">Поделиться картинкой</button>
+    <button class="ghost wide" type="button" id="yearClose">Закрыть</button>
+  </div>
+</dialog>
+
 <dialog class="dialog" id="voiceAnswerDialog" aria-labelledby="voiceAnswerTitle">
   <div class="dialog-body">
     <h3 id="voiceAnswerTitle">Ответ</h3>
@@ -619,6 +691,7 @@
 <script src="js/wizard.js"></script>
 <script src="js/update.js"></script>
 <script src="js/import.js"></script>
+<script src="js/year.js"></script>
 <script src="js/events.js"></script>
 <script src="js/app.js"></script>
 <script src="js/main.js"></script>

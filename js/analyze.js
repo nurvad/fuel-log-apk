@@ -28,6 +28,36 @@ function sortByTime(list){
     return (FL.timeOf(a) - FL.timeOf(b)) || ((a.odo || 0) - (b.odo || 0));
   });
 }
+function yearOf(date){ return String(date || "").slice(0, 4); }
+
+/* Разбивка записей по видам: старый чек с двумя топливами разводится на две
+   записи (id + ".g"), чтобы литры газа не терялись. Используется и дашбордом,
+   и годовым обзором. */
+function splitByFuel(src){
+  var map = {};
+  function push(e){ (map[e.fuel] = map[e.fuel] || []).push(e); }
+  src.forEach(function(e){
+    push(e);
+    if(e.vol2 > 0 && e.fuel2 && e.fuel2 !== e.fuel){
+      push({id: e.id + ".g", vehicleId: e.vehicleId, date: e.date, odo: e.odo,
+            vol: e.vol2, fuel: e.fuel2, full: true, cost: null,
+            photo: e.photo || "", demo: !!e.demo, vol2: 0, fuel2: ""});
+    }
+  });
+  return map;
+}
+
+/* Пробег — сумма приростов по времени. После замены приборки (odoReset)
+   прирост не считается, иначе разница даёт завышенный пробег. */
+function totalDistance(list){
+  var prev = null, acc = 0, has = false;
+  sortByTime(list).forEach(function(e){
+    if(e.odo === null) return;
+    if(prev !== null && !e.odoReset && e.odo >= prev){ acc += e.odo - prev; has = true; }
+    prev = e.odo;
+  });
+  return has ? acc : null;
+}
 function buildRows(list){
   var rows = [], prev = null;
   list.forEach(function(e){
@@ -152,18 +182,7 @@ function computeAnalyze(){
   /* Каждый вид учитывается своей цепочкой заправок. Старые чеки с двумя
      топливами в одной записи (vol2/fuel2) разводятся на две записи, чтобы
      литры газа не терялись. */
-  var byFuelMap = {};
-  function push(e){
-    (byFuelMap[e.fuel] = byFuelMap[e.fuel] || []).push(e);
-  }
-  src.forEach(function(e){
-    push(e);
-    if(e.vol2 > 0 && e.fuel2 && e.fuel2 !== e.fuel){
-      push({id: e.id + '.g', vehicleId: e.vehicleId, date: e.date, odo: e.odo,
-            vol: e.vol2, fuel: e.fuel2, full: true, cost: null,
-            photo: e.photo || "", demo: !!e.demo, vol2: 0, fuel2: ""});
-    }
-  });
+  var byFuelMap = splitByFuel(src);
   var labels = Object.keys(byFuelMap);
   var byFuel = labels.map(function(label){ return fuelConsumption(label, sortByTime(byFuelMap[label])); });
   byFuel.sort(function(a, b){ return b.totalVol - a.totalVol; }); // доминантный вид — первый
@@ -182,14 +201,7 @@ function computeAnalyze(){
   totalVol2 = secondary ? secondary.totalVol : 0;
   /* 2.0.26: пробег — сумма приростов по времени, а не odoMax − odoMin: после
      замены приборки (новый отсчёт одометра) разница давала завышенный пробег. */
-  var sorted = sortByTime(src);
-  var totalDist = null, prev = null, acc = 0, has = false;
-  sorted.forEach(function(e){
-    if(e.odo === null) return;
-    if(prev !== null && !e.odoReset && e.odo >= prev){ acc += e.odo - prev; has = true; }
-    prev = e.odo;
-  });
-  totalDist = has ? acc : null;
+  var totalDist = totalDistance(src);
   var totalLitres = byFuel.reduce(function(sum, f){ return sum + f.totalVol; }, 0);
   var avgPriceAll = costLitres > 0 ? totalCost / costLitres : null;
   /* «Средняя цена литра» по всем чекам при двух видах — смесь (78 и 54 → 60,9).
@@ -230,9 +242,93 @@ function emptyResult(){
     costPerKm: null, costPartial: true, fills: 0, best: null, worst: null, delta: null
   };
 }
-
 function maxTank(){ return (FL.num(FL.vehicle.tank) || FL.SYSTEM.DEFAULT_TANK_L) + (FL.num(FL.vehicle.extra) || 0); }
 function maxTank2(){ return FL.num(FL.vehicle.tank2) || 0; }
+
+/* ===== Годовой обзор «Мой год на дороге» (2.1.1) ===== */
+var MONTHS = ["январь","февраль","март","апрель","май","июнь","июль",
+              "август","сентябрь","октябрь","ноябрь","декабрь"];
+
+function yearStats(year){
+  var ys = String(year);
+  var src = FL.store.activeList().filter(function(e){ return yearOf(e.date) === ys; });
+  var expenses = FL.store.activeExpenses().filter(function(x){ return yearOf(x.date) === ys; });
+  var res = {
+    year: Number(year), empty: true, fills: 0, litres: 0,
+    fuelCost: 0, otherCost: 0, totalCost: 0,
+    dist: null, avg: null, avgPrice: null, check: null, perKm: null,
+    byFuel: [], best: null, worst: null,
+    months: [], month: null, monthSum: 0,
+    firstDate: null, lastDate: null
+  };
+  if(!src.length) return res;
+
+  var map = splitByFuel(src);
+  var byFuel = Object.keys(map).map(function(label){
+    var f = fuelConsumption(label, sortByTime(map[label]));
+    return {label: label, avg: f.avg, totalVol: f.totalVol, totalCost: f.totalCost,
+            avgPrice: f.avgPrice, fills: f.fills, ff: f.ff, best: f.best, worst: f.worst};
+  });
+  byFuel.sort(function(a, b){ return b.totalVol - a.totalVol; });
+
+  var fuelCost = 0, costed = 0;
+  var months = [];
+  for(var m = 0; m < 12; m++) months.push({cost: 0, litres: 0, fills: 0});
+  src.forEach(function(e){
+    var mi = Number(String(e.date).slice(5, 7)) - 1;
+    if(mi >= 0 && mi < 12){
+      months[mi].litres += e.vol;
+      months[mi].fills++;
+      if(e.cost !== null) months[mi].cost += e.cost;
+    }
+    if(e.cost !== null){ fuelCost += e.cost; costed++; }
+  });
+  /* Легаси-чек с vol2: литры второго вида уже вошли в byFuel[].totalVol,
+     поэтому общий объём берём по видам, а не по e.vol. */
+  var litres = byFuel.reduce(function(sum, f){ return sum + f.totalVol; }, 0);
+
+  var otherCost = expenses.reduce(function(sum, x){ return sum + x.amount; }, 0);
+  var month = null, monthSum = 0;
+  months.forEach(function(x, i){ if(x.cost > monthSum){ monthSum = x.cost; month = i; } });
+  if(monthSum <= 0){ month = null; }
+
+  var best = null, worst = null;
+  byFuel.forEach(function(f){
+    (f.ff || []).forEach(function(s){
+      if(s.incomplete) return;
+      var item = {l100: s.l100, date: s.to.date, fuel: f.label};
+      if(!best || item.l100 < best.l100) best = item;
+      if(!worst || item.l100 > worst.l100) worst = item;
+    });
+  });
+
+  var sorted = sortByTime(src);
+  var dist = totalDistance(src);
+  var spent = fuelCost + otherCost;
+  return {
+    year: Number(year), empty: false,
+    fills: src.length, litres: litres,
+    fuelCost: fuelCost, otherCost: otherCost, totalCost: spent,
+    dist: dist,
+    avg: byFuel[0] ? byFuel[0].avg : null,
+    avgPrice: byFuel[0] ? byFuel[0].avgPrice : null,
+    check: costed > 0 ? fuelCost / costed : null,
+    perKm: (dist && spent > 0) ? spent / dist : null,
+    byFuel: byFuel, best: best, worst: worst,
+    months: months, month: month, monthSum: monthSum,
+    firstDate: sorted[0].date, lastDate: sorted[sorted.length - 1].date
+  };
+}
+
+/* Годы, за которые есть записи, новые сверху. Для переключателя. */
+function yearsWithData(){
+  var set = {};
+  FL.store.activeList().forEach(function(e){
+    var y = yearOf(e.date);
+    if(y) set[y] = true;
+  });
+  return Object.keys(set).sort().reverse();
+}
 
 /* Остаток по баку считается по заправкам своего вида: бензиновый бак —
    по не-газовым меткам, газовый — по метке второй заправки. */
@@ -401,6 +497,9 @@ FL.analyze.buildRows = buildRows;
 FL.analyze.buildSegments = buildSegments;
 FL.analyze.fuelRatio = fuelRatio;
 FL.analyze.entryEqVol = entryEqVol;
+FL.analyze.yearStats = yearStats;
+FL.analyze.yearsWithData = yearsWithData;
+FL.analyze.yearMonths = MONTHS;
 FL.analyze.maxTank = maxTank;
 FL.analyze.maxTank2 = maxTank2;
 FL.analyze.tankEstimate = tankEstimate;

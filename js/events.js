@@ -378,6 +378,28 @@ function bindEvents(){
     else{ FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup(); }
   });
   on("btnPdf", "click", function(){ FL.report.printReport(); });
+
+  /* Годовой обзор «Мой год на дороге» (2.1.1). Экран только читает данные. */
+  on("btnYear", "click", function(){ FL.year.open(); });
+  on("yearBannerOpen", "click", function(){ FL.year.open(); });
+  on("yearBack", "click", function(){ FL.year.close(); });
+  on("yearClose", "click", function(){ FL.year.close(); });
+  on("yearShare", "click", function(){ FL.year.saveCard(); });
+  on("yearSwitch", "click", function(ev){
+    var btn = ev.target.closest ? ev.target.closest("button[data-year]") : null;
+    if(btn) FL.year.render(Number(btn.getAttribute("data-year")));
+  });
+  on("yearBannerHide", "click", function(){
+    FL.lsSet("fuel-log.yearBanner",
+      new Date().getFullYear() + "-" + FL.pad2(new Date().getMonth() + 1));
+    FL.el("yearBanner").hidden = true;
+  });
+  var yearDialog = FL.el("yearDialog");
+  if(yearDialog) yearDialog.addEventListener("close", function(){ FL.year.stop(); });
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden) FL.year.stop();
+  });
+  window.addEventListener("pagehide", function(){ FL.year.stop(); });
   on("autoBackupToggle", "change", function(ev){
     FL.lsSet("fuel-log.autoBackup", ev.target.checked ? "1" : "0");
     if(ev.target.checked) FL.report.autoBackup(true);

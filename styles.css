@@ -550,3 +550,109 @@ tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   }
   .tankline{max-width:min(100%,460px)}
 }
+
+/* --- 2.1.1: годовой обзор «Мой год на дороге» ------------------------------ */
+.year-sheet{
+  width:min(960px,100%);max-width:960px;max-height:92vh;margin:auto;padding:0;border:0;
+  border-radius:18px;background:var(--bg);color:var(--ink);overflow:auto;
+  overscroll-behavior:contain;
+}
+.year-sheet::backdrop{background:rgba(9,18,12,.55)}
+
+.year-head{display:flex;align-items:center;gap:10px;padding:14px 14px 10px}
+.year-head h2{font-size:17px;margin:0;font-weight:600}
+.year-period{font-size:11.5px;color:var(--muted);margin-top:1px}
+.year-badge{margin-left:auto;font-size:12px;font-weight:700;color:var(--accent);
+  background:var(--accent-soft);border:1px solid #c8e0d3;border-radius:999px;
+  padding:5px 10px;font-variant-numeric:tabular-nums}
+
+.year-layout{display:grid;grid-template-columns:1fr;gap:12px;padding:0 14px}
+@media (min-width:720px){
+  .year-layout{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}
+}
+
+.ny-card{position:relative;overflow:hidden;border-radius:18px;padding:18px 18px 20px;
+  color:#eef2ea;border:1px solid #07170f;
+  background:
+    radial-gradient(420px 220px at 85% -10%,rgba(240,193,90,.22),transparent 70%),
+    radial-gradient(320px 200px at 8% 110%,rgba(64,160,120,.20),transparent 70%),
+    linear-gradient(165deg,#0a1f16 0%,#071a12 52%,#0d2a1e 100%);
+  box-shadow:0 18px 40px -30px rgba(6,24,16,.9)}
+.ny-card::after{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;
+  background:radial-gradient(circle at 50% 120%,rgba(240,193,90,.10),transparent 55%)}
+#yearSnow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.year-garland{position:absolute;left:0;right:0;top:0;height:34px;z-index:2;pointer-events:none}
+.year-bulb{position:absolute;width:7px;height:9px;border-radius:50% 50% 45% 45%;
+  background:radial-gradient(circle at 35% 30%,#ffe9b0,#f0b93f 60%,#a86d12);
+  box-shadow:0 0 10px 2px rgba(240,185,63,.55);animation:yearBulb 2.6s ease-in-out infinite}
+.year-bulb.b2{background:radial-gradient(circle at 35% 30%,#d9ffe9,#5fd39a 60%,#1f7d52);
+  box-shadow:0 0 10px 2px rgba(95,211,154,.45)}
+.year-bulb.b3{background:radial-gradient(circle at 35% 30%,#ffe4e0,#f07a63 60%,#a83525);
+  box-shadow:0 0 10px 2px rgba(240,122,99,.45)}
+@keyframes yearBulb{0%,100%{opacity:.45;transform:scale(.86)}50%{opacity:1;transform:scale(1.06)}}
+
+.ny-top{position:relative;z-index:3;display:flex;justify-content:space-between;
+  align-items:center;margin-top:14px}
+.ny-eyebrow{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:#9fb3a5}
+.ny-star{color:#f6d78a;font-size:13px;animation:yearTwinkle 3.2s ease-in-out infinite}
+@keyframes yearTwinkle{0%,100%{opacity:.35}50%{opacity:1}}
+
+.ny-figures{position:relative;z-index:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;margin:16px 0 0}
+.ny-fig{min-width:0}
+.ny-fig b{display:block;font-size:clamp(20px,5.7vw,27px);line-height:1.05;font-weight:650;
+  letter-spacing:-.045em;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ny-fig > span{display:block;margin-top:5px;font-size:10px;letter-spacing:.06em;
+  text-transform:uppercase;color:#9fb3a5}
+.ny-fig .unit{display:inline;font-size:.6em;color:#f6d78a;font-weight:600;margin-left:1px}
+
+.ny-wish{position:relative;z-index:3;margin-top:18px;padding-top:14px;
+  border-top:1px dashed rgba(246,215,138,.28)}
+.ny-wish-line{font-family:Georgia,"Times New Roman",serif;font-size:17px;line-height:1.34;
+  color:#f6d78a;animation:yearWishIn .9s cubic-bezier(.2,.7,.2,1) both}
+.ny-wish-line:nth-child(2){animation-delay:.12s}
+.ny-wish-sign{margin-top:8px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;
+  color:#9fb3a5;animation:yearWishIn .9s .24s cubic-bezier(.2,.7,.2,1) both}
+@keyframes yearWishIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+
+.year-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.year-stats[hidden],.ny-card[hidden]{display:none}
+.year-tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;
+  padding:11px 12px;min-width:0}
+.year-tile .k{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.year-tile .v{margin-top:3px;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;
+  letter-spacing:-.01em}
+.year-tile .v small{font-size:11px;font-weight:500;color:var(--muted);margin-left:2px}
+.year-tile .d{margin-top:2px;font-size:11px;color:var(--muted);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+
+.year-switch{display:flex;gap:6px;background:var(--seg-bg);border:1px solid var(--line);
+  border-radius:11px;padding:4px;margin:12px 14px 0}
+.year-switch button{flex:1;border:0;background:transparent;border-radius:8px;padding:8px 6px;
+  font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;font-variant-numeric:tabular-nums}
+.year-switch button[aria-pressed="true"]{background:var(--surface);color:var(--ink);
+  box-shadow:0 1px 2px rgba(16,20,15,.07),0 0 0 1px var(--line)}
+
+.year-empty{margin:10px 16px 0;font-size:13px;color:var(--muted);text-align:center}
+.year-empty[hidden]{display:none}
+.year-actions{display:flex;flex-direction:column;gap:8px;padding:12px 14px 18px}
+.year-actions .wide{width:100%}
+
+.year-banner{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 10px;
+  padding:8px 10px 8px 8px;border-radius:12px;
+  border:1px solid #c8e0d3;background:linear-gradient(120deg,var(--accent-soft),var(--surface));
+  color:var(--ink)}
+.year-banner[hidden]{display:none}
+.year-banner-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;
+  border:0;background:transparent;padding:4px;cursor:pointer;text-align:left;color:var(--ink)}
+.year-banner-ico{color:var(--amber);font-size:15px}
+.year-banner-text{flex:1;min-width:0;font-size:13px;font-weight:600}
+.year-banner-go{font-size:12px;color:var(--accent);font-weight:700;white-space:nowrap}
+.year-banner-x{width:30px;height:30px;flex:0 0 auto;border:0;border-radius:8px;
+  background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
+.year-banner-x:hover{background:var(--ghost-hover)}
+
+@media (prefers-reduced-motion:reduce){
+  .year-bulb,.ny-star,.ny-wish-line,.ny-wish-sign{animation:none!important}
+  #yearSnow{display:none}
+}
