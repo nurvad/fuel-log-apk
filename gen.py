@@ -208,6 +208,7 @@ files["app/src/main/res/xml/file_paths.xml"] = """<?xml version="1.0" encoding="
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="updates" path="updates/" />
     <cache-path name="camera" path="camera/" />
+    <cache-path name="share" path="share/" />
 </paths>
 """
 
@@ -1022,6 +1023,109 @@ public class FilesBridge {
                 activity.startSave(safeName, safeMime, payload);
             }
         });
+    }
+
+    // Отправка готового файла в выбранное приложение (мессенджер, почта,
+    // файловый менеджер). false — файл не записан; если системный лист не
+    // открылся, сохранение предлагается сразу, а лист остаётся закрытым.
+    @JavascriptInterface
+    public boolean shareFile(final String name, final String mime, final String base64) {
+        if (base64 == null || base64.length() == 0) {
+            return false;
+        }
+        final String safeMime = safeShareMime(mime);
+        if (safeMime == null) {
+            activity.appendLog("E", "shareFile: mime rejected");
+            return false;
+        }
+        byte[] bytes;
+        try {
+            bytes = Base64.decode(base64, Base64.DEFAULT);
+        } catch (Exception e) {
+            return false;
+        }
+        final byte[] payload = bytes;
+        final String safeName = safeFileName(name, "fuel-log.png");
+        final java.io.File dir = new java.io.File(activity.getCacheDir(), "share");
+        if (!dir.exists() && !dir.mkdirs()) {
+            activity.appendLog("E", "shareFile: cache dir failed");
+            return false;
+        }
+        cleanupShareDir(dir, safeName);
+        final java.io.File file = new java.io.File(dir, safeName);
+        final java.io.File tmp = new java.io.File(dir, safeName + ".tmp");
+        try {
+            java.io.FileOutputStream out = new java.io.FileOutputStream(tmp);
+            out.write(payload);
+            out.close();
+            // Атомарная замена: получатель не увидит недописанный PNG, если
+            // отправку нажали повторно, пока он ещё читает файл.
+            if (!tmp.renameTo(file)) {
+                file.delete();
+                if (!tmp.renameTo(file)) {
+                    activity.appendLog("E", "shareFile: rename failed");
+                    return false;
+                }
+            }
+        } catch (Exception e) {
+            tmp.delete();
+            activity.appendLog("E", "shareFile: write failed");
+            return false;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                            activity, "ru.multitool.fuellog.files", file);
+                    android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                    send.setType(safeMime);
+                    send.putExtra(android.content.Intent.EXTRA_STREAM, uri);
+                    // ClipData нужен части почтовых клиентов: иначе grant не доходит.
+                    send.setClipData(android.content.ClipData.newRawUri("", uri));
+                    send.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    activity.startActivity(
+                            android.content.Intent.createChooser(send, "Поделиться картинкой"));
+                    activity.appendLog("I", "shareFile: sent " + payload.length + " bytes");
+                } catch (Exception e) {
+                    activity.appendLog("E", "shareFile: open chooser failed");
+                    try {
+                        activity.startSave(safeName, safeMime, payload);
+                    } catch (Exception ignored) {
+                    }
+                    android.widget.Toast.makeText(activity,
+                            "Не удалось поделиться — сохраните картинку",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        return true;
+    }
+
+    private static String safeShareMime(String mime) {
+        String m = mime == null ? "" : mime.trim().toLowerCase();
+        if (m.equals("image/png") || m.equals("image/jpeg")
+                || m.equals("application/json") || m.equals("text/plain")) {
+            return m;
+        }
+        return null;
+    }
+
+    // Кэш отправки: старые файлы (старше суток) удаляем до записи,
+    // текущее имя и недописанные .tmp не трогаем.
+    private static void cleanupShareDir(java.io.File dir, String keep) {
+        java.io.File[] list = dir.listFiles();
+        if (list == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < list.length; i++) {
+            java.io.File f = list[i];
+            if (!f.isFile() || f.getName().equals(keep)) continue;
+            if (now - f.lastModified() > 24L * 60L * 60L * 1000L) {
+                f.delete();
+            }
+        }
     }
 
     @JavascriptInterface

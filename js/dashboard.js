@@ -439,16 +439,20 @@ function renderStorageBanner(){
 }
 
 
-/* Сезонная плашка «Мой год на дороге»: 1 декабря — 14 января, с данными за год.
-   Скрытие запоминается на текущий месяц отдельным ключом localStorage. */
+/* Сезон плашки «Мой год на дороге»: 1 декабря — 31 января. Закрытие «×»
+   живёт только до перезапуска, поэтому после возврата в приложение в
+   праздничный период плашка снова видна. Старый ключ
+   localStorage["fuel-log.yearBanner"] не читается и не удаляется. */
+function yearBannerSeason(now){
+  var m = now.getMonth();
+  return m === 11 || m === 0;
+}
 function renderYearBanner(){
   var host = FL.el("yearBanner");
   if(!host) return;
-  var now = new Date(), m = now.getMonth(), d = now.getDate();
-  var winter = m === 11 || (m === 0 && d <= 14);
-  var stamp = now.getFullYear() + "-" + FL.pad2(m + 1);
+  if(FL.yearBannerDismissed){ host.hidden = true; return; }
   var years = FL.analyze.yearsWithData ? FL.analyze.yearsWithData() : [];
-  var show = winter && years.length > 0 && FL.lsGet("fuel-log.yearBanner", "") !== stamp;
+  var show = yearBannerSeason(new Date()) && years.length > 0;
   host.hidden = !show;
   if(!show) return;
   var st = FL.analyze.yearStats(years[0]);

@@ -3,7 +3,7 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.1.1 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.1.2 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
 2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
@@ -972,3 +972,36 @@ Fuelio/Drivvo (2.1.0) не зависит.
   памяти (см. этап 2.0.26/2.0.28).
 
 
+
+## 18. Релиз 2.1.2 (14.12.2026): «Поделиться картинкой» и сезон плашки
+
+Этап A патча `ПАТЧ-2.1.2-2.3.0-единый.md` (кВт·ч и гибрид — следующие выпуски,
+в 2.1.2 не входят).
+
+- `gen.py`: в `file_paths.xml` добавлен `<cache-path name="share" path="share/" />`
+  после `camera` — строка `updates` остаётся байт-в-байт, поэтому RuStore-замена
+  (`gen.py` блок `STORE == "rustore"`) продолжает её вырезать.
+- `gen.py`, `FilesBridge`: `shareFile(name, mime, base64)` — `ACTION_SEND` +
+  `FileProvider` (`ru.multitool.fuellog.files`) + `FLAG_GRANT_READ_URI_PERMISSION`
+  + `ClipData`; `safeShareMime` — белый список `image/png`, `image/jpeg`,
+  `application/json`, `text/plain`; `cleanupShareDir` удаляет файлы старше суток,
+  текущий файл не трогает. Запись атомарная: `name.tmp` → `renameTo`, иначе
+  повторная отправка могла отдать получателю недописанный PNG. Метод расположен
+  до `// >>> updater`, поэтому RuStore-сборка его не вырезает; проверено
+  генерацией в обоих режимах (`github` и `rustore`).
+- `js/year.js`: `saveYearCard` разделена на `yearCard()` (рисование и PNG),
+  `shareYearCard()` (системный лист; при `false` от моста — сохранение) и
+  `saveYearCard(card)` (прежнее поведение). Экспорт `FL.year.shareCard`.
+- `index.html`: кнопка `#yearSave` между «Поделиться картинкой» и «Закрыть».
+- `events.js`: `yearShare` → `FL.year.shareCard()`, новая подписка `yearSave`;
+  «×» ставит `FL.yearBannerDismissed` (только в памяти, `localStorage` не
+  пишется); на `visibilitychange` (visible) плашка пересчитывается.
+- `js/dashboard.js`: `renderYearBanner` — сезон 1 декабря — 31 января, закрытие
+  живёт до перезапуска; старый ключ `fuel-log.yearBanner` не читается и не
+  удаляется.
+- `js/app.js`: экспорт `FL.renderYearBanner`.
+- Версия 2.1.2 в четырёх местах + CHANGELOG; `version.txt` — ссылка на релиз.
+
+Ограничение проверки: Java-код компилируется только в CI (локально нет
+`javac`); ручной прогон share на телефоне (Telegram, почта, отмена листа,
+RuStore-сборка) выполняется после установки APK.

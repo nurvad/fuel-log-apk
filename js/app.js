@@ -10,6 +10,7 @@ FL.openWizard = openWizard;
 FL.saveEntry = saveEntry;
 FL.saveEntries = saveEntries;
 FL.renderAll = renderAll;
+FL.renderYearBanner = renderYearBanner;
 FL.openReminders = openReminders;
 FL.bindEvents = bindEvents;
 FL.lastFuel = lastFuel;

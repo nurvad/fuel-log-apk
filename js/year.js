@@ -248,26 +248,49 @@ function drawYearCard(st){
   return cv;
 }
 
-function saveYearCard(){
+/* Карточка рисуется один раз для действия: «поделиться» и «сохранить»
+   используют один и тот же PNG, поэтому данные не могут разъехаться. */
+function yearCard(){
   var st = yearState.stats;
-  if(!st || st.empty){ FL.toast && FL.toast("За этот год нет данных"); return; }
+  if(!st || st.empty) return null;
   var cv = null;
   try{ cv = drawYearCard(st); }
-  catch(err){ FL.log && FL.log("E", "year: draw " + err); }
-  if(!cv){ FL.toast && FL.toast("Не удалось нарисовать картинку"); return; }
+  catch(err){ FL.log && FL.log("E", "year: draw " + err); return null; }
+  if(!cv) return null;
   var url = cv.toDataURL("image/png");
-  var b64 = url.slice(url.indexOf(",") + 1);
-  var name = "fuel-log-" + st.year + ".png";
+  return {st: st, name: "fuel-log-" + st.year + ".png",
+          b64: url.slice(url.indexOf(",") + 1), url: url};
+}
+
+/* Основное действие: системный лист «Поделиться» (мессенджер, почта, файлы). */
+function shareYearCard(){
+  var card = yearCard();
+  if(!card){ FL.toast && FL.toast("За этот год нет данных"); return; }
+  if(window.AndroidFiles && typeof window.AndroidFiles.shareFile === "function"){
+    try{
+      /* true — файл записан и лист открыт; false/undefined/исключение —
+         переходим к сохранению, чтобы действие не пропало. */
+      if(window.AndroidFiles.shareFile(card.name, "image/png", card.b64) === true) return;
+    }catch(err){ FL.log && FL.log("E", "year: share " + err); }
+  }
+  saveYearCard(card);
+}
+
+/* Запасное действие: сохранить PNG в выбранную папку.
+   Принимает готовую карточку, чтобы не рисовать её дважды. */
+function saveYearCard(card){
+  card = card && card.b64 ? card : yearCard();
+  if(!card){ FL.toast && FL.toast("За этот год нет данных"); return; }
   if(window.AndroidFiles && typeof window.AndroidFiles.save === "function"){
     try{
-      window.AndroidFiles.save(name, "image/png", b64);
+      window.AndroidFiles.save(card.name, "image/png", card.b64);
       FL.toast && FL.toast("Картинка сохранена");
       return;
     }catch(err){ FL.log && FL.log("E", "year: save " + err); }
   }
   try{
     var a = document.createElement("a");
-    a.href = url; a.download = name;
+    a.href = card.url; a.download = card.name;
     document.body.appendChild(a); a.click();
     setTimeout(function(){ a.remove(); }, 0);
   }catch(err){ FL.toast && FL.toast("Браузер заблокировал сохранение"); }
@@ -277,6 +300,7 @@ FL.year = {
   open: openYear,
   close: closeYear,
   render: renderYear,
+  shareCard: shareYearCard,
   saveCard: saveYearCard,
   buildGarland: buildGarland,
   stop: function(){

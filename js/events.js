@@ -384,20 +384,23 @@ function bindEvents(){
   on("yearBannerOpen", "click", function(){ FL.year.open(); });
   on("yearBack", "click", function(){ FL.year.close(); });
   on("yearClose", "click", function(){ FL.year.close(); });
-  on("yearShare", "click", function(){ FL.year.saveCard(); });
+  on("yearShare", "click", function(){ FL.year.shareCard(); });
+  on("yearSave", "click", function(){ FL.year.saveCard(); });
   on("yearSwitch", "click", function(ev){
     var btn = ev.target.closest ? ev.target.closest("button[data-year]") : null;
     if(btn) FL.year.render(Number(btn.getAttribute("data-year")));
   });
+  /* Закрытие действует только на текущую сессию: в праздничный период плашка
+     возвращается при каждом запуске. Значение в localStorage не пишем. */
   on("yearBannerHide", "click", function(){
-    FL.lsSet("fuel-log.yearBanner",
-      new Date().getFullYear() + "-" + FL.pad2(new Date().getMonth() + 1));
+    FL.yearBannerDismissed = true;
     FL.el("yearBanner").hidden = true;
   });
   var yearDialog = FL.el("yearDialog");
   if(yearDialog) yearDialog.addEventListener("close", function(){ FL.year.stop(); });
   document.addEventListener("visibilitychange", function(){
-    if(document.hidden) FL.year.stop();
+    if(document.hidden){ if(FL.year) FL.year.stop(); return; }
+    if(FL.renderYearBanner) FL.renderYearBanner();
   });
   window.addEventListener("pagehide", function(){ FL.year.stop(); });
   on("autoBackupToggle", "change", function(ev){
