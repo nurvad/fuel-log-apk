@@ -101,7 +101,8 @@
           </div>
           <div class="tankline" id="tankLine2" hidden>
             <div class="tankline-row">
-              <span id="tankNow2">Газ ≈ 0 л</span>
+              <span id="tankNow2">Второй бак ≈ 0</span>
+              <span id="tankRange2"></span>
             </div>
             <div class="tankbar">
               <i id="tankFill2" style="width:0%"></i>
@@ -190,7 +191,6 @@
                 <th scope="col" class="ta-r">Δ км</th>
                 <th scope="col" class="ta-r">Объём</th>
                 <th scope="col">Топливо</th>
-                <th scope="col">АЗС</th>
                 <th scope="col">Бак</th>
                 <th scope="col" class="ta-r">Цена</th>
                 <th scope="col" class="ta-r">Сумма</th>
@@ -600,6 +600,9 @@
       <div class="year-tile"><div class="k">Цена километра</div>
         <div class="v"><span id="yearPerKm">—</span> <small>₽/км</small></div>
         <div class="d" id="yearPerKmSub">топливо + расходы</div></div>
+      <div class="year-tile" id="yearEnergyTile" hidden><div class="k">Электричество</div>
+        <div class="v"><span id="yearEnergy">—</span> <small>кВт·ч</small></div>
+        <div class="d">заряд за год</div></div>
     </section>
   </div>
 

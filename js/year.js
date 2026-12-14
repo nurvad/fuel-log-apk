@@ -18,7 +18,10 @@ function yearVolume(st){
   if(st.energy > 0 && !st.litres) return {v: st.energy, label: "кВт·ч"};
   return {v: st.litres, label: "литров"};
 }
-function yearUnitOf(st, label){ return FL.fuelUnit(label || st.avgLabel || ""); }
+/* Второй объём года: у гибрида литры и кВт·ч показываются раздельно.
+   У чистого электромобиля кВт·ч уже стоят в главной цифре — дублировать
+   их плиткой не нужно. */
+function yearHybrid(st){ return st.energy > 0 && st.litres > 0; }
 
 function openYear(year){
   var years = FL.analyze.yearsWithData();
@@ -66,6 +69,9 @@ function renderYear(year){
   if(FL.el("yearLitresLabel")) FL.el("yearLitresLabel").textContent = volYear.label;
   if(FL.el("yearAvgUnit")) FL.el("yearAvgUnit").textContent = FL.fuelPer100(st.avgLabel || "");
   if(FL.el("yearBestUnit")) FL.el("yearBestUnit").textContent = FL.fuelUnit((st.best && st.best.fuel) || st.avgLabel || "") + "/100";
+  var hybrid = yearHybrid(st);
+  if(FL.el("yearEnergyTile")) FL.el("yearEnergyTile").hidden = !hybrid;
+  if(FL.el("yearEnergy")) FL.el("yearEnergy").textContent = hybrid ? yearNf(st.energy, 1) : "—";
   FL.el("yearAvg").textContent = st.avg === null ? "—" : yearNf(st.avg, 2);
   FL.el("yearCheck").textContent = st.check === null ? "—" : yearNf(st.check);
   FL.el("yearMonth").textContent = st.month === null ? "—" : yearCap(YEAR_MONTHS[st.month]);
@@ -250,6 +256,7 @@ function drawYearCard(st){
     ["Лучший отрезок", st.best ? yearNf(st.best.l100, 2) + " " + bestUnit : "—"],
     ["Цена километра", (st.perKm === null ? "—" : yearNf(st.perKm, 2)) + " ₽/км"]
   ];
+  if(yearHybrid(st)) rows.push(["Электричество", yearNf(st.energy, 1) + " кВт·ч"]);
   rows.forEach(function(r, i){
     var y = 1160 + i * 78;
     c.textAlign = "left"; c.fillStyle = "#9fb3a5"; c.font = "500 28px system-ui, sans-serif";

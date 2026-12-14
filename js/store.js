@@ -245,6 +245,19 @@ function normalizeStation(v){
 function stationKey(v){
   return normalizeStation(v).toUpperCase().replace(/Ё/g, "Е");
 }
+/* Последняя указанная АЗС у активного авто — подсказка для новой записи.
+   Демо-записи и пустые станции пропускаем: иначе подставится пример. */
+function lastStation(){
+  var list = FL.store.activeList().slice().sort(function(a, b){
+    return (FL.timeOf(b) - FL.timeOf(a)) || ((b.odo || 0) - (a.odo || 0));
+  });
+  for(var i = 0; i < list.length; i++){
+    if(list[i].demo) continue;
+    var s = normalizeStation(list[i].station);
+    if(s) return s;
+  }
+  return "";
+}
 function normalizeEntry(e){
   if(!e || typeof e !== "object") return null;
   var vol = FL.num(e.vol);
@@ -510,6 +523,7 @@ FL.store = {
   normalizeFuel: normalizeFuel,
   normalizeStation: normalizeStation,
   stationKey: stationKey,
+  lastStation: lastStation,
   normalizeRatio: normalizeRatio,
   normalizeVehicle: normalizeVehicle,
   normalizeVehicles: normalizeVehicles,

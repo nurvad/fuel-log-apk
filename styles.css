@@ -659,5 +659,7 @@ tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 /* 2.2.0: строки формы авто зависят от единицы топлива, а .dialog label
    задаёт display:block — без явного правила атрибут hidden не сработает. */
 #vehicleForm label[hidden]{display:none}
-/* Колонка «АЗС»: длинное название не должно раздувать таблицу на телефоне. */
-.station-cell{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 2.2.1: АЗС видно под датой — колонка уезжала за горизонтальную прокрутку */
+.station-line{margin-top:2px;max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 2.2.1: плитка «Электричество» показывается только у гибрида */
+#yearEnergyTile[hidden]{display:none}

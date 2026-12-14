@@ -24,7 +24,8 @@ function unitOf(label){
 }
 /* Коэффициент приведения второго топлива к основному (из настроек авто):
    1 л второго топлива = ratio л основного. По умолчанию 1 — тогда расчёт
-   совпадает с однотопливным. К кВт·ч не применяется никогда. */
+   совпадает с однотопливным. К кВт·ч не применяется никогда.
+   С 2.2.1 формулы остатка его не используют; экспорт сохранён для совместимости. */
 function fuelRatio(){
   if(FL.vehicle && (isEnergyFuel(FL.vehicle.fuel2) || isEnergyFuel(FL.vehicle.fuel))) return 1;
   var r = (FL.vehicle && FL.num(FL.vehicle.ratio)) || null;
@@ -311,6 +312,18 @@ function yearStats(year){
             avgPrice: f.avgPrice, fills: f.fills, ff: f.ff, best: f.best, worst: f.worst};
   });
   byFuel.sort(function(a, b){ return b.totalVol - a.totalVol; });
+  /* 2.2.1: главный вид года — как на дашборде. Доминанта по объёму у гибрида
+     делает «средним расходом» кВт·ч (115 > 80), хотя главная цифра — бензин. */
+  var mainFuel = (FL.vehicle && FL.vehicle.fuel) || "";
+  var yearMixed = byFuel.length > 1 &&
+    byFuel.some(function(f){ return isEnergyFuel(f.label); }) &&
+    byFuel.some(function(f){ return !isEnergyFuel(f.label); });
+  var yearFeatured = byFuel[0];
+  if(yearMixed){
+    for(var yi = 0; yi < byFuel.length; yi++){
+      if(byFuel[yi].label === mainFuel){ yearFeatured = byFuel[yi]; break; }
+    }
+  }
 
   var fuelCost = 0, costed = 0;
   var months = [];
@@ -356,10 +369,10 @@ function yearStats(year){
     fills: src.length, litres: litres, energy: energy,
     fuelCost: fuelCost, otherCost: otherCost, totalCost: spent,
     dist: dist,
-    avg: byFuel[0] ? byFuel[0].avg : null,
-    avgLabel: byFuel[0] ? byFuel[0].label : "",
-    avgUnit: unitOf(byFuel[0] ? byFuel[0].label : ""),
-    avgPrice: byFuel[0] ? byFuel[0].avgPrice : null,
+    avg: yearFeatured ? yearFeatured.avg : null,
+    avgLabel: yearFeatured ? yearFeatured.label : "",
+    avgUnit: unitOf(yearFeatured ? yearFeatured.label : ""),
+    avgPrice: yearFeatured ? yearFeatured.avgPrice : null,
     check: costed > 0 ? fuelCost / costed : null,
     perKm: (dist && spent > 0) ? spent / dist : null,
     byFuel: byFuel, best: best, worst: worst,
@@ -378,26 +391,35 @@ function yearsWithData(){
   return Object.keys(set).sort().reverse();
 }
 
-/* Остаток по баку считается по заправкам своего вида: бензиновый бак —
-   по не-газовым меткам, газовый — по метке второй заправки. */
+/* Остаток — по двум независимым балансам: бак своего вида и второй бак или
+   батарея. Расход у каждого свой (л/100 и кВт·ч/100 не складываются), ratio
+   не применяется: остатки и запасы хода не объединяются (PROJECT.md §3.13). */
 function tankEstimate(a){
   var src = FL.store.activeList();
   if(!src.length) return null;
-  var gasLabel = FL.vehicle.fuel2 || "";
-  var isGas = function(e){ return gasLabel && e.fuel === gasLabel; };
-  var cap = maxTank(), cap2 = maxTank2();
-  /* расход для оценки остатка — по доминантному виду (PROJECT.md, «Остаток
-     второго бака»: оба бака оцениваются одним расходом). Объявлен до levelFor,
-     потому что levelFor читает pkm при каждом вызове. */
-  var primary = a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
-  var pkm = primary && primary.avg !== null ? primary.avg / 100 : null;
+  var fuel1 = (FL.vehicle && FL.vehicle.fuel) || "";
+  var fuel2 = (FL.vehicle && FL.vehicle.fuel2) || "";
+  var cap1 = maxTank(), cap2 = maxTank2();
+
+  function avgOf(label){
+    if(!label || !a.byFuel) return null;
+    for(var i = 0; i < a.byFuel.length; i++){
+      if(a.byFuel[i].label === label && a.byFuel[i].avg !== null) return a.byFuel[i].avg;
+    }
+    return null;
+  }
+  function pkmOf(label, fallback){
+    var v = avgOf(label);
+    if(v === null) v = fallback || null;
+    return v !== null && v > 0 ? v / 100 : null;
+  }
   /* 2.0.24: уровень идёт по записям и между заправками уменьшается на
-     пройденный пробег. Раньше он только прибавлялся и упирался в ёмкость,
-     поэтому «полный» бак навсегда оставался полным, а «хватит на ~N км»
-     не реагировало на новые заправки. */
-  function levelFor(list, capacity, nominal){
+     пройденный пробег; расход передаётся параметром — у каждого баланса свой. */
+  function levelFor(list, capacity, nominal, pkm){
     if(!list.length) return null;
-    var sorted = list.slice().sort(function(x, y){ return FL.timeOf(x) - FL.timeOf(y) || ((x.odo||0) - (y.odo||0)); });
+    var sorted = list.slice().sort(function(x, y){
+      return FL.timeOf(x) - FL.timeOf(y) || ((x.odo || 0) - (y.odo || 0));
+    });
     var level = 0, prevOdo = null;
     sorted.forEach(function(e){
       if(prevOdo !== null && e.odo !== null && e.odo >= prevOdo && pkm){
@@ -408,33 +430,34 @@ function tankEstimate(a){
     });
     return level;
   }
-  var petroList = src.filter(function(e){ return !isGas(e); });
-  var gasList = src.filter(isGas);
-  /* Легаси-чеки держат газ в vol2 бензиновой записи: без этого газовый бак
-     считался пустым («Газ ≈ 0,0 л» при залитых 75 л). */
-  src.forEach(function(e){
-    if(e.vol2 > 0 && gasLabel && e.fuel2 === gasLabel){
-      gasList.push({date: e.date, odo: e.odo, vol: e.vol2, full: e.full});
-    }
-  });
-  var level = levelFor(petroList, cap, FL.num(FL.vehicle.tank) || FL.SYSTEM.DEFAULT_TANK_L) || 0;
-  var level2 = cap2 > 0 ? (levelFor(gasList, cap2, FL.num(FL.vehicle.tank2) || 0) || 0) : 0;
 
-  /* 2.0.24: отдельного «догоняющего» вычитания top − last.odo больше нет.
-     Расход уже учтён в levelFor, повторное списание давало двойной счёт
-     при записи с меньшим пробегом. now2 тоже всегда из levelFor. */
-  var now = level, now2 = level2;
-  var gasPrimary = primary && primary.label === gasLabel;
-  var eqNow = now + now2 * (gasPrimary ? 1 : (FL.analyze.fuelRatio ? FL.analyze.fuelRatio() : 1));
+  /* Первый баланс — всё, что не второй вид: смешанные марки бензина не
+     должны обнулять бак. */
+  var list1 = fuel2 ? src.filter(function(e){ return e.fuel !== fuel2; }) : src.slice();
+  var list2 = fuel2 ? src.filter(function(e){ return e.fuel === fuel2; }) : [];
+  /* Легаси-чек держит второй вид в vol2: без этого второй бак считался пустым. */
+  if(fuel2){
+    src.forEach(function(e){
+      if(e.vol2 > 0 && e.fuel2 === fuel2){
+        list2.push({date: e.date, odo: e.odo, vol: e.vol2, full: e.full});
+      }
+    });
+  }
+
+  var pkm1 = pkmOf(fuel1, a.avg);
+  var pkm2 = pkmOf(fuel2, null);
+  var level1 = levelFor(list1, cap1, FL.num(FL.vehicle.tank) || FL.SYSTEM.DEFAULT_TANK_L, pkm1) || 0;
+  var level2 = (fuel2 && cap2 > 0)
+    ? (levelFor(list2, cap2, FL.num(FL.vehicle.tank2) || 0, pkm2) || 0) : 0;
+
   return {
-    level: now, level2: now2,
-    pct: cap > 0 ? now / cap * 100 : 0,
-    pct2: cap2 > 0 ? now2 / cap2 * 100 : 0,
-    range: pkm && pkm > 0 ? eqNow / pkm : null,
-    cap: cap, cap2: cap2,
-    ratio: gasPrimary ? 1 : (FL.analyze.fuelRatio ? FL.analyze.fuelRatio() : 1),
-    fuel: primary ? primary.label : "",
-    fuel2: gasLabel
+    level: level1, level2: level2,
+    pct: cap1 > 0 ? level1 / cap1 * 100 : 0,
+    pct2: cap2 > 0 ? level2 / cap2 * 100 : 0,
+    range: pkm1 ? level1 / pkm1 : null,
+    range2: (pkm2 && level2 > 0) ? level2 / pkm2 : null,
+    cap: cap1, cap2: cap2,
+    fuel: fuel1, fuel2: fuel2
   };
 }
 

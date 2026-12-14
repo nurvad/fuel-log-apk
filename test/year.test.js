@@ -124,4 +124,21 @@ assert.equal(s8.litres, 0);
 assert.equal(s8.avgUnit, "кВт·ч");
 assert.equal(s8.avgLabel, "КВт·ч");
 
+/* Y-9: гибрид — литры и кВт·ч раздельно, главный вид года из настроек */
+global.FL.vehicle = {fuel: "АИ-95", fuel2: "КВт·ч", ratio: 1};
+entries = [
+  e(40, 1000, true, {date: "2026-01-10"}),
+  e(60, 1000, true, {date: "2026-01-10", fuel: "КВт·ч"}),
+  e(40, 1500, true, {date: "2026-02-10"}),
+  e(55, 1500, true, {date: "2026-02-10", fuel: "КВт·ч"})
+];
+expenses = [];
+var s9 = A.yearStats(2026);
+assert.equal(s9.litres, 80);
+assert.equal(s9.energy, 115);
+assert.equal(s9.fills, 4);
+assert.equal(s9.avgLabel, "АИ-95", "Y-9 главный вид — из настроек");
+assert.equal(s9.avgUnit, "л");
+assert.ok(Math.abs(s9.avg - 8.0) < 0.01, "Y-9 средний расход = бензин");
+
 console.log("year tests: OK");

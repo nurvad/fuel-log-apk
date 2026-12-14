@@ -29,7 +29,7 @@ function fillsSub(a){
 }
 function segStats(a, segs){
   var list = FL.store.activeList().slice().sort(function(x, y){ return FL.timeOf(x) - FL.timeOf(y); });
-  var vol = 0, vol2 = 0, dist = 0, cost = 0, costVol = 0, fills = 0;
+  var vol = 0, vol2 = 0, dist = 0, cost = 0, costVol = 0, fills = 0, mixed = false;
   segs.forEach(function(s){
     vol += s.vol;
     vol2 += s.vol2 || 0;
@@ -39,14 +39,20 @@ function segStats(a, segs){
       var e = list[k];
       if(!e) break;
       fills++;
-      if(e.cost !== null){ cost += e.cost; costVol += e.vol + (e.vol2 || 0); }
+      /* 2.2.1: сумму чека не выбрасываем (иначе «Траты» занизятся), но цену
+         единицы из смеси литров и кВт·ч не выводим. */
+      if(e.cost !== null){
+        cost += e.cost;
+        if(e.vol2 > 0) mixed = true;
+        else costVol += e.vol;
+      }
     }
   });
   return {
     vol: vol, vol2: vol2, dist: dist, fills: fills,
     /* 2.0.25: только литры своего вида — второй вид в подписи, но не в л/100. */
     l100: dist > 0 ? vol / dist * 100 : null,
-    ppl: costVol > 0 ? cost / costVol : null,
+    ppl: (!mixed && costVol > 0) ? cost / costVol : null,
     cost: cost > 0 ? cost : null,
     perKm: (dist > 0 && cost > 0) ? cost / dist : null
   };

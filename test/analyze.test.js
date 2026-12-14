@@ -158,4 +158,46 @@ assert.equal(d3.totalLitres, 80);
 assert.equal(d3.totalEnergy, 115);
 near(d3.costPerKm, 12.36, "D-3 ₽/км = все траты / весь пробег");
 
+/* E-1: гибрид — два независимых остатка и два запаса хода */
+global.FL.vehicle = {fuel: "АИ-95", fuel2: "КВт·ч", tank: 40, tank2: 60, ratio: 1};
+var e1 = run([
+  entry(40, 20000, true, {cost: 2400, date: "2026-05-20"}),
+  entry(60, 20000, true, {fuel: "КВт·ч", cost: 720, date: "2026-05-20"}),
+  entry(40, 20500, true, {cost: 2400, date: "2026-05-25"}),
+  entry(55, 20500, true, {fuel: "КВт·ч", cost: 660, date: "2026-05-25"})
+]);
+var t1 = A.tankEstimate(e1);
+near(t1.level, 40, "E-1 бак");
+near(t1.level2, 60, "E-1 батарея");
+near(t1.range, 500, "E-1 запас бензина");
+near(t1.range2, 545.45, "E-1 запас батареи");
+
+/* E-2: частичная заправка показывает независимость балансов */
+global.FL.vehicle = {fuel: "АИ-95", fuel2: "КВт·ч", tank: 40, tank2: 60, ratio: 1};
+var e2 = run([
+  entry(40, 1000, true, {date: "2026-06-01"}),
+  entry(60, 1000, true, {fuel: "КВт·ч", date: "2026-06-01"}),
+  entry(40, 1500, true, {date: "2026-06-10"}),
+  entry(55, 1500, true, {fuel: "КВт·ч", date: "2026-06-10"}),
+  entry(25, 1800, false, {fuel: "КВт·ч", date: "2026-06-20"})
+]);
+var t2 = A.tankEstimate(e2);
+near(t2.level, 40, "E-2 бак не изменился");
+near(t2.range, 500, "E-2 запас бензина не изменился");
+near(t2.level2, 52, "E-2 батарея: 60 − 300·0,11 + 25");
+near(t2.range2, 472.73, "E-2 запас батареи");
+
+/* E-3: ratio не влияет на гибрид */
+global.FL.vehicle = {fuel: "АИ-95", fuel2: "КВт·ч", tank: 40, tank2: 60, ratio: 0.5};
+var t3 = A.tankEstimate(run([
+  entry(40, 20000, true, {date: "2026-05-20"}),
+  entry(60, 20000, true, {fuel: "КВт·ч", date: "2026-05-20"}),
+  entry(40, 20500, true, {date: "2026-05-25"}),
+  entry(55, 20500, true, {fuel: "КВт·ч", date: "2026-05-25"})
+]));
+near(t3.level, 40, "E-3 уровень бака");
+near(t3.level2, 60, "E-3 уровень батареи");
+near(t3.range, 500, "E-3 запас бензина");
+near(t3.range2, 545.45, "E-3 запас батареи");
+
 console.log("analyze tests: OK");

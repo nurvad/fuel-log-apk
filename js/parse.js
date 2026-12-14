@@ -255,7 +255,7 @@ function parseFill(raw){
   /* Два вида топлива в одной фразе: «40 литров 95-го и 30 литров газа».
      Основным считается тот, что уже распознан, иначе первый по тексту. */
   var explicitPpl = nums.some(function(n){ return n.role === "ppl"; });
-  var mentions = fuelVolumes(text).filter(function(m){ return m.vol !== null && m.vol > 0 && m.vol <= 400; });
+  var mentions = fuelVolumes(text).filter(function(m){ return m.vol !== null && m.vol > 0 && m.vol <= FL.PARSE_LIMITS.VOL_MAX; });
   if(mentions.length >= 2){
     var primary = null, secondary = null, mi;
     for(mi = 0; mi < mentions.length; mi++){

@@ -72,7 +72,7 @@ function openWizard(prefill){
      второе поле исчезало и газовый объём было некуда вписать (2.0.23). */
   wiz.data = {
     odo: null, vol: null, fuel: carFuel2 ? carFuel : (lastFuel() || carFuel), ppl: null, full: true, photo: null,
-    vol2: null, fuel2: carFuel2, ppl2: null, station: ""
+    vol2: null, fuel2: carFuel2, ppl2: null, station: FL.store.lastStation()
   };
   if(prefill){
     for(var k in prefill){ if(prefill[k] !== null && prefill[k] !== undefined) wiz.data[k] = prefill[k]; }
@@ -177,6 +177,11 @@ function renderWizard(){
   };
   bindPhoto("wizPhoto");
   bindPhoto("wizPhotoCam");
+  /* Поле АЗС живёт вне wiz.data до сохранения, а шаг 4 перерисовывается при
+     «Полный/Неполный» и прикреплении фото — без синхронизации набранное
+     терялось (баг 2.2.0). */
+  var stInp = FL.el("wizStation");
+  if(stInp) stInp.oninput = function(){ wiz.data.station = stInp.value; };
   FL.el("wizBack").style.visibility = s === 0 ? "hidden" : "visible";
   FL.el("wizNext").textContent = s === 4 ? "Сохранить" : "Далее";
   var inp = FL.el("wizInput") || FL.el("wizInput2");

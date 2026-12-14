@@ -61,6 +61,12 @@ function renderTank(a){
     line2.hidden = false;
     if(FL.el("tankNow2")) FL.el("tankNow2").innerHTML = (est.fuel2 || "Второй бак") + " ≈ <b>" +
       FL.fmt(est.level2, 1) + " " + FL.esc(unit2) + "</b>";
+    /* 2.2.1: у второго баланса свой запас хода; пусто — «нет данных», а не
+       «пора на заправку». */
+    if(FL.el("tankRange2")){
+      FL.el("tankRange2").textContent = (est.range2 === null) ? "" :
+        "хватит на ~" + FL.fmt(Math.round(est.range2 / 10) * 10) + " км";
+    }
     if(FL.el("tankFill2")) FL.el("tankFill2").style.width = Math.max(1.5, Math.min(100, est.pct2)).toFixed(1) + "%";
     if(FL.el("tankMark2")) FL.el("tankMark2").style.left = Math.min(98, Math.max(2, (FL.num(FL.vehicle.tank2) || 0) / est.cap2 * 100)).toFixed(1) + "%";
     title += " " + (est.fuel2 || "Второй бак") + " " + FL.fmt(FL.vehicle.tank2, 0) + " " + unit2 + ".";
@@ -421,7 +427,7 @@ function renderTable(a){
   if(q) rows = rows.filter(function(r){ return tableMatches(r, q); });
 
   if(!rows.length && realRows.length){
-    body.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:18px 8px">' +
+    body.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:18px 8px">' +
       'По запросу «' + FL.esc(q) + '» ничего не найдено. Всего записей: ' + realRows.length + '.</td></tr>';
     FL.el("emptyState").hidden = true;
     FL.el("tableWrap").style.display = "";
@@ -452,12 +458,12 @@ function renderTable(a){
     var volumeCell = FL.fmt(e.vol, 1) + ' <span class="fuel-meta">' + FL.esc(unit1) + "</span>" +
       (e.vol2 > 0 ? ' <span class="fuel-meta">+' + FL.fmt(e.vol2, 1) + " " + FL.esc(unit2) + "</span>" : "");
     return "<tr>" +
-      "<td>" + (e.photo ? '<img class="thumb" src="' + e.photo + '" alt="Чек" data-photo="' + FL.esc(e.id) + '">' : "") + FL.dateShort(e.date) + ' <span class="fuel-meta">' + new Date(e.date).getFullYear() + "</span></td>" +
+      "<td>" + (e.photo ? '<img class="thumb" src="' + e.photo + '" alt="Чек" data-photo="' + FL.esc(e.id) + '">' : "") + FL.dateShort(e.date) + ' <span class="fuel-meta">' + new Date(e.date).getFullYear() + "</span>" +
+        (e.station ? '<div class="fuel-meta station-line">' + FL.esc(e.station) + "</div>" : "") + "</td>" +
       '<td class="ta-r num">' + (e.odo === null ? "—" : FL.fmt(e.odo)) + "</td>" +
       '<td class="ta-r num" style="color:' + (r.dist ? "var(--ink-2)" : "var(--muted)") + '">' + (r.dist ? "+" + FL.fmt(r.dist) : "—") + "</td>" +
       '<td class="ta-r num">' + volumeCell + "</td>" +
       '<td>' + fuelCell + "</td>" +
-      '<td class="station-cell">' + (e.station ? FL.esc(e.station) : '<span class="fuel-meta">—</span>') + "</td>" +
       '<td><span class="badge ' + (e.full ? "full" : "part") + '">' + (e.full ? "полный" : "неполный") + "</span></td>" +
       '<td class="ta-r num">' + (ppl === null ? "—" : (e.vol2 > 0 ? "≈" : "") + FL.fmt(ppl, 2)) + "</td>" +
       '<td class="ta-r num">' + (e.cost === null ? "—" : FL.fmt(e.cost, 0)) + "</td>" +
@@ -504,11 +510,12 @@ function renderYearBanner(){
   if(!show) return;
   var st = FL.analyze.yearStats(years[0]);
   if(!st || st.empty){ host.hidden = true; return; }
-  var volText = (st.energy > 0 && !st.litres)
-    ? FL.fmt(st.energy, 1) + " кВт·ч"
-    : FL.fmt(st.litres, 1) + " л";
+  /* 2.2.1: у гибрида литры и кВт·ч — оба значения, а не только литры. */
+  var bits = [];
+  if(st.litres > 0) bits.push(FL.fmt(st.litres, 1) + " л");
+  if(st.energy > 0) bits.push(FL.fmt(st.energy, 1) + " кВт·ч");
   FL.el("yearBannerText").textContent = "Мой год на дороге: " + st.fills + " " +
-    FL.plural(st.fills, "заправка", "заправки", "заправок") + " · " + volText;
+    FL.plural(st.fills, "заправка", "заправки", "заправок") + " · " + bits.join(" + ");
 }
 
 function renderByStyle(){

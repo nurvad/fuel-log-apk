@@ -81,10 +81,10 @@ function buildReportHtml(period){
   var inR = function(d){ var t = new Date(d).getTime(); return t >= r.from.getTime() && t < r.to.getTime(); };
   var list = FL.store.activeList().filter(function(e){ return inR(e.date); }).sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); });
   var ex = FL.store.activeExpenses().filter(function(x){ return inR(x.date); }).sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); });
-  var fuelCost = 0, litres = 0, energy = 0, odoMin = null, odoMax = null;
+  var fuelCost = 0, litres = 0, energy = 0, costed = 0, odoMin = null, odoMax = null;
   list.forEach(function(e){
     var v2 = e.vol2 || 0;
-    if(e.cost !== null) fuelCost += e.cost;
+    if(e.cost !== null){ fuelCost += e.cost; costed++; }
     /* Литры и кВт·ч — раздельно: сумма разных единиц не «залито». */
     if(FL.isEnergy(e.fuel)) energy += e.vol; else litres += e.vol;
     if(v2 > 0){ if(FL.isEnergy(e.fuel2)) energy += v2; else litres += v2; }
@@ -116,6 +116,8 @@ function buildReportHtml(period){
   var dist = (odoMin !== null && odoMax !== null && FL.analyze.totalDistance)
     ? FL.analyze.totalDistance(list) : null;
   var total = fuelCost + other;
+  /* 2.2.1: суммы указаны не у всех заправок — ₽/км неполная, помечаем «≈». */
+  var costPartial = costed < list.length;
   /* ₽/км — как на дашборде: только топливо на весь пробег (расходы в отчёте
      показаны отдельной строкой). */
   var perKm = (dist && dist > 0 && fuelCost > 0) ? fuelCost / dist : null;
@@ -157,7 +159,7 @@ function buildReportHtml(period){
         ? consumption.map(function(c){ return FL.fmt(c.avg, 2) + " " + FL.fuelPer100(c.label); }).join("<br>")
         : "—") + "</b><small>по полным отрезкам" +
       (consumption.length > 1 ? " · каждый вид отдельно" : "") + "</small></div>" +
-    "<div class=\"kpi\">₽/км<b>" + (perKm === null ? "—" : FL.fmt(perKm, 2)) + "</b><small>топливо на весь пробег</small></div>" +
+    "<div class=\"kpi\">₽/км<b>" + (costPartial ? "≈" : "") + (perKm === null ? "—" : FL.fmt(perKm, 2)) + "</b><small>топливо на весь пробег</small></div>" +
     "</div>" +
     "<div class=\"muted\" style=\"margin-top:8px\">Расход — по отрезкам «полный бак → полный бак», у каждого вида своя единица. Пробег, объём, траты и цена единицы — по всем заправкам периода." +
     (FL.vehicle && FL.vehicle.fuel2 ? " Второе топливо (" + FL.esc(FL.vehicle.fuel2) + ") учитывается отдельно." : "") + "</div>" +

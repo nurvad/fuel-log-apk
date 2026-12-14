@@ -58,4 +58,17 @@ var e2 = FL.store.normalizeEntry({vol: 40, fuel: "АИ-95", vol2: 30, fuel2: "К
 assert.equal(e2.fuel2, "КВт·ч");
 assert.equal(e2.vol2, 30);
 
+/* U-7: предзаполнение АЗС — последняя непустая, не демо */
+FL.store.activeList = function(){
+  return [
+    {date: "2026-05-01T09:00", station: "Лукойл",   demo: false, odo: 1000},
+    {date: "2026-05-15T09:00", station: "Татнефть", demo: false, odo: 1700},
+    {date: "2026-05-10T09:00", station: "",         demo: false, odo: 1500},
+    {date: "2026-05-20T09:00", station: "Газпром",  demo: true,  odo: 2000}
+  ];
+};
+assert.equal(FL.store.lastStation(), "Татнефть");
+FL.store.activeList = function(){ return [{date: "2026-05-01T09:00", station: "", demo: false}]; };
+assert.equal(FL.store.lastStation(), "");
+
 console.log("units tests: OK");
