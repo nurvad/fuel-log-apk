@@ -186,7 +186,8 @@ function gaugeArcPath(r){
 function gaugeAria(primary, secondary){
   var v1 = gaugeVal(primary), v2 = gaugeVal(secondary);
   if(v1 === null) return "Расход ещё не рассчитан";
-  var t = "Средний расход " + (gaugeLabel(primary) || "первого топлива") + " " + FL.fmt(v1, 1) + " литра на 100 километров";
+  var word = FL.isEnergy(gaugeLabel(primary)) ? "киловатт-часа" : "литра";
+  var t = "Средний расход " + (gaugeLabel(primary) || "первого топлива") + " " + FL.fmt(v1, 1) + " " + word + " на 100 километров";
   if(v2 !== null) t += ", " + (gaugeLabel(secondary) || "второго топлива") + " " + FL.fmt(v2, 1);
   return t;
 }

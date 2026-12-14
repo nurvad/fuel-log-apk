@@ -146,11 +146,20 @@ function readLegacy(){
 function defaultVehicle(){
   return {id:FL.DEFAULT_VEHICLE_ID, name:"Мой автомобиль", model:"", tank:FL.SYSTEM.DEFAULT_TANK_L, extra:FL.SYSTEM.DEFAULT_EXTRA_L, tank2:0, fuel:"АИ-95", fuel2:"", ratio:1};
 }
-/* Метка топлива из файла/формы: только известные значения, старые алиасы — по таблице. */
+/* Метка топлива из файла/формы: только известные значения, старые алиасы — по
+   таблице. Регистр не важен: CSV «газ» и голос «кВтч» раньше молча
+   превращались в «АИ-95», потому что метка искалась по точному совпадению. */
 function normalizeFuel(v){
   if(typeof v !== "string") return "";
-  if(FL.FUEL_COLORS[v]) return v;
-  if(FL.FUEL_ALIASES[v]) return FL.FUEL_ALIASES[v];
+  var s = v.trim();
+  if(!s) return "";
+  if(FL.FUEL_COLORS[s]) return s;
+  if(FL.FUEL_ALIASES[s]) return FL.FUEL_ALIASES[s];
+  var low = s.toLowerCase();
+  for(var i = 0; i < FL.FUELS.length; i++){
+    if(FL.FUELS[i].label.toLowerCase() === low) return FL.FUELS[i].label;
+  }
+  if(FL.FUEL_ALIASES[low]) return FL.FUEL_ALIASES[low];
   return "";
 }
 function normalizeRatio(v){
@@ -224,6 +233,18 @@ function purgeVehicle(id){
 function sanitizePhoto(p){
   return typeof p === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(p) ? p : "";
 }
+/* АЗС — свободный текст. Обрезаем, схлопываем пробелы, снимаем кавычки.
+   Регистр НЕ меняем: в записи остаётся то, что ввёл пользователь, а для
+   сравнения станций есть stationKey (верхний регистр, Ё→Е). */
+function normalizeStation(v){
+  if(typeof v !== "string") return "";
+  var s = v.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
+  s = s.replace(/^["'«»„“”]+|["'«»„“”]+$/g, "").trim();
+  return s.slice(0, 40);
+}
+function stationKey(v){
+  return normalizeStation(v).toUpperCase().replace(/Ё/g, "Е");
+}
 function normalizeEntry(e){
   if(!e || typeof e !== "object") return null;
   var vol = FL.num(e.vol);
@@ -238,6 +259,7 @@ function normalizeEntry(e){
     full: !!e.full,
     cost: FL.num(e.cost),
     photo: sanitizePhoto(e.photo),
+    station: normalizeStation(e.station),
     vol2: 0,
     fuel2: ""
   };
@@ -486,6 +508,8 @@ FL.store = {
   defaultVehicle: defaultVehicle,
   normalizeEntry: normalizeEntry,
   normalizeFuel: normalizeFuel,
+  normalizeStation: normalizeStation,
+  stationKey: stationKey,
   normalizeRatio: normalizeRatio,
   normalizeVehicle: normalizeVehicle,
   normalizeVehicles: normalizeVehicles,

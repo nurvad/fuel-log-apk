@@ -15,6 +15,8 @@ global.FL = {
   fmt: function(v, d){ return d ? Number(v).toFixed(d) : String(Math.round(v)); },
   plural: function(){ return ""; },
   vehicle: {ratio: 1},
+  isEnergy: function(l){ return l === "КВт·ч"; },
+  fuelUnit: function(l){ return l === "КВт·ч" ? "кВт·ч" : "л"; },
   SYSTEM: {DEFAULT_TANK_L: 60, MS_PER_DAY: 86400000},
   ANOMALY: {marginPct: 25, minL100: 0},
   store: {
@@ -109,5 +111,17 @@ entries = [
 ];
 expenses = [];
 assert.deepEqual(A.yearsWithData(), ["2026", "2025"]);
+
+/* Y-8: электромобиль — литров нет, объём года в кВт·ч */
+entries = [
+  e(50, 1000, true, {date: "2026-01-01", fuel: "КВт·ч"}),
+  e(45, 1600, true, {date: "2026-02-01", fuel: "КВт·ч"})
+];
+expenses = [];
+var s8 = A.yearStats(2026);
+assert.equal(s8.energy, 95);
+assert.equal(s8.litres, 0);
+assert.equal(s8.avgUnit, "кВт·ч");
+assert.equal(s8.avgLabel, "КВт·ч");
 
 console.log("year tests: OK");

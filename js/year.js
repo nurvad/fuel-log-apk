@@ -13,6 +13,12 @@ function yearReduceMotion(){
 }
 function yearNf(v, d){ return FL.fmt(v, d || 0); }
 function yearCap(s){ return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+/* Объём года и его подпись: у электромобиля литров нет, есть кВт·ч. */
+function yearVolume(st){
+  if(st.energy > 0 && !st.litres) return {v: st.energy, label: "кВт·ч"};
+  return {v: st.litres, label: "литров"};
+}
+function yearUnitOf(st, label){ return FL.fuelUnit(label || st.avgLabel || ""); }
 
 function openYear(year){
   var years = FL.analyze.yearsWithData();
@@ -56,6 +62,10 @@ function renderYear(year){
   FL.el("yearDist").textContent = yearNf(st.dist || 0);
   FL.el("yearDistSub").textContent = st.fills + " " +
     FL.plural(st.fills, "заправка", "заправки", "заправок");
+  var volYear = yearVolume(st);
+  if(FL.el("yearLitresLabel")) FL.el("yearLitresLabel").textContent = volYear.label;
+  if(FL.el("yearAvgUnit")) FL.el("yearAvgUnit").textContent = FL.fuelPer100(st.avgLabel || "");
+  if(FL.el("yearBestUnit")) FL.el("yearBestUnit").textContent = FL.fuelUnit((st.best && st.best.fuel) || st.avgLabel || "") + "/100";
   FL.el("yearAvg").textContent = st.avg === null ? "—" : yearNf(st.avg, 2);
   FL.el("yearCheck").textContent = st.check === null ? "—" : yearNf(st.check);
   FL.el("yearMonth").textContent = st.month === null ? "—" : yearCap(YEAR_MONTHS[st.month]);
@@ -79,14 +89,14 @@ function finishFigures(){
   var st = yearState.stats;
   if(!st || st.empty) return;
   FL.el("yearFills").textContent = yearNf(st.fills);
-  FL.el("yearLitres").textContent = yearNf(st.litres, 1);
+  FL.el("yearLitres").textContent = yearNf(yearVolume(st).v, 1);
   FL.el("yearMoney").textContent = yearNf(st.fuelCost);
 }
 
 function animateFigures(st){
   var targets = [
     {el: FL.el("yearFills"), to: st.fills, d: 0},
-    {el: FL.el("yearLitres"), to: st.litres, d: 1},
+    {el: FL.el("yearLitres"), to: yearVolume(st).v, d: 1},
     {el: FL.el("yearMoney"), to: st.fuelCost, d: 0}
   ];
   if(yearState.countRaf){ cancelAnimationFrame(yearState.countRaf); yearState.countRaf = 0; }
@@ -205,15 +215,19 @@ function drawYearCard(st){
   c.font = "600 30px system-ui, sans-serif";
   c.fillText(String(st.year) + " · ГОД НА ДОРОГЕ", W / 2, 210);
 
+  var volCard = yearVolume(st);
+  var volLabel = volCard.label === "кВт·ч" ? "КВТ·Ч" : "ЛИТРОВ";
+  var avgUnit = FL.fuelPer100(st.avgLabel || "");
+  var bestUnit = FL.fuelUnit((st.best && st.best.fuel) || st.avgLabel || "") + "/100";
   c.fillStyle = "#ffffff";
   c.font = "600 88px system-ui, sans-serif";
   c.fillText(yearNf(st.fills), W * 0.22, 470);
-  c.fillText(yearNf(st.litres, 1), W * 0.5, 470);
+  c.fillText(yearNf(volCard.v, 1), W * 0.5, 470);
   c.fillText(yearNf(st.fuelCost) + " ₽", W * 0.8, 470);
 
   c.fillStyle = "#9fb3a5"; c.font = "500 26px system-ui, sans-serif";
   c.fillText("ЗАПРАВОК", W * 0.22, 520);
-  c.fillText("ЛИТРОВ", W * 0.5, 520);
+  c.fillText(volLabel, W * 0.5, 520);
   c.fillText("ПОТРАЧЕНО", W * 0.8, 520);
 
   c.strokeStyle = "rgba(246,215,138,.35)"; c.setLineDash([10, 12]);
@@ -229,11 +243,11 @@ function drawYearCard(st){
   c.strokeRect(60, 1080, W - 120, 560);
   var rows = [
     ["Пробег", yearNf(st.dist || 0) + " км"],
-    ["Средний расход", (st.avg === null ? "—" : yearNf(st.avg, 2)) + " л/100 км"],
+    ["Средний расход", (st.avg === null ? "—" : yearNf(st.avg, 2)) + " " + avgUnit],
     ["Средний чек", (st.check === null ? "—" : yearNf(st.check)) + " ₽"],
     ["Самый дорогой месяц", (st.month === null || !YEAR_MONTHS[st.month])
       ? "—" : yearCap(YEAR_MONTHS[st.month]) + " · " + yearNf(st.monthSum) + " ₽"],
-    ["Лучший отрезок", st.best ? yearNf(st.best.l100, 2) + " л/100" : "—"],
+    ["Лучший отрезок", st.best ? yearNf(st.best.l100, 2) + " " + bestUnit : "—"],
     ["Цена километра", (st.perKm === null ? "—" : yearNf(st.perKm, 2)) + " ₽/км"]
   ];
   rows.forEach(function(r, i){

@@ -119,7 +119,7 @@ function fuelVolumes(text){
   }
   if(fuels.length < 2) return [];
 
-  var vols = [], re = /(\d+(?:[.,]\d+)?)\s*(?:литр[а-я]*|л)(?![а-я])/g, vm;
+  var vols = [], re = /(\d+(?:[.,]\d+)?)\s*(?:литр[а-я]*|л|квт[\s·.\-]*ч|kwh)(?![а-я])/g, vm;
   while((vm = re.exec(text))){
     vols.push({vol: parseFloat(vm[1].replace(",", ".")), start: vm.index, end: vm.index + vm[0].length});
   }
@@ -190,8 +190,9 @@ function parseFill(raw){
     var after = text.slice(m.index + m[0].length, m.index + m[0].length + FL.PARSE_LIMITS.NUM_CONTEXT).replace(/^\s+/, "");
     var before = text.slice(Math.max(0, m.index - FL.PARSE_LIMITS.NUM_CONTEXT), m.index);
     var role = null;
-    if(/^за\s+литр|^₽\s*\/\s*л|^р\s*\/\s*л|^\/\s*л/.test(after)) role = "ppl";
+    if(/^за\s+литр|^за\s+квт|^₽\s*\/\s*л|^₽\s*\/\s*квт|^р\s*\/\s*л|^\/\s*л/.test(after)) role = "ppl";
     else if(/^(л|литр|литра|литров|л\.)(?![а-я])/.test(after) && val <= FL.PARSE_LIMITS.VOL_MAX_STATED) role = "vol";
+    else if(/^(квт[\s·.\-]*ч|kwh|киловатт)(?![а-я])/.test(after) && val <= FL.PARSE_LIMITS.VOL_MAX_STATED) role = "vol";
     else if(/^(р|руб|руб\.|рублей|рубля|₽)(?![а-я])/.test(after)) role = "money";
     else if(/^(км|km)(?![а-я])/.test(after)) role = "odo";
     else if(/(пробег|одометр|спидометр|показани[ея]|общий|пробегу)\s*[:\-]?\s*$/.test(before)) role = "odo";

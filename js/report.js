@@ -81,11 +81,13 @@ function buildReportHtml(period){
   var inR = function(d){ var t = new Date(d).getTime(); return t >= r.from.getTime() && t < r.to.getTime(); };
   var list = FL.store.activeList().filter(function(e){ return inR(e.date); }).sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); });
   var ex = FL.store.activeExpenses().filter(function(x){ return inR(x.date); }).sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); });
-  var fuelCost = 0, vol = 0, costVol = 0, odoMin = null, odoMax = null;
+  var fuelCost = 0, litres = 0, energy = 0, odoMin = null, odoMax = null;
   list.forEach(function(e){
     var v2 = e.vol2 || 0;
-    if(e.cost !== null){ fuelCost += e.cost; costVol += e.vol + v2; }
-    vol += e.vol + v2;
+    if(e.cost !== null) fuelCost += e.cost;
+    /* Литры и кВт·ч — раздельно: сумма разных единиц не «залито». */
+    if(FL.isEnergy(e.fuel)) energy += e.vol; else litres += e.vol;
+    if(v2 > 0){ if(FL.isEnergy(e.fuel2)) energy += v2; else litres += v2; }
     if(e.odo !== null){
       if(odoMin === null || e.odo < odoMin) odoMin = e.odo;
       if(odoMax === null || e.odo > odoMax) odoMax = e.odo;
@@ -93,10 +95,8 @@ function buildReportHtml(period){
   });
   var other = 0;
   ex.forEach(function(x){ other += x.amount; });
-  var dist = (odoMin !== null && odoMax !== null) ? odoMax - odoMin : null;
-  var total = fuelCost + other;
-  /* Расход в отчёте — по доминантному виду топлива: при двух видах общий отрезок
-     «полный–полный» смешивает бензин и газ и даёт неверное число (2.0.23). */
+  /* Расход в отчёте — по каждому виду отдельно: цепочки не смешиваются
+     (2.0.23), а кВт·ч/100 нельзя складывать с л/100. */
   var byLabel = {}, mainLabel = null, mainVol = -1;
   list.forEach(function(e){ (byLabel[e.fuel] = byLabel[e.fuel] || []).push(e); });
   Object.keys(byLabel).forEach(function(k){
@@ -104,22 +104,31 @@ function buildReportHtml(period){
     byLabel[k].forEach(function(e){ s += e.vol; });
     if(s > mainVol){ mainVol = s; mainLabel = k; }
   });
-  var seg = FL.analyze.summarizeSegments ? FL.analyze.summarizeSegments(FL.analyze.segments(byLabel[mainLabel] || list)) : {l100: null};
-  var avgL100 = seg.l100;
-  var pmCost = 0, pmVol = 0;
-  (byLabel[mainLabel] || []).forEach(function(e){
-    if(e.cost !== null && !(e.vol2 > 0)){ pmCost += e.cost; pmVol += e.vol; }
+  var consumption = Object.keys(byLabel).map(function(k){
+    var f = FL.analyze.fuelConsumption ? FL.analyze.fuelConsumption(k, byLabel[k]) : null;
+    return {label: k, avg: f ? f.avg : null};
+  }).filter(function(x){ return x.avg !== null; });
+  consumption.sort(function(a, b){
+    return (b.label === mainLabel ? 1 : 0) - (a.label === mainLabel ? 1 : 0);
   });
-  var pplMain = pmVol > 0 ? pmCost / pmVol : (costVol > 0 ? fuelCost / costVol : null);
-  var perKm = (avgL100 !== null && pplMain !== null) ? avgL100 / 100 * pplMain : null;
+  /* Пробег — суммой приростов, как на дашборде: odoMax − odoMin после замены
+     приборки давал в PDF другое число, чем на экране. */
+  var dist = (odoMin !== null && odoMax !== null && FL.analyze.totalDistance)
+    ? FL.analyze.totalDistance(list) : null;
+  var total = fuelCost + other;
+  /* ₽/км — как на дашборде: только топливо на весь пробег (расходы в отчёте
+     показаны отдельной строкой). */
+  var perKm = (dist && dist > 0 && fuelCost > 0) ? fuelCost / dist : null;
   var periodLabel = period === "month" ? r.from.toLocaleDateString("ru-RU", {month: "long", year: "numeric"})
                   : period === "year" ? String(r.from.getFullYear())
                   : "всё время";
   var rows = list.map(function(e){
-    var litres = e.vol + (e.vol2 || 0);
-    var ppl = e.cost !== null && litres > 0 ? e.cost / litres : null;
+    var volume = e.vol + (e.vol2 || 0);
+    var ppl = e.cost !== null && volume > 0 ? e.cost / volume : null;
+    var volCell = FL.fmt(e.vol, 1) + " " + FL.esc(FL.fuelUnit(e.fuel)) +
+      (e.vol2 > 0 ? " + " + FL.fmt(e.vol2, 1) + " " + FL.esc(FL.fuelUnit(e.fuel2)) : "");
     var fuel = FL.esc(e.fuel) + (e.vol2 > 0 ? " + " + FL.esc(e.fuel2) : "");
-    return "<tr><td>" + FL.dateFull(e.date) + "</td><td>" + (e.odo === null ? "—" : FL.fmt(e.odo)) + "</td><td>" + FL.fmt(litres, 1) + "</td><td>" + fuel + "</td><td>" + (e.full ? "полный" : "неполный") + "</td><td>" + (ppl === null ? "—" : (e.vol2 > 0 ? "≈" : "") + FL.fmt(ppl, 2)) + "</td><td>" + (e.cost === null ? "—" : FL.fmt(e.cost, 0)) + "</td></tr>";
+    return "<tr><td>" + FL.dateFull(e.date) + "</td><td>" + (e.odo === null ? "—" : FL.fmt(e.odo)) + "</td><td>" + volCell + "</td><td>" + fuel + "</td><td>" + (e.station ? FL.esc(e.station) : "—") + "</td><td>" + (e.full ? "полный" : "неполный") + "</td><td>" + (ppl === null ? "—" : (e.vol2 > 0 ? "≈" : "") + FL.fmt(ppl, 2)) + "</td><td>" + (e.cost === null ? "—" : FL.fmt(e.cost, 0)) + "</td></tr>";
   }).join("");
   var expRows = ex.map(function(x){
     return "<tr><td>" + FL.dateFull(x.date) + "</td><td>" + FL.esc(FL.store.expenseLabel(x.category)) + "</td><td>" + FL.esc(x.note || "") + "</td><td>" + FL.fmt(x.amount, 0) + "</td></tr>";
@@ -138,18 +147,22 @@ function buildReportHtml(period){
     "<div class=\"kpis\">" +
     "<div class=\"kpi\">Пробег<b>" + (dist === null ? "—" : FL.fmt(dist) + " км") + "</b><small>по всем заправкам</small></div>" +
     "<div class=\"kpi\">Заправок<b>" + list.length + "</b><small>за период</small></div>" +
-    "<div class=\"kpi\">Залито<b>" + FL.fmt(vol, 1) + " л</b><small>по всем заправкам</small></div>" +
+    "<div class=\"kpi\">Залито<b>" + (energy > 0 && !litres ? FL.fmt(energy, 1) + " кВт·ч"
+      : FL.fmt(litres, 1) + " л" + (energy > 0 ? " + " + FL.fmt(energy, 1) + " кВт·ч" : "")) +
+      "</b><small>по всем заправкам</small></div>" +
     "<div class=\"kpi\">Топливо<b>" + FL.fmt(fuelCost, 0) + " ₽</b><small>по всем заправкам</small></div>" +
     "<div class=\"kpi\">Прочие расходы<b>" + FL.fmt(other, 0) + " ₽</b></div>" +
     "<div class=\"kpi\">Всего<b>" + FL.fmt(total, 0) + " ₽</b></div>" +
-    "<div class=\"kpi\">Расход<b>" + (avgL100 === null ? "—" : FL.fmt(avgL100, 2) + " л/100") + "</b><small>по полным отрезкам" +
-      (mainLabel && Object.keys(byLabel).length > 1 ? " · " + FL.esc(mainLabel) : "") + "</small></div>" +
-    "<div class=\"kpi\">₽/км<b>" + (perKm === null ? "—" : FL.fmt(perKm, 2)) + "</b><small>по полным отрезкам</small></div>" +
+    "<div class=\"kpi\">Расход<b>" + (consumption.length
+        ? consumption.map(function(c){ return FL.fmt(c.avg, 2) + " " + FL.fuelPer100(c.label); }).join("<br>")
+        : "—") + "</b><small>по полным отрезкам" +
+      (consumption.length > 1 ? " · каждый вид отдельно" : "") + "</small></div>" +
+    "<div class=\"kpi\">₽/км<b>" + (perKm === null ? "—" : FL.fmt(perKm, 2)) + "</b><small>топливо на весь пробег</small></div>" +
     "</div>" +
-    "<div class=\"muted\" style=\"margin-top:8px\">Расход и ₽/км — по отрезкам «полный бак → полный бак». Пробег, литры, траты и цена литра — по всем заправкам периода." +
+    "<div class=\"muted\" style=\"margin-top:8px\">Расход — по отрезкам «полный бак → полный бак», у каждого вида своя единица. Пробег, объём, траты и цена единицы — по всем заправкам периода." +
     (FL.vehicle && FL.vehicle.fuel2 ? " Второе топливо (" + FL.esc(FL.vehicle.fuel2) + ") учитывается отдельно." : "") + "</div>" +
     "<h2>Заправки</h2>" +
-    (list.length ? "<table><thead><tr><th>Дата</th><th>Пробег</th><th>Литры</th><th>Топливо</th><th>Бак</th><th>₽/л</th><th>Сумма</th></tr></thead><tbody>" + rows + "</tbody></table>" : "<div class=\"muted\">Нет заправок за период.</div>") +
+    (list.length ? "<table><thead><tr><th>Дата</th><th>Пробег</th><th>Объём</th><th>Топливо</th><th>АЗС</th><th>Бак</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>" + rows + "</tbody></table>" : "<div class=\"muted\">Нет заправок за период.</div>") +
     "<h2>Прочие расходы</h2>" +
     (ex.length ? "<table><thead><tr><th>Дата</th><th>Категория</th><th>Заметка</th><th>Сумма</th></tr></thead><tbody>" + expRows + "</tbody></table>" : "<div class=\"muted\">Нет расходов за период.</div>") +
     "</body></html>";

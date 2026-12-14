@@ -83,7 +83,7 @@
           <div class="eyebrow" id="heroLabel">Средний расход</div>
           <div class="hero-value">
             <span class="big num" id="kpiConsumption">—</span>
-            <span class="unit">л / 100 км</span>
+            <span class="unit" id="kpiConsumptionUnit">л / 100 км</span>
           </div>
           <div class="hero-meta">
             <span class="pill" id="consumptionDelta">нет данных</span>
@@ -121,7 +121,7 @@
         </div>
         <div class="panel kpi">
           <span class="kpi-label">Залито</span>
-          <span class="kpi-value num"><span id="kpiVolume">—</span><span class="u">л</span></span>
+          <span class="kpi-value num"><span id="kpiVolume">—</span><span class="u" id="kpiVolumeUnit">л</span></span>
           <span class="kpi-sub" id="kpiFills">0 заправок</span>
         </div>
         <div class="panel kpi">
@@ -188,10 +188,11 @@
                 <th scope="col">Дата</th>
                 <th scope="col" class="ta-r">Пробег</th>
                 <th scope="col" class="ta-r">Δ км</th>
-                <th scope="col" class="ta-r">Литры</th>
+                <th scope="col" class="ta-r">Объём</th>
                 <th scope="col">Топливо</th>
+                <th scope="col">АЗС</th>
                 <th scope="col">Бак</th>
-                <th scope="col" class="ta-r">₽/л</th>
+                <th scope="col" class="ta-r">Цена</th>
                 <th scope="col" class="ta-r">Сумма</th>
                 <th scope="col" class="ta-r">Расход</th>
                 <th scope="col" aria-label="Действия"></th>
@@ -202,7 +203,7 @@
         </div>
         <div class="empty-state" id="emptyState" hidden>
           <b>Записей пока нет</b>
-          Нажмите «+» в правом нижнем углу и введите пробег, литры, топливо и цену.
+          Нажмите «+» в правом нижнем углу и введите пробег, объём, топливо и цену.
         </div>
       </section>
       </div>
@@ -299,7 +300,7 @@
       <button class="ghost wide" type="button" id="btnBackupNow">Сохранить копию сейчас</button>
       <button class="ghost wide" type="button" id="btnImport">Импорт JSON</button>
       <button class="ghost wide" type="button" id="btnImportCsv">Импорт CSV</button>
-      <p class="set-note">CSV: <b>дата; пробег; литры; топливо; полный бак; сумма</b> — разделитель «;», «,» или табуляция. Шапка необязательна.</p>
+      <p class="set-note">CSV: <b>дата; пробег; объём; топливо; полный бак; сумма; АЗС</b> — разделитель «;», «,» или табуляция. Шапка необязательна.</p>
       <button class="ghost wide" type="button" id="btnShowLog">Лог телефона<span class="log-meta" id="logMeta"></span></button>
       <input type="file" id="fileImport" accept=".json,application/json,.txt,text/plain" aria-label="Файл резервной копии для импорта" hidden>
       <input type="file" id="fileImportCsv" accept=".csv,.txt,text/csv,text/plain" aria-label="CSV-файл заправок для импорта" hidden>
@@ -330,26 +331,29 @@
     <label>Дата<input type="date" name="date" required></label>
     <div class="two">
       <label>Пробег, км<input type="number" name="odo" step="1" min="0" inputmode="numeric"></label>
-      <label>Литры<input type="number" name="vol" step="0.01" min="0.1" required></label>
+      <label>Объём<input type="number" name="vol" step="0.01" min="0.1" required></label>
     </div>
     <div class="two">
       <label>Топливо
         <select name="fuel">
           <option>АИ-92</option><option>АИ-95</option><option>АИ-G95</option>
           <option>АИ-98</option><option>АИ-G100</option><option>ДТ</option><option>Газ</option>
+          <option>КВт·ч</option>
         </select>
       </label>
       <label>Сумма, ₽<input type="number" name="cost" step="0.01" min="0"></label>
     </div>
+    <label>АЗС<input type="text" name="station" maxlength="40" placeholder="Лукойл, М-4"></label>
     <div class="two">
       <label>Второе топливо
         <select name="fuel2">
           <option value="">Нет</option>
           <option>АИ-92</option><option>АИ-95</option><option>АИ-G95</option>
           <option>АИ-98</option><option>АИ-G100</option><option>ДТ</option><option>Газ</option>
+          <option>КВт·ч</option>
         </select>
       </label>
-      <label>Литры второго<input type="number" name="vol2" step="0.01" min="0"></label>
+      <label>Объём второго<input type="number" name="vol2" step="0.01" min="0"></label>
     </div>
     <label class="check"><input type="checkbox" name="full"> Полный бак</label>
     <div class="dialog-actions">
@@ -369,6 +373,7 @@
         <select name="fuel">
           <option>АИ-92</option><option>АИ-95</option><option>АИ-G95</option>
           <option>АИ-98</option><option>АИ-G100</option><option>ДТ</option><option>Газ</option>
+          <option>КВт·ч</option>
         </select>
       </label>
       <label>Второе топливо
@@ -376,15 +381,16 @@
           <option value="">Нет</option>
           <option>АИ-92</option><option>АИ-95</option><option>АИ-G95</option>
           <option>АИ-98</option><option>АИ-G100</option><option>ДТ</option><option>Газ</option>
+          <option>КВт·ч</option>
         </select>
       </label>
     </div>
     <div class="two">
-      <label>Бак по паспорту, л<input type="number" name="tank" min="10" max="300" step="0.5"></label>
+      <label><span id="tankLabel">Бак по паспорту, л</span><input type="number" name="tank" min="0" max="300" step="0.5"></label>
       <label>После отсечки, л<input type="number" name="extra" min="0" max="60" step="0.5"></label>
     </div>
-    <label>Бак второго топлива, л<input type="number" name="tank2" min="0" max="300" step="0.5" value="0"></label>
-    <label>Коэффициент: 1 л второго = K л основного
+    <label><span id="tank2Label">Ёмкость второго топлива, л</span><input type="number" name="tank2" min="0" max="300" step="0.5" value="0"></label>
+    <label id="ratioRow">Коэффициент: 1 л второго = K л основного
       <input type="number" name="ratio" inputmode="decimal" min="0.3" max="3" step="0.05" value="1">
     </label>
     <p class="dialog-note" id="vehicleNote">Основное топливо: до 68 л под пробку.</p>
@@ -565,7 +571,7 @@
       </div>
       <div class="ny-figures">
         <div class="ny-fig"><b id="yearFills">0</b><span>заправок</span></div>
-        <div class="ny-fig"><b id="yearLitres">0</b><span>литров</span></div>
+        <div class="ny-fig"><b id="yearLitres">0</b><span id="yearLitresLabel">литров</span></div>
         <div class="ny-fig"><b><span id="yearMoney">0</span><span class="unit">₽</span></b><span>потрачено</span></div>
       </div>
       <div class="ny-wish">
@@ -580,7 +586,7 @@
         <div class="v"><span id="yearDist">—</span> <small>км</small></div>
         <div class="d" id="yearDistSub">по заправкам</div></div>
       <div class="year-tile"><div class="k">Средний расход</div>
-        <div class="v"><span id="yearAvg">—</span> <small>л/100 км</small></div>
+        <div class="v"><span id="yearAvg">—</span> <small id="yearAvgUnit">л/100 км</small></div>
         <div class="d" id="yearAvgSub">по полным бакам</div></div>
       <div class="year-tile"><div class="k">Средний чек</div>
         <div class="v"><span id="yearCheck">—</span> <small>₽</small></div>
@@ -589,7 +595,7 @@
         <div class="v" id="yearMonth">—</div>
         <div class="d" id="yearMonthSub">—</div></div>
       <div class="year-tile"><div class="k">Лучший отрезок</div>
-        <div class="v"><span id="yearBest">—</span> <small>л/100</small></div>
+        <div class="v"><span id="yearBest">—</span> <small id="yearBestUnit">л/100</small></div>
         <div class="d" id="yearBestSub">—</div></div>
       <div class="year-tile"><div class="k">Цена километра</div>
         <div class="v"><span id="yearPerKm">—</span> <small>₽/км</small></div>

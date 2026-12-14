@@ -9,15 +9,15 @@ function emptyJournal(a){
   var active = (a && a.rows) ? a.rows.length : 0;
   var others = Math.max(0, total - active);
   if(!total){
-    return {title: "Журнал пуст — добавьте первую заправку", text: "Нажмите «+» в правом нижнем углу и введите пробег, литры, топливо и цену."};
+    return {title: "Журнал пуст — добавьте первую заправку", text: "Нажмите «+» в правом нижнем углу и введите пробег, объём, топливо и цену."};
   }
   if(others > 0){
     return {title: "У этого автомобиля нет записей", text: "Всего " + total + " " + FL.plural(total, "запись", "записи", "записей") + " в других авто. Переключите автомобиль в «Гараже» или нажмите «+»."};
   }
-  return {title: "Записей пока нет", text: "Нажмите «+» в правом нижнем углу и введите пробег, литры, топливо и цену."};
+  return {title: "Записей пока нет", text: "Нажмите «+» в правом нижнем углу и введите пробег, объём, топливо и цену."};
 }
 function basisNote(){
-  var note = "Расход и ₽/км — по полным отрезкам; пробег, литры, траты и цена — по всем заправкам.";
+  var note = "Расход и ₽/км — по полным отрезкам; пробег, объём, траты и цена — по всем заправкам.";
   if(FL.vehicle && FL.vehicle.fuel2){
     note += " Второе топливо (" + FL.vehicle.fuel2 + ") учитывается отдельно.";
   }
@@ -40,11 +40,13 @@ function renderTank(a){
   var line2 = FL.el("tankLine2");
   if(!est){ line.hidden = true; if(line2) line2.hidden = true; return; }
   line.hidden = false;
+  var unit1 = FL.fuelUnit(est.fuel), unit2 = FL.fuelUnit(est.fuel2);
   var fuelMeta = [];
   if(est.fuel) fuelMeta.push(est.fuel);
   if(est.fuel2) fuelMeta.push(est.fuel2);
   var who = fuelMeta.length ? " (" + fuelMeta.join(" + ") + ")" : "";
-  FL.el("tankNow").innerHTML = "В баке ≈ <b>" + FL.fmt(est.level, 1) + " л</b>" + who;
+  FL.el("tankNow").innerHTML = FL.tankPlace(est.fuel) + " ≈ <b>" + FL.fmt(est.level, 1) +
+    " " + FL.esc(unit1) + "</b>" + who;
   if(est.range !== null && est.level > 1){
     FL.el("tankRange").textContent = "хватит на ~" + FL.fmt(Math.round(est.range / 10) * 10) + " км";
   }else{
@@ -52,13 +54,16 @@ function renderTank(a){
   }
   FL.el("tankFill").style.width = Math.max(1.5, Math.min(100, est.pct)).toFixed(1) + "%";
   FL.el("tankMark").style.left = Math.min(98, Math.max(2, FL.vehicle.tank / est.cap * 100)).toFixed(1) + "%";
-  var title = "Бак " + FL.fmt(FL.vehicle.tank, 0) + " л по паспорту, до " + FL.fmt(est.cap, 0) + " л под пробку.";
+  var title = FL.isEnergy(est.fuel)
+    ? FL.tankWord(est.fuel) + " " + FL.fmt(FL.vehicle.tank, 0) + " " + unit1 + "."
+    : "Бак " + FL.fmt(FL.vehicle.tank, 0) + " л по паспорту, до " + FL.fmt(est.cap, 0) + " л под пробку.";
   if(est.cap2 > 0 && line2){
     line2.hidden = false;
-    if(FL.el("tankNow2")) FL.el("tankNow2").innerHTML = (est.fuel2 || "Газ") + " ≈ <b>" + FL.fmt(est.level2, 1) + " л</b>";
+    if(FL.el("tankNow2")) FL.el("tankNow2").innerHTML = (est.fuel2 || "Второй бак") + " ≈ <b>" +
+      FL.fmt(est.level2, 1) + " " + FL.esc(unit2) + "</b>";
     if(FL.el("tankFill2")) FL.el("tankFill2").style.width = Math.max(1.5, Math.min(100, est.pct2)).toFixed(1) + "%";
     if(FL.el("tankMark2")) FL.el("tankMark2").style.left = Math.min(98, Math.max(2, (FL.num(FL.vehicle.tank2) || 0) / est.cap2 * 100)).toFixed(1) + "%";
-    title += " " + (est.fuel2 || "Газ") + " " + FL.fmt(FL.vehicle.tank2, 0) + " л.";
+    title += " " + (est.fuel2 || "Второй бак") + " " + FL.fmt(FL.vehicle.tank2, 0) + " " + unit2 + ".";
   }else if(line2){
     line2.hidden = true;
   }
@@ -66,17 +71,23 @@ function renderTank(a){
 }
 function renderKpis(a){
   FL.lastAnalyze = a;
-  var primary = a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
-  var secondary = a.byFuel && a.byFuel[1] ? a.byFuel[1] : null;
+  /* Главная цифра — вид из настроек авто (a.featured), если единицы разные;
+     иначе поведение 2.0.x: доминантный по объёму вид. */
+  var primary = a.featured || (a.byFuel && a.byFuel[0]) || null;
+  var secondary = a.secondary || null;
   var avg = primary && primary.avg !== null ? primary.avg : null;
   FL.el("kpiConsumption").textContent = avg === null ? "—" : FL.fmt(avg, 2);
+  var cu = FL.el("kpiConsumptionUnit");
+  if(cu) cu.textContent = primary ? FL.fuelPer100(primary.label) : "л / 100 км";
   var method;
   if(!primary || avg === null){
     method = "нужно минимум две заправки с пробегом";
-  }else if(a.byFuel.length <= 1){
+  }else if((a.byFuel || []).length <= 1){
     method = primary.method === "full" ? "по полным отрезкам" : "по всем отрезкам (нет двух полных баков)";
-  }else{
+  }else if(secondary){
     method = primary.label + " и " + secondary.label + " — по своим полным отрезкам";
+  }else{
+    method = primary.label + " — по своим полным отрезкам";
   }
   FL.el("methodNote").textContent = method;
 
@@ -99,9 +110,23 @@ function renderKpis(a){
     ? FL.fmt(a.odoMin) + " → " + FL.fmt(a.odoMax) + " км"
     : "укажите пробег в записи";
 
-  FL.el("kpiVolume").textContent = a.fills ? FL.fmt(a.totalLitres, 1) : "—";
+  /* «Залито»: литры и кВт·ч не складываются — показываем литры, а кВт·ч
+     уходят в подпись; у электромобиля наоборот. */
+  var volEl = FL.el("kpiVolume"), volU = FL.el("kpiVolumeUnit");
+  var bothUnits = a.totalEnergy > 0 && a.totalLitres > 0;
+  if(!a.fills){
+    volEl.textContent = "—";
+    if(volU) volU.textContent = "л";
+  }else if(a.totalEnergy > 0 && !a.totalLitres){
+    volEl.textContent = FL.fmt(a.totalEnergy, 1);
+    if(volU) volU.textContent = "кВт·ч";
+  }else{
+    volEl.textContent = FL.fmt(a.totalLitres, 1);
+    if(volU) volU.textContent = "л";
+  }
   var fillsText = a.fills ? a.fills + " " + FL.plural(a.fills, "заправка", "заправки", "заправок") : "пока пусто";
-  if(secondary) fillsText += " · " + secondary.label + " " + FL.fmt(secondary.totalVol, 1) + " л";
+  if(bothUnits) fillsText += " · " + FL.fmt(a.totalEnergy, 1) + " кВт·ч";
+  else if(secondary) fillsText += " · " + secondary.label + " " + FL.fmt(secondary.totalVol, 1) + " " + FL.fuelUnit(secondary.label);
   FL.el("kpiFills").textContent = fillsText;
 
   FL.el("kpiCost").textContent = a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—";
@@ -112,14 +137,15 @@ function renderKpis(a){
   FL.el("kpiPerKm").textContent = (a.costPartial ? "≈" : "") +
     (a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2));
   FL.el("kpiPerKm").title = a.costPartial ? "не у всех заправок указана сумма" : "";
-  /* Средняя цена — по каждому виду отдельно: одно «среднее» по бензину и газу
-     не имеет смысла (60,86 ₽/л — это смесь 78 и 54). */
+  /* Средняя цена — по каждому виду и со своей единицей: одно «среднее» по
+     бензину и кВт·ч не имеет смысла. */
   var priceBits = [];
   (a.byFuel || []).forEach(function(f){
-    priceBits.push(f.label + " " + (f.avgPrice === null ? "—" : FL.fmt(f.avgPrice, 2)));
+    priceBits.push(f.label + " " + (f.avgPrice === null ? "—" : FL.fmt(f.avgPrice, 2) + " " + FL.fuelPriceUnit(f.label)));
   });
+  var priceOwnerUnit = primary && FL.isEnergy(primary.label) ? "кВт·ч" : "литрам";
   FL.el("kpiPriceSub").textContent = !priceBits.length ? "—"
-    : (priceBits.length > 1 ? priceBits.join(" · ") : "по всем литрам · " + priceBits[0]) + " ₽/л";
+    : (priceBits.length > 1 ? priceBits.join(" · ") : "по всем " + priceOwnerUnit + " · " + priceBits[0]);
 
   var bn = FL.el("basisNote");
   if(bn) bn.textContent = basisNote();
@@ -128,7 +154,7 @@ function renderKpis(a){
   FL.charts.renderGauge(gaugeNeedle(primary), gaugeNeedle(secondary));
 }
 /* Чтение шкалы спидометра по каждому виду: цвет дуги и стрелки = цвет вида,
-   число рядом — его расход. Без этой строки второй вид на приборе не прочитать. */
+   число рядом — его расход, подпись — его единица. */
 function renderFuelLegend(a){
   var host = FL.el("fuelLegend");
   if(!host) return;
@@ -139,7 +165,7 @@ function renderFuelLegend(a){
     var color = (FL.FUEL_COLORS && FL.FUEL_COLORS[f.label]) || "#146c4a";
     return '<span class="fuel-chip"><i class="dot" style="background:' + color + '"></i>' +
       FL.esc(f.label) + ' <b>' + FL.fmt(f.avg, 2) + '</b>' +
-      '<span class="fuel-chip-u">л/100 км</span></span>';
+      '<span class="fuel-chip-u">' + FL.esc(FL.fuelPer100(f.label)) + '</span></span>';
   }).join("");
 }
 function gaugeNeedle(f){
@@ -165,8 +191,8 @@ function paintGaugeText(a, v1, p){
    цифры «Средний расход» и «Цена километра» досчитываются кадрами. */
 function animateGauge(){
   var a = FL.lastAnalyze;
-  var primary = a && a.byFuel && a.byFuel[0] ? a.byFuel[0] : null;
-  var secondary = a && a.byFuel && a.byFuel[1] ? a.byFuel[1] : null;
+  var primary = a && (a.featured || (a.byFuel && a.byFuel[0])) ? (a.featured || a.byFuel[0]) : null;
+  var secondary = a && a.secondary ? a.secondary : null;
   if(!a || !primary || primary.avg === null || !isFinite(primary.avg)) return;
   if(_gaugeAnim) _gaugeAnim();
   var now = function(){ return (window.performance && performance.now) ? performance.now() : Date.now(); };
@@ -197,22 +223,25 @@ FL.animateGauge = animateGauge;
 function renderMainChart(a){
   var host = FL.el("chartMain");
   var pts = [], foot = "";
+  var chartFuel = a.featured || (a.byFuel && a.byFuel[0]) || null;
+  var per100 = chartFuel ? FL.fuelPer100(chartFuel.label) : "л/100 км";
+  var priceUnit = chartFuel ? FL.fuelPriceUnit(chartFuel.label) : "₽/л";
   if(FL.chartMode === "consumption"){
     var src = a.ff.length ? a.ff : a.rows.filter(function(r){ return r.l100 !== null; });
     pts = src.map(function(s){
       var l100 = s.l100;
-      var litres = FL.fmt(s.vol, 1) + (s.vol2 ? " + " + FL.fmt(s.vol2, 1) : "") + " л";
+      var vol = FL.fmt(s.vol, 1) + (s.vol2 ? " + " + FL.fmt(s.vol2, 1) : "") + " " + FL.fuelUnit(chartFuel ? chartFuel.label : "");
       if(s.to){
         return {
           y: l100,
           label: FL.esc(s.label),
-          tip: FL.esc(s.label) + " · " + FL.fmt(l100, 2) + " л/100 км · " + FL.fmt(s.dist) + " км · " + litres
+          tip: FL.esc(s.label) + " · " + FL.fmt(l100, 2) + " " + per100 + " · " + FL.fmt(s.dist) + " км · " + vol
         };
       }
       return {
         y: l100,
         label: FL.dateShort(s.e.date),
-        tip: FL.dateShort(s.e.date) + " · " + FL.fmt(l100, 2) + " л/100 км · " + FL.fmt(s.dist) + " км"
+        tip: FL.dateShort(s.e.date) + " · " + FL.fmt(l100, 2) + " " + per100 + " · " + FL.fmt(s.dist) + " км"
       };
     });
     FL.charts.renderLine(host, pts, {
@@ -230,20 +259,27 @@ function renderMainChart(a){
   }else if(FL.chartMode === "price"){
     var dated = FL.store.activeList().sort(function(x, y){ return FL.timeOf(x) - FL.timeOf(y); });
     pts = dated.map(function(e){
-      var litres = e.vol + (e.vol2 || 0);
-      var ppl = (e.cost !== null && litres > 0) ? e.cost / litres : null;
+      var volume = e.vol + (e.vol2 || 0);
+      var ppl = (e.cost !== null && volume > 0) ? e.cost / volume : null;
+      /* Единица в подсказке — своя у каждой строки: у чека с двумя видами
+         цена за единицу не выводится, поэтому там «₽/ед.». */
+      var unit = e.vol2 ? "₽/ед." : FL.fuelPriceUnit(e.fuel);
       return ppl === null ? null : {
         y: ppl, label: FL.dateShort(e.date),
-        tip: FL.dateShort(e.date) + " · " + FL.fmt(ppl, 2) + " ₽/л · " + e.fuel + (e.vol2 ? " + " + e.fuel2 : "")
+        tip: FL.dateShort(e.date) + " · " + FL.fmt(ppl, 2) + " " + unit + " · " + e.fuel + (e.vol2 ? " + " + e.fuel2 : "")
       };
     }).filter(Boolean);
-    var chartAvg = (a.avgPriceAll !== null && a.avgPriceAll !== undefined) ? a.avgPriceAll : a.avgPrice;
+    /* При разных единицах общая средняя линия — смесь ₽/л и ₽/кВт·ч,
+       поэтому её не рисуем. */
+    var chartAvg = a.mixedUnits ? null
+      : ((a.avgPriceAll !== null && a.avgPriceAll !== undefined) ? a.avgPriceAll : a.avgPrice);
     FL.charts.renderLine(host, pts, {
       color: "#b4610f", fmtY: function(v){ return FL.fmt(v, 0); }, fmtAvg: FL.fmt(chartAvg, 2), avg: chartAvg,
-      label: "Динамика цены за литр",
+      label: "Динамика цены топлива",
       empty: "Укажите стоимость топлива — появится график цены."
     });
-    foot = pts.length ? "<span>последняя " + FL.fmt(pts[pts.length-1].y, 2) + " ₽/л</span><span>первая " + FL.fmt(pts[0].y, 2) + " ₽/л</span>" : "";
+    var footUnit = a.mixedUnits ? "₽/ед." : priceUnit;
+    foot = pts.length ? "<span>последняя " + FL.fmt(pts[pts.length-1].y, 2) + " " + footUnit + "</span><span>первая " + FL.fmt(pts[0].y, 2) + " " + footUnit + "</span>" : "";
   }else if(FL.chartMode === "odo"){
     var d3 = FL.store.activeList().filter(function(e){ return e.odo !== null && e.odo > 0; })
       .sort(function(x, y){ return FL.timeOf(x) - FL.timeOf(y); });
@@ -269,7 +305,7 @@ function renderMainChart(a){
     pts = d2.map(function(e){
       return e.cost === null ? null : {
         y: e.cost, label: FL.dateShort(e.date),
-        tip: FL.dateShort(e.date) + " · " + FL.fmt(e.cost) + " ₽ · " + FL.fmt(e.vol + (e.vol2 || 0), 1) + " л " + e.fuel + (e.vol2 ? " + " + e.fuel2 : "")
+        tip: FL.dateShort(e.date) + " · " + FL.fmt(e.cost) + " ₽ · " + FL.fmt(e.vol, 1) + " " + FL.fuelUnit(e.fuel) + " " + e.fuel + (e.vol2 ? " + " + FL.fmt(e.vol2, 1) + " " + FL.fuelUnit(e.fuel2) + " " + e.fuel2 : "")
       };
     }).filter(Boolean);
     FL.charts.renderLine(host, pts, {
@@ -328,18 +364,26 @@ function renderBreakdown(){
     host.innerHTML = '<div class="breakdown-empty">Нет записей.</div>';
     return;
   }
-  var total = 0;
-  keys.forEach(function(k){ total += map[k].vol; });
+  /* Литры и кВт·ч нельзя складывать в один объём: при разных единицах доля
+     считается по деньгам, а если сумм нет — процент не показываем. */
+  var mixed = keys.some(function(k){ return FL.isEnergy(k); }) &&
+              keys.some(function(k){ return !FL.isEnergy(k); });
+  var totalVol = 0, totalCost = 0;
+  keys.forEach(function(k){ totalVol += map[k].vol; totalCost += map[k].cost; });
+  var byMoney = mixed && totalCost > 0;
   host.innerHTML = keys.map(function(k){
     var d = map[k];
-    var share = total > 0 ? d.vol / total * 100 : 0;
+    var share = byMoney ? (d.cost > 0 ? d.cost / totalCost * 100 : 0)
+              : (mixed ? null : (totalVol > 0 ? d.vol / totalVol * 100 : 0));
     var ppl = d.costVol > 0 ? d.cost / d.costVol : null;
+    var unit = FL.fuelUnit(k);
     return '<div class="fuel-row">' +
       '<span class="swatch" style="background:' + (FL.FUEL_COLORS[k] || "#146c4a") + '"></span>' +
       '<span class="fuel-name">' + FL.esc(k) + ' <span class="fuel-meta">· ' + d.fills + " " + FL.plural(d.fills, "заправка", "заправки", "заправок") + '</span></span>' +
-      '<span class="fuel-share">' + FL.fmt(share, 0) + "%</span>" +
-      '<div class="track"><i style="width:' + Math.max(2, share).toFixed(1) + "%;background:" + (FL.FUEL_COLORS[k] || "#146c4a") + '"></i></div>' +
-      '<span class="fuel-meta">' + FL.fmt(d.vol, 1) + " л · " + (ppl === null ? "—" : FL.fmt(ppl, 2) + " ₽/л") + "</span>" +
+      '<span class="fuel-share" title="' + (mixed ? (byMoney ? "доля по деньгам" : "доля не считается") : "доля по объёму") + '">' +
+        (share === null ? "—" : FL.fmt(share, 0) + "%") + '</span>' +
+      '<div class="track"><i style="width:' + (share === null ? 0 : Math.max(2, share)).toFixed(1) + "%;background:" + (FL.FUEL_COLORS[k] || "#146c4a") + '"></i></div>' +
+      '<span class="fuel-meta">' + FL.fmt(d.vol, 1) + " " + FL.esc(unit) + " · " + (ppl === null ? "—" : FL.fmt(ppl, 2) + " " + FL.fuelPriceUnit(k)) + "</span>" +
       "</div>";
   }).join("");
 }
@@ -361,7 +405,7 @@ function renderOwnership(){
 
 function tableMatches(r, q){
   var e = r.e;
-  var hay = [FL.dateShort(e.date), FL.dateFull(e.date), e.fuel, e.fuel2 || "", e.cost === null ? "" : String(e.cost), e.odo === null ? "" : String(e.odo), e.vol2 ? String(e.vol2) : "", e.full ? "полный" : "неполный"].join(" ").toLowerCase();
+  var hay = [FL.dateShort(e.date), FL.dateFull(e.date), e.fuel, e.fuel2 || "", e.station || "", e.cost === null ? "" : String(e.cost), e.odo === null ? "" : String(e.odo), e.vol2 ? String(e.vol2) : "", e.full ? "полный" : "неполный"].join(" ").toLowerCase();
   return hay.indexOf(q) >= 0;
 }
 function renderTable(a){
@@ -377,7 +421,7 @@ function renderTable(a){
   if(q) rows = rows.filter(function(r){ return tableMatches(r, q); });
 
   if(!rows.length && realRows.length){
-    body.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:18px 8px">' +
+    body.innerHTML = '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:18px 8px">' +
       'По запросу «' + FL.esc(q) + '» ничего не найдено. Всего записей: ' + realRows.length + '.</td></tr>';
     FL.el("emptyState").hidden = true;
     FL.el("tableWrap").style.display = "";
@@ -393,10 +437,11 @@ function renderTable(a){
   FL.el("tableNote").textContent = has ? rows.length + " " + FL.plural(rows.length, "запись", "записи", "записей") : "";
   body.innerHTML = rows.map(function(r){
     var e = r.e;
-    var litres = e.vol + (e.vol2 || 0);
-    /* ₽/л и расход — по своему виду. Легаси-чек с двумя видами помечается «≈»:
-       сумма в нём общая, точную цену литра из неё не вывести. */
-    var ppl = (e.cost !== null && litres > 0) ? e.cost / litres : null;
+    var volume = e.vol + (e.vol2 || 0);
+    var unit1 = FL.fuelUnit(e.fuel), unit2 = e.vol2 > 0 ? FL.fuelUnit(e.fuel2) : "";
+    /* Цена и расход — по своему виду и со своей единицей. Легаси-чек с двумя
+       видами помечается «≈»: сумма в нём общая, точную цену из неё не вывести. */
+    var ppl = (e.cost !== null && volume > 0) ? e.cost / volume : null;
     var dist = (r.dist && r.dist > 0) ? r.dist : 0;
     var l100 = dist > 0 ? e.vol / dist * 100 : null;
     var l100b = (dist > 0 && e.vol2 > 0) ? e.vol2 / dist * 100 : null;
@@ -404,18 +449,20 @@ function renderTable(a){
     if(e.vol2 > 0){
       fuelCell += ' <span class="fuel-tag"><span class="dot" style="background:' + (FL.FUEL_COLORS[e.fuel2] || "#146c4a") + '"></span>' + FL.esc(e.fuel2) + "</span>";
     }
-    var litresCell = FL.fmt(e.vol, 1) + (e.vol2 > 0 ? ' <span class="fuel-meta">+' + FL.fmt(e.vol2, 1) + "</span>" : "");
+    var volumeCell = FL.fmt(e.vol, 1) + ' <span class="fuel-meta">' + FL.esc(unit1) + "</span>" +
+      (e.vol2 > 0 ? ' <span class="fuel-meta">+' + FL.fmt(e.vol2, 1) + " " + FL.esc(unit2) + "</span>" : "");
     return "<tr>" +
       "<td>" + (e.photo ? '<img class="thumb" src="' + e.photo + '" alt="Чек" data-photo="' + FL.esc(e.id) + '">' : "") + FL.dateShort(e.date) + ' <span class="fuel-meta">' + new Date(e.date).getFullYear() + "</span></td>" +
       '<td class="ta-r num">' + (e.odo === null ? "—" : FL.fmt(e.odo)) + "</td>" +
       '<td class="ta-r num" style="color:' + (r.dist ? "var(--ink-2)" : "var(--muted)") + '">' + (r.dist ? "+" + FL.fmt(r.dist) : "—") + "</td>" +
-      '<td class="ta-r num">' + litresCell + "</td>" +
+      '<td class="ta-r num">' + volumeCell + "</td>" +
       '<td>' + fuelCell + "</td>" +
+      '<td class="station-cell">' + (e.station ? FL.esc(e.station) : '<span class="fuel-meta">—</span>') + "</td>" +
       '<td><span class="badge ' + (e.full ? "full" : "part") + '">' + (e.full ? "полный" : "неполный") + "</span></td>" +
       '<td class="ta-r num">' + (ppl === null ? "—" : (e.vol2 > 0 ? "≈" : "") + FL.fmt(ppl, 2)) + "</td>" +
       '<td class="ta-r num">' + (e.cost === null ? "—" : FL.fmt(e.cost, 0)) + "</td>" +
-      '<td class="ta-r num">' + (l100 === null ? "—" : FL.fmt(l100, 2) +
-        (l100b === null ? "" : ' <span class="fuel-meta">+' + FL.fmt(l100b, 2) + "</span>")) + "</td>" +
+      '<td class="ta-r num">' + (l100 === null ? "—" : FL.fmt(l100, 2) + " " + FL.esc(unit1) +
+        (l100b === null ? "" : ' <span class="fuel-meta">+' + FL.fmt(l100b, 2) + " " + FL.esc(unit2) + "</span>")) + "</td>" +
       '<td class="row-actions">' +
         '<button class="icon-btn" type="button" data-act="edit" data-id="' + FL.esc(e.id) + '" aria-label="Изменить запись от ' + FL.dateFull(e.date) + '">' + FL.ICON_EDIT + "</button>" +
         '<button class="icon-btn" type="button" data-act="del" data-id="' + FL.esc(e.id) + '" aria-label="Удалить запись от ' + FL.dateFull(e.date) + '">' + FL.ICON_DEL + "</button>" +
@@ -457,9 +504,11 @@ function renderYearBanner(){
   if(!show) return;
   var st = FL.analyze.yearStats(years[0]);
   if(!st || st.empty){ host.hidden = true; return; }
+  var volText = (st.energy > 0 && !st.litres)
+    ? FL.fmt(st.energy, 1) + " кВт·ч"
+    : FL.fmt(st.litres, 1) + " л";
   FL.el("yearBannerText").textContent = "Мой год на дороге: " + st.fills + " " +
-    FL.plural(st.fills, "заправка", "заправки", "заправок") + " · " +
-    FL.fmt(st.litres, 1) + " л";
+    FL.plural(st.fills, "заправка", "заправки", "заправок") + " · " + volText;
 }
 
 function renderByStyle(){

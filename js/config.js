@@ -20,11 +20,24 @@ FL.FUELS = [
   {label:"АИ-95",   color:"#2ecc71", re:/(?:аи[\s-]?95|(?:^|[^\d])95(?![\d]))/},
   {label:"АИ-92",   color:"#f3c236", re:/(?:аи[\s-]?92|(?:^|[^\d])92(?![\d]))/},
   {label:"ДТ",      color:"#5a6b76", re:/(?:дт|д\/т|дизел|солярк|соляра)/},
-  {label:"Газ",     color:"#4aa3df", re:/(?:гбо|метан[а-я]*|пропан[а-я]*|газ[а-я]*)/}
+  {label:"Газ",     color:"#4aa3df", re:/(?:гбо|метан[а-я]*|пропан[а-я]*|газ[а-я]*)/},
+  {label:"КВт·ч",   color:"#00b3a4", re:/(?:квт[\s·.\-]*ч|квт[\s-]*час[а-я]*|киловатт[\s-]*час[а-я]*|kwh)/}
 ];
 FL.FUEL_COLORS = {};
 FL.FUELS.forEach(function(f){ FL.FUEL_COLORS[f.label] = f.color; });
-FL.FUEL_ALIASES = {"АИ-100": "АИ-G100"};
+FL.FUEL_ALIASES = {"АИ-100": "АИ-G100", "кВт·ч": "КВт·ч", "кВтч": "КВт·ч", "квт·ч": "КВт·ч", "kwh": "КВт·ч"};
+
+/* Единица измерения выводится из метки топлива, а не хранится в записи:
+   иначе после импорта или правки метки unit и fuel разъедутся, и литры
+   начнут считаться киловатт-часами. Метка «КВт·ч» — единственный
+   энергетический вид, её имя попадает в данные пользователя. */
+FL.FUEL_UNITS = {"КВт·ч": "кВт·ч"};
+FL.fuelUnit = function(label){ return FL.FUEL_UNITS[label] || "л"; };
+FL.isEnergy = function(label){ return FL.FUEL_UNITS[label] === "кВт·ч"; };
+FL.fuelPer100 = function(label){ return FL.fuelUnit(label) + "/100 км"; };
+FL.fuelPriceUnit = function(label){ return "₽/" + FL.fuelUnit(label); };
+FL.tankWord = function(label){ return FL.isEnergy(label) ? "Батарея" : "Бак"; };
+FL.tankPlace = function(label){ return FL.isEnergy(label) ? "В батарее" : "В баке"; };
 
 FL.EXPENSE_CATEGORIES = [
   {id:"to", label:"ТО", color:"#1e6fb8"},
@@ -54,7 +67,7 @@ FL.REMINDER_TYPES.forEach(function(r){ FL.REMINDER_BY_ID[r.id] = r; });
 FL.ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="m14 6 4 4"/></svg>';
 FL.ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>';
 
-FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-G100", "ДТ", "Газ"];
+FL.FUEL_LIST = ["АИ-92", "АИ-95", "АИ-G95", "АИ-98", "АИ-G100", "ДТ", "Газ", "КВт·ч"];
 
 FL.ANOMALY = { marginPct: 25, minL100: 10 };
 
@@ -89,8 +102,18 @@ FL.PARSE_LIMITS = {
   NUM_CONTEXT: 18
 };
 
-FL.APP_VERSION = "2.1.2";
+FL.APP_VERSION = "2.2.0";
 FL.CHANGELOG = [
+  {
+    version: "2.2.0",
+    date: "2026-12-14",
+    items: [
+      "Электромобиль: объём в кВт·ч, цена за кВт·ч, расход кВт·ч/100 км и остаток батареи",
+      "Единица измерения берётся из вида топлива: «л» и «кВт·ч» больше не путаются ни в таблице, ни в отчёте, ни в графиках",
+      "У заправки можно указать АЗС: колонка в таблице, строка в отчёте и импорт из CSV",
+      "Импорт и голос понимают метку без учёта регистра: «газ», «дт», «кВтч» больше не превращаются в АИ-95"
+    ]
+  },
   {
     version: "2.1.2",
     date: "2026-12-14",

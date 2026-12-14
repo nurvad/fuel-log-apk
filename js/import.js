@@ -148,12 +148,16 @@ function csvBool(v){
   return /^(1|да|yes|true|полный|полная|\+)$/i.test(String(v || "").trim());
 }
 function csvColumnIndex(head){
-  var idx = {date:-1, odo:-1, vol:-1, vol2:-1, fuel:-1, fuel2:-1, full:-1, cost:-1};
+  var idx = {date:-1, odo:-1, vol:-1, vol2:-1, fuel:-1, fuel2:-1, full:-1, cost:-1, station:-1};
   head.forEach(function(h, i){
     var k = String(h).toLowerCase().replace(/[ё]/g, "е");
     if(idx.date < 0 && /дата|date/.test(k)) idx.date = i;
+    else if(idx.station < 0 && /азс|станция|station|место/.test(k)) idx.station = i;
     else if(idx.odo < 0 && /пробег|odo|километр/.test(k)) idx.odo = i;
     else if(idx.vol2 < 0 && /литр[а-яё]*\s*2|объем\s*2|vol2|^газ$|^gas$/.test(k)) idx.vol2 = i;
+    /* «кВт·ч» как колонка объёма — только если это не цена и не сумма:
+       «Цена за кВт·ч» иначе стала бы объёмом и ушла в литры. */
+    else if(idx.vol < 0 && /квт|kwh/.test(k) && !/цена|стоим|сумм|price|₽|руб/.test(k)) idx.vol = i;
     else if(idx.vol < 0 && /объем|литр|vol|количество/.test(k)) idx.vol = i;
     else if(idx.fuel2 < 0 && /топливо\s*2|fuel2/.test(k)) idx.fuel2 = i;
     else if(idx.fuel < 0 && /топлив|fuel|бензин|марка/.test(k)) idx.fuel = i;
@@ -175,7 +179,7 @@ function importCsvText(text){
   var idx = csvColumnIndex(rows[0]);
   var hasHead = idx.date >= 0 && idx.vol >= 0;
   if(hasHead) rows.shift();
-  if(!hasHead) idx = {date:0, odo:1, vol:2, vol2:-1, fuel:3, fuel2:-1, full:4, cost:5};
+  if(!hasHead) idx = {date:0, odo:1, vol:2, vol2:-1, fuel:3, fuel2:-1, full:4, cost:5, station:-1};
   var added = 0, skipped = 0;
   rows.forEach(function(cells){
     var vol = csvNum(cells[idx.vol]);
@@ -195,6 +199,7 @@ function importCsvText(text){
       fuel2: fuel2,
       full: idx.full >= 0 ? csvBool(cells[idx.full]) : false,
       cost: idx.cost >= 0 ? csvNum(cells[idx.cost]) : null,
+      station: idx.station >= 0 ? cells[idx.station] : "",
       photo: ""
     });
     if(!e){ skipped++; return; }

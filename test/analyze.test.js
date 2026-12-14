@@ -14,6 +14,8 @@ global.FL = {
   fmt: function(v){ return String(v); },
   plural: function(){ return ""; },
   vehicle: {ratio: 1},
+  isEnergy: function(l){ return l === "КВт·ч"; },
+  fuelUnit: function(l){ return l === "КВт·ч" ? "кВт·ч" : "л"; },
   SYSTEM: {DEFAULT_TANK_L: 60, MS_PER_DAY: 86400000},
   ANOMALY: {marginPct: 25, minL100: 0},
   store: {
@@ -113,5 +115,47 @@ var r8 = A.fuelConsumption("АИ-95", [
   entry(40, 1500, true, {date: "2026-01-20"})
 ]);
 near(r8.avg, 12.0, "C-8 avg");
+
+/* D-1: электромобиль — 50 / 45 / 50 кВт·ч, отрезок 600 км */
+global.FL.vehicle = {fuel: "КВт·ч", fuel2: "", tank: 60, tank2: 0, ratio: 1};
+var d1 = run([
+  entry(50, 10000, true, {fuel: "КВт·ч", date: "2026-05-01"}),
+  entry(45, 10300, true, {fuel: "КВт·ч", date: "2026-05-10"}),
+  entry(50, 10600, true, {fuel: "КВт·ч", date: "2026-05-20"})
+]);
+near(d1.avg, 15.8333, "D-1 avg");
+assert.equal(d1.featured.label, "КВт·ч");
+assert.equal(d1.totalEnergy, 145);
+assert.equal(d1.totalLitres, 0);
+
+/* D-2: ratio не влияет ни на расход кВт·ч, ни на остаток батареи */
+global.FL.vehicle = {fuel: "КВт·ч", fuel2: "", tank: 60, tank2: 0, ratio: 0.5};
+var d2 = run([
+  entry(50, 10000, true, {fuel: "КВт·ч", date: "2026-05-01"}),
+  entry(45, 10300, true, {fuel: "КВт·ч", date: "2026-05-10"}),
+  entry(50, 10600, true, {fuel: "КВт·ч", date: "2026-05-20"})
+]);
+near(d2.avg, 15.8333, "D-2 ratio ignored");
+var t2 = A.tankEstimate(d2);
+near(t2.level, 60, "D-2 уровень = ёмкость батареи");
+near(t2.range, 378.95, "D-2 запас хода");
+
+/* D-3: гибрид — у каждого вида свой расход, главный вид из настроек авто */
+global.FL.vehicle = {fuel: "АИ-95", fuel2: "КВт·ч", tank: 40, tank2: 60, ratio: 1};
+var d3 = run([
+  entry(40, 20000, true, {cost: 2400, date: "2026-05-20"}),
+  entry(60, 20000, true, {fuel: "КВт·ч", cost: 720, date: "2026-05-20"}),
+  entry(40, 20500, true, {cost: 2400, date: "2026-05-25"}),
+  entry(55, 20500, true, {fuel: "КВт·ч", cost: 660, date: "2026-05-25"})
+]);
+near(d3.byFuel.filter(function(f){ return f.label === "АИ-95"; })[0].avg, 8.0, "D-3 petrol");
+near(d3.byFuel.filter(function(f){ return f.label === "КВт·ч"; })[0].avg, 11.0, "D-3 ev");
+assert.equal(d3.byFuel[0].label, "КВт·ч", "D-3 доминанта по объёму");
+assert.equal(d3.featured.label, "АИ-95", "D-3 главный вид — из настроек");
+near(d3.avg, 8.0, "D-3 главная цифра = бензин");
+assert.equal(d3.totalDist, 500);
+assert.equal(d3.totalLitres, 80);
+assert.equal(d3.totalEnergy, 115);
+near(d3.costPerKm, 12.36, "D-3 ₽/км = все траты / весь пробег");
 
 console.log("analyze tests: OK");

@@ -118,7 +118,9 @@ function voiceSummary(){
   var s = FL.analyze.ownershipStats();
   var a = FL.analyze.analyze();
   var parts = [];
-  parts.push("Расход " + (a.avg === null ? "ещё не рассчитан" : FL.fmt(a.avg, 2) + " литра на сто километров"));
+  var mainFuel = a.featured ? a.featured.label : (a.byFuel[0] ? a.byFuel[0].label : "");
+  var unitWord = FL.isEnergy(mainFuel) ? "кВт·ч" : "литра";
+  parts.push("Расход " + (a.avg === null ? "ещё не рассчитан" : FL.fmt(a.avg, 2) + " " + unitWord + " на сто километров"));
   parts.push("Заправки на " + FL.fmt(s.fuel, 0) + " рублей");
   if(s.other > 0) parts.push("прочие расходы " + FL.fmt(s.other, 0) + " рублей");
   parts.push("итого " + FL.fmt(s.total, 0) + " рублей");

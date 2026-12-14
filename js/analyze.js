@@ -13,10 +13,20 @@ function analyze(){
   _cache.result = result;
   return result;
 }
+/* Энергетический вид (кВт·ч) не смешивается с литрами: у него нет
+   коэффициента приведения и он не входит в «литры». Хелперы продублированы
+   защитой от отсутствующего FL.isEnergy: analyze.js грузится и в тестах, где
+   config.js не подключён. */
+function isEnergyFuel(label){ return !!(FL.isEnergy && FL.isEnergy(label)); }
+function unitOf(label){
+  if(FL.fuelUnit) return FL.fuelUnit(label);
+  return isEnergyFuel(label) ? "кВт·ч" : "л";
+}
 /* Коэффициент приведения второго топлива к основному (из настроек авто):
    1 л второго топлива = ratio л основного. По умолчанию 1 — тогда расчёт
-   совпадает с однотопливным. */
+   совпадает с однотопливным. К кВт·ч не применяется никогда. */
 function fuelRatio(){
+  if(FL.vehicle && (isEnergyFuel(FL.vehicle.fuel2) || isEnergyFuel(FL.vehicle.fuel))) return 1;
   var r = (FL.vehicle && FL.num(FL.vehicle.ratio)) || null;
   return r !== null && r > 0 ? r : 1;
 }
@@ -187,10 +197,28 @@ function computeAnalyze(){
   var byFuel = labels.map(function(label){ return fuelConsumption(label, sortByTime(byFuelMap[label])); });
   byFuel.sort(function(a, b){ return b.totalVol - a.totalVol; }); // доминантный вид — первый
 
-  var primary = byFuel[0], secondary = byFuel[1] || null;
+  var dominant = byFuel[0];
+  /* Главная цифра берётся из топлива в настройках авто, но только когда
+     единицы разные: 55 кВт·ч и 40 л по объёму не сравниваются. Для двух
+     литровых видов порядок доминанты остаётся прежним (PROJECT.md §4,
+     поведение 2.0.18+). */
+  var mixedUnits = byFuel.length > 1 &&
+    byFuel.some(function(f){ return isEnergyFuel(f.label); }) &&
+    byFuel.some(function(f){ return !isEnergyFuel(f.label); });
+  var featured = dominant;
+  if(mixedUnits){
+    var want = (FL.vehicle && FL.vehicle.fuel) || "";
+    for(var fi = 0; fi < byFuel.length; fi++){
+      if(byFuel[fi].label === want){ featured = byFuel[fi]; break; }
+    }
+  }
+  var secondary = null;
+  for(var si = 0; si < byFuel.length; si++){
+    if(byFuel[si].label !== featured.label){ secondary = byFuel[si]; break; }
+  }
 
   var totalCost = 0, costLitres = 0, odoMin = null, odoMax = null;
-  var totalVol2 = 0, costed = 0;
+  var costed = 0;
   src.forEach(function(e){
     if(e.cost !== null){ totalCost += e.cost; costLitres += e.vol + (e.vol2 || 0); costed++; }
     if(e.odo !== null){
@@ -198,25 +226,30 @@ function computeAnalyze(){
       if(odoMax === null || e.odo > odoMax) odoMax = e.odo;
     }
   });
-  totalVol2 = secondary ? secondary.totalVol : 0;
+  var totalVol2 = secondary ? secondary.totalVol : 0;
   /* 2.0.26: пробег — сумма приростов по времени, а не odoMax − odoMin: после
      замены приборки (новый отсчёт одометра) разница давала завышенный пробег. */
   var totalDist = totalDistance(src);
-  var totalLitres = byFuel.reduce(function(sum, f){ return sum + f.totalVol; }, 0);
+  /* Объёмы раздельно: сумма литров и кВт·ч — не «залито» и не доля. */
+  var totalLitres = 0, totalEnergy = 0;
+  byFuel.forEach(function(f){
+    if(isEnergyFuel(f.label)) totalEnergy += f.totalVol;
+    else totalLitres += f.totalVol;
+  });
   var avgPriceAll = costLitres > 0 ? totalCost / costLitres : null;
   /* «Средняя цена литра» по всем чекам при двух видах — смесь (78 и 54 → 60,9).
-     Наружу отдаём цену доминантного вида, общая остаётся в avgPriceAll для
-     графика цены, где в одной линии лежат все заправки. */
-  var avgPrice = (byFuel.length > 1 && primary.avgPrice !== null) ? primary.avgPrice : avgPriceAll;
+     Наружу отдаём цену вида, чей расход на главной; общая остаётся в
+     avgPriceAll и в подписях не используется без указания единицы. */
+  var avgPrice = (byFuel.length > 1 && featured.avgPrice !== null) ? featured.avgPrice : avgPriceAll;
 
-  /* ₽/км: при одном виде — как раньше (расход × средняя цена литра),
-     при двух — честно делим общие траты на общий пробег. Если суммы указаны не
-     у всех заправок, вывод — «≈» (см. costPartial), а не 0,00 ₽/км. */
+  /* ₽/км: при одном виде — как раньше (расход × средняя цена), при двух —
+     честно делим общие траты на общий пробег. Если суммы указаны не у всех
+     заправок, вывод — «≈» (см. costPartial), а не 0,00 ₽/км. */
   var costPerKm = null;
   if(totalDist !== null && totalDist > 0 && byFuel.length > 1){
     costPerKm = totalCost > 0 ? totalCost / totalDist : null;
-  }else if(primary.avg !== null && primary.avgPrice !== null){
-    costPerKm = primary.avg / 100 * (secondary ? (avgPrice !== null ? avgPrice : primary.avgPrice) : primary.avgPrice);
+  }else if(featured.avg !== null && featured.avgPrice !== null){
+    costPerKm = featured.avg / 100 * featured.avgPrice;
   }
 
   var rows = [];
@@ -224,25 +257,33 @@ function computeAnalyze(){
   rows.sort(function(a, b){ return (FL.timeOf(a.e) - FL.timeOf(b.e)) || ((a.e.odo || 0) - (b.e.odo || 0)); });
 
   return {
-    rows: rows, ff: primary.ff, avg: primary.avg, method: primary.method,
+    rows: rows, ff: featured.ff, avg: featured.avg, method: featured.method,
     byFuel: byFuel, fuelLabels: labels,
+    featured: featured, primary: featured, dominant: dominant, secondary: secondary,
+    mixedUnits: mixedUnits,
     avg2: secondary ? secondary.avg : null, ff2: secondary ? secondary.ff : [],
-    totalVol: primary.totalVol, totalVol2: totalVol2, totalLitres: totalLitres,
+    totalVol: totalLitres + totalEnergy, totalVol2: totalVol2,
+    totalLitres: totalLitres, totalEnergy: totalEnergy,
     totalCost: totalCost, avgPrice: avgPrice, avgPriceAll: avgPriceAll,
     totalDist: totalDist, odoMin: odoMin, odoMax: odoMax,
     costPerKm: costPerKm, costPartial: costed < src.length, fills: src.length,
-    best: primary.best, worst: primary.worst, delta: primary.delta
+    best: featured.best, worst: featured.worst, delta: featured.delta
   };
 }
 function emptyResult(){
   return {
     rows: [], ff: [], avg: null, method: "segment", byFuel: [], fuelLabels: [],
-    avg2: null, ff2: [], totalVol: 0, totalVol2: 0, totalLitres: 0,
+    featured: null, primary: null, dominant: null, secondary: null, mixedUnits: false,
+    avg2: null, ff2: [], totalVol: 0, totalVol2: 0, totalLitres: 0, totalEnergy: 0,
     totalCost: 0, avgPrice: null, avgPriceAll: null, totalDist: null, odoMin: null, odoMax: null,
     costPerKm: null, costPartial: true, fills: 0, best: null, worst: null, delta: null
   };
 }
-function maxTank(){ return (FL.num(FL.vehicle.tank) || FL.SYSTEM.DEFAULT_TANK_L) + (FL.num(FL.vehicle.extra) || 0); }
+/* Канистры у электромобиля нет: «после отсечки» к батарее не прибавляем. */
+function maxTank(){
+  var t = FL.num(FL.vehicle.tank) || FL.SYSTEM.DEFAULT_TANK_L;
+  return isEnergyFuel(FL.vehicle.fuel) ? t : t + (FL.num(FL.vehicle.extra) || 0);
+}
 function maxTank2(){ return FL.num(FL.vehicle.tank2) || 0; }
 
 /* ===== Годовой обзор «Мой год на дороге» (2.1.1) ===== */
@@ -254,9 +295,9 @@ function yearStats(year){
   var src = FL.store.activeList().filter(function(e){ return yearOf(e.date) === ys; });
   var expenses = FL.store.activeExpenses().filter(function(x){ return yearOf(x.date) === ys; });
   var res = {
-    year: Number(year), empty: true, fills: 0, litres: 0,
+    year: Number(year), empty: true, fills: 0, litres: 0, energy: 0,
     fuelCost: 0, otherCost: 0, totalCost: 0,
-    dist: null, avg: null, avgPrice: null, check: null, perKm: null,
+    dist: null, avg: null, avgLabel: "", avgUnit: "л", avgPrice: null, check: null, perKm: null,
     byFuel: [], best: null, worst: null,
     months: [], month: null, monthSum: 0,
     firstDate: null, lastDate: null
@@ -284,8 +325,13 @@ function yearStats(year){
     if(e.cost !== null){ fuelCost += e.cost; costed++; }
   });
   /* Легаси-чек с vol2: литры второго вида уже вошли в byFuel[].totalVol,
-     поэтому общий объём берём по видам, а не по e.vol. */
-  var litres = byFuel.reduce(function(sum, f){ return sum + f.totalVol; }, 0);
+     поэтому общий объём берём по видам, а не по e.vol. Литры и кВт·ч
+     считаются раздельно — сумма разных единиц не имеет смысла. */
+  var litres = 0, energy = 0;
+  byFuel.forEach(function(f){
+    if(isEnergyFuel(f.label)) energy += f.totalVol;
+    else litres += f.totalVol;
+  });
 
   var otherCost = expenses.reduce(function(sum, x){ return sum + x.amount; }, 0);
   var month = null, monthSum = 0;
@@ -307,10 +353,12 @@ function yearStats(year){
   var spent = fuelCost + otherCost;
   return {
     year: Number(year), empty: false,
-    fills: src.length, litres: litres,
+    fills: src.length, litres: litres, energy: energy,
     fuelCost: fuelCost, otherCost: otherCost, totalCost: spent,
     dist: dist,
     avg: byFuel[0] ? byFuel[0].avg : null,
+    avgLabel: byFuel[0] ? byFuel[0].label : "",
+    avgUnit: unitOf(byFuel[0] ? byFuel[0].label : ""),
     avgPrice: byFuel[0] ? byFuel[0].avgPrice : null,
     check: costed > 0 ? fuelCost / costed : null,
     perKm: (dist && spent > 0) ? spent / dist : null,
@@ -497,6 +545,9 @@ FL.analyze.buildRows = buildRows;
 FL.analyze.buildSegments = buildSegments;
 FL.analyze.fuelRatio = fuelRatio;
 FL.analyze.entryEqVol = entryEqVol;
+FL.analyze.totalDistance = totalDistance;
+FL.analyze.isEnergy = isEnergyFuel;
+FL.analyze.unitOf = unitOf;
 FL.analyze.yearStats = yearStats;
 FL.analyze.yearsWithData = yearsWithData;
 FL.analyze.yearMonths = MONTHS;

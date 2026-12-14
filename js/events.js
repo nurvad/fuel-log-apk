@@ -156,7 +156,7 @@ function bindEvents(){
     var victim = null;
     FL.entries.forEach(function(x){ if(x.id === id) victim = x; });
     if(!victim) return;
-    if(confirm("Удалить запись от " + FL.dateFull(victim.date) + " («" + FL.fmt(victim.vol, 1) + " л " + victim.fuel + "»)? Действие необратимо.")) deleteEntry(id);
+    if(confirm("Удалить запись от " + FL.dateFull(victim.date) + " («" + FL.fmt(victim.vol, 1) + " " + FL.fuelUnit(victim.fuel) + " " + victim.fuel + "»)? Действие необратимо.")) deleteEntry(id);
   });
 
   on("editCancel", "click", function(){ FL.closeDialog(FL.el("editDialog")); });
@@ -306,6 +306,10 @@ function bindEvents(){
       fuel2: fuel2,
       ratio: FL.store.normalizeRatio(ratio)
     };
+    /* Канистры у электромобиля нет, а кВт·ч не приводится к литрам: иначе
+       ёмкость батареи выросла бы на «после отсечки», а расход — на ratio. */
+    if(FL.isEnergy(fuel)) data.extra = 0;
+    if(FL.isEnergy(fuel) || FL.isEnergy(fuel2)) data.ratio = 1;
     if(FL.editingVehicleId && FL.store.getVehicleById(FL.editingVehicleId)){
       var v = FL.store.getVehicleById(FL.editingVehicleId);
       v.name = data.name;
@@ -328,8 +332,9 @@ function bindEvents(){
     FL.log && FL.log("I", "vehicle: save id=" + FL.vehicle.id + " name=" + FL.store.vehicleLabel(FL.vehicle) + " tank=" + FL.vehicle.tank + " extra=" + FL.vehicle.extra +
       " fuel=" + FL.vehicle.fuel + (FL.vehicle.fuel2 ? " fuel2=" + FL.vehicle.fuel2 + " tank2=" + FL.vehicle.tank2 + " ratio=" + FL.vehicle.ratio : ""));
     FL.closeDialog(FL.el("vehicleDialog"));
-    FL.toast("Авто: " + FL.store.vehicleLabel(FL.vehicle) + ", бак " + FL.fmt(FL.vehicle.tank, 0) + " л" +
-      (FL.vehicle.fuel2 ? " + " + FL.vehicle.fuel2 + " " + FL.fmt(FL.vehicle.tank2, 0) + " л" : ""));
+    FL.toast("Авто: " + FL.store.vehicleLabel(FL.vehicle) + ", " +
+      (FL.isEnergy(FL.vehicle.fuel) ? "батарея " : "бак ") + FL.fmt(FL.vehicle.tank, 0) + " " + FL.fuelUnit(FL.vehicle.fuel) +
+      (FL.vehicle.fuel2 ? " + " + FL.vehicle.fuel2 + " " + FL.fmt(FL.vehicle.tank2, 0) + " " + FL.fuelUnit(FL.vehicle.fuel2) : ""));
   });
   on("editForm", "submit", function(ev){
     ev.preventDefault();
@@ -359,9 +364,10 @@ function bindEvents(){
       var cost = FL.num(f.elements.cost.value);
       target.cost = cost === null ? null : cost;
       target.full = !!f.elements.full.checked;
+      target.station = FL.store.normalizeStation(f.elements.station ? f.elements.station.value : "");
       delete target.demo;
       commit();
-      FL.log && FL.log("I", "editEntry: id=" + FL.editingId + " vol=" + target.vol + (target.vol2 ? " vol2=" + target.vol2 : "") + " fuel=" + target.fuel + " odo=" + target.odo + " full=" + target.full);
+      FL.log && FL.log("I", "editEntry: id=" + FL.editingId + " vol=" + target.vol + (target.vol2 ? " vol2=" + target.vol2 : "") + " fuel=" + target.fuel + " odo=" + target.odo + " full=" + target.full + " station=" + (target.station ? target.station.length : 0));
     }
     FL.closeDialog(FL.el("editDialog"));
   });

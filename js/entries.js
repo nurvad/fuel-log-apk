@@ -35,14 +35,14 @@ function saveEntries(list){
     FL.entries.push(normalized);
     saved.push(normalized);
   });
-  if(!saved.length){ FL.toast("Проверьте литры — запись не сохранена"); return []; }
+  if(!saved.length){ FL.toast("Проверьте объём — запись не сохранена"); return []; }
   FL.store.noteAdded(saved.map(function(e){ return e.id; }));
   commit();
   var a = FL.analyze.analyze();
-  var parts = saved.map(function(e){ return FL.fmt(e.vol, 1) + " л " + e.fuel; });
+  var parts = saved.map(function(e){ return FL.fmt(e.vol, 1) + " " + FL.fuelUnit(e.fuel) + " " + e.fuel; });
   var last = saved[saved.length - 1];
   for(var i = 0; i < a.rows.length; i++){
-    if(a.rows[i].e.id === last.id && a.rows[i].l100 !== null) parts.push(FL.fmt(a.rows[i].l100, 2) + " л/100 км");
+    if(a.rows[i].e.id === last.id && a.rows[i].l100 !== null) parts.push(FL.fmt(a.rows[i].l100, 2) + " " + FL.fuelPer100(last.fuel));
   }
   FL.log && FL.log("I", "saveEntry: OK ids=" + saved.map(function(e){ return e.id; }).join(",") +
     " rows=" + saved.map(function(e){ return e.fuel + " " + e.vol; }).join(" + ") +
@@ -85,7 +85,7 @@ function undoLast(){
   FL.log && FL.log("I", "undoLast: removed ids=" + victims.map(function(v){ return v.id; }).join(",") +
     " rows=" + victims.map(function(v){ return v.fuel + " " + v.vol; }).join(" + ") + ", total=" + FL.entries.length);
   FL.toast("Удалено: " + FL.dateShort(victims[0].date) + " · " +
-    victims.map(function(v){ return FL.fmt(v.vol, 1) + " л " + v.fuel; }).join(", "));
+    victims.map(function(v){ return FL.fmt(v.vol, 1) + " " + FL.fuelUnit(v.fuel) + " " + v.fuel; }).join(", "));
 }
 function markOnboarded(){ FL.lsSet("fuel-log.onboarded", "1"); }
 function dropDemo(){

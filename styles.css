@@ -656,3 +656,8 @@ tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   .year-bulb,.ny-star,.ny-wish-line,.ny-wish-sign{animation:none!important}
   #yearSnow{display:none}
 }
+/* 2.2.0: строки формы авто зависят от единицы топлива, а .dialog label
+   задаёт display:block — без явного правила атрибут hidden не сработает. */
+#vehicleForm label[hidden]{display:none}
+/* Колонка «АЗС»: длинное название не должно раздувать таблицу на телефоне. */
+.station-cell{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

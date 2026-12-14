@@ -166,11 +166,13 @@ function openGarage(){
 }
 function closeGarage(){ FL.closeDialog(FL.el("garageDialog")); }
 function vehicleFuelsLine(v){
-  var cap1 = (FL.num(v.tank) || 0) + (FL.num(v.extra) || 0);
-  var text = FL.esc(v.fuel || "АИ-95") + " · бак " + FL.fmt(cap1, 0) + " л";
+  var u1 = FL.fuelUnit(v.fuel), u2 = FL.fuelUnit(v.fuel2);
+  var cap1 = (FL.num(v.tank) || 0) + (FL.isEnergy(v.fuel) ? 0 : (FL.num(v.extra) || 0));
+  var word1 = FL.isEnergy(v.fuel) ? "батарея" : "бак";
+  var text = FL.esc(v.fuel || "АИ-95") + " · " + word1 + " " + FL.fmt(cap1, 0) + " " + FL.esc(u1);
   if(v.fuel2){
     var cap2 = FL.num(v.tank2) || 0;
-    text += " + " + FL.esc(v.fuel2) + " " + FL.fmt(cap2, 0) + " л";
+    text += " + " + FL.esc(v.fuel2) + " " + FL.fmt(cap2, 0) + " " + FL.esc(u2);
   }
   return text;
 }
@@ -222,14 +224,26 @@ function updateVehicleNote(){
   var fuel2 = f.elements.fuel2 ? f.elements.fuel2.value : "";
   var tank2 = FL.num(f.elements.tank2 ? f.elements.tank2.value : 0) || 0;
   var ratio = FL.num(f.elements.ratio ? f.elements.ratio.value : 1) || 1;
-  var text = "Основное топливо: до " + FL.fmt(tank + extra, 0) + " л под пробку.";
+  var energy = FL.isEnergy(fuel);
+  var text = energy
+    ? "Основное топливо: батарея " + FL.fmt(tank, 0) + " кВт·ч."
+    : "Основное топливо: до " + FL.fmt(tank + extra, 0) + " л под пробку.";
   if(fuel2){
-    text += " " + fuel2 + ": до " + FL.fmt(tank2, 0) + " л, 1 л = " +
-      FL.fmt(ratio, 2) + " л " + fuel + ".";
+    if(FL.isEnergy(fuel2)){
+      text += " " + fuel2 + ": до " + FL.fmt(tank2, 0) + " кВт·ч. Коэффициент не применяется: кВт·ч не переводится в литры.";
+    }else{
+      text += " " + fuel2 + ": до " + FL.fmt(tank2, 0) + " л, 1 л = " +
+        FL.fmt(ratio, 2) + " л " + fuel + ".";
+    }
   }else{
     text += " Второе топливо не выбрано — поля ниже не учитываются.";
   }
-  FL.el("vehicleNote").textContent = text;
+  /* Подписи полей следуют за единицей: иначе у электромобиля «Бак, л». */
+  if(f.elements.extra) f.elements.extra.disabled = energy;
+  if(FL.el("tankLabel")) FL.el("tankLabel").textContent = energy ? "Ёмкость батареи, кВт·ч" : "Бак по паспорту, л";
+  if(FL.el("tank2Label")) FL.el("tank2Label").textContent = "Ёмкость второго топлива, " + FL.fuelUnit(fuel2 || fuel);
+  if(FL.el("ratioRow")) FL.el("ratioRow").hidden = !fuel2 || energy || FL.isEnergy(fuel2);
+  if(FL.el("vehicleNote")) FL.el("vehicleNote").textContent = text;
 }
 
 
@@ -247,6 +261,7 @@ function openEdit(id){
   f.elements.full.checked = !!e.full;
   if(f.elements.vol2) f.elements.vol2.value = e.vol2 > 0 ? e.vol2 : "";
   if(f.elements.fuel2) f.elements.fuel2.value = e.fuel2 || "";
+  if(f.elements.station) f.elements.station.value = e.station || "";
   var dlg = FL.el("editDialog");
   FL.openDialog(dlg);
 }
