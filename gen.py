@@ -159,6 +159,8 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -248,6 +250,19 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_trend_info" />
+        </receiver>
+
+        <receiver
+            android:name=".NotifyReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".NotifyBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
 
         <provider
@@ -365,6 +380,7 @@ public class MainActivity extends Activity {
     private static final int REQUEST_STORAGE = 8003;
     private static final int REQUEST_CAPTURE = 8004;
     private static final int REQUEST_CAMERA_PERM = 8005;
+    private static final int REQUEST_NOTIFY_PERM = 8006;
 
     private WebView web;
     private VoiceBridge voice;
@@ -430,8 +446,10 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new FilesBridge(this, web), "AndroidFiles");
         web.addJavascriptInterface(new ThemeBridge(this), "AndroidTheme");
         web.addJavascriptInterface(new WidgetBridge(this), "AndroidWidget");
+        web.addJavascriptInterface(new NotifyBridge(this), "AndroidNotify");
 
         WidgetStore.capture(this, getIntent());
+        NotifyStore.capture(this, getIntent());
         web.clearCache(true);
         web.loadUrl("file:///android_asset/index.html?build=" + System.currentTimeMillis());
         setContentView(web);
@@ -723,8 +741,38 @@ public class MainActivity extends Activity {
             pendingDownloadMime = null;
             return;
         }
+        if (requestCode == REQUEST_NOTIFY_PERM) {
+            final boolean granted = grantResults.length > 0
+                    && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (web != null) {
+                web.post(new Runnable() {
+                    @Override public void run() {
+                        try {
+                            web.evaluateJavascript(
+                                "window.__flNotifyPerm && window.__flNotifyPerm(" + granted + ")", null);
+                        } catch (Exception ignored) {}
+                    }
+                });
+            }
+            return;
+        }
         if (voice != null) {
             voice.onPermissionsResult(requestCode, grantResults);
+        }
+    }
+
+    public void requestNotifyPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        requestPermissions(new String[]{
+                            android.Manifest.permission.POST_NOTIFICATIONS
+                        }, REQUEST_NOTIFY_PERM);
+                    }
+                });
+            }
         }
     }
 
@@ -917,8 +965,10 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         WidgetStore.capture(this, intent);
+        NotifyStore.capture(this, intent);
         if (web != null) {
             web.evaluateJavascript("window.__flWidgetAction && window.__flWidgetAction();", null);
+            web.evaluateJavascript("window.__flNotifyAction && window.__flNotifyAction();", null);
         }
     }
 
@@ -940,6 +990,7 @@ public class MainActivity extends Activity {
             web.removeJavascriptInterface("AndroidVoice");
             web.removeJavascriptInterface("AndroidFiles");
             web.removeJavascriptInterface("AndroidWidget");
+            web.removeJavascriptInterface("AndroidNotify");
             web.destroy();
         }
         super.onDestroy();
@@ -2922,6 +2973,345 @@ files["app/src/main/res/xml-v31/widget_trend_info.xml"] = """<?xml version="1.0"
     android:description="@string/widget_trend_desc"
     android:resizeMode="none"
     android:widgetCategory="home_screen" />
+"""
+
+files["app/src/main/res/drawable/ic_stat_fuel.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6,2h12v20l-6,-4l-6,4z" />
+</vector>
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/NotifyStore.java"] = r"""package ru.multitool.fuellog;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+
+/* Расписание уведомлений и одноразовое действие из уведомления.
+   IndexedDB нативному коду недоступен: сроки считает JS и присылает сюда
+   уже готовые абсолютные метки времени. */
+final class NotifyStore {
+
+    private static final String PREFS = "fuel_notify";
+    private static final String KEY_ENABLED = "enabled";
+    private static final String KEY_SCHEDULE = "schedule";
+    private static final String KEY_ACTION = "action";
+
+    private NotifyStore() { }
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    static boolean isEnabled(Context c) {
+        return prefs(c).getBoolean(KEY_ENABLED, false);
+    }
+
+    static void setEnabled(Context c, boolean en) {
+        prefs(c).edit().putBoolean(KEY_ENABLED, en).apply();
+    }
+
+    static String getSchedule(Context c) {
+        return prefs(c).getString(KEY_SCHEDULE, "");
+    }
+
+    static void setSchedule(Context c, String json) {
+        prefs(c).edit().putString(KEY_SCHEDULE, json == null ? "" : json).apply();
+    }
+
+    static void setAction(Context c, String a) {
+        prefs(c).edit().putString(KEY_ACTION, a == null ? "" : a).apply();
+    }
+
+    static String takeAction(Context c) {
+        SharedPreferences p = prefs(c);
+        String a = p.getString(KEY_ACTION, "");
+        if (a != null && a.length() > 0) p.edit().remove(KEY_ACTION).apply();
+        return a == null ? "" : a;
+    }
+
+    /* fuellog://reminders, fuellog://reminder-done?id=…, fuellog://reminder-snooze?id=… */
+    static void capture(Context c, Intent intent) {
+        if (intent == null || intent.getData() == null) return;
+        Uri u = intent.getData();
+        if (!"fuellog".equals(u.getScheme())) return;
+        String host = u.getHost();
+        if ("reminders".equals(host)) {
+            setAction(c, "reminders");
+            return;
+        }
+        String id = u.getQueryParameter("id");
+        if (id == null) id = "";
+        if (id.length() > 64) id = id.substring(0, 64);
+        if ("reminder-done".equals(host)) {
+            setAction(c, "done|" + id);
+        } else if ("reminder-snooze".equals(host)) {
+            setAction(c, "snooze|" + id);
+        }
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/NotifyScheduler.java"] = r"""package ru.multitool.fuellog;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/* Ставит один будильник на ближайший триггер. Точные будильники не нужны:
+   setAndAllowWhileIdle работает в Doze и не требует SCHEDULE_EXACT_ALARM. */
+final class NotifyScheduler {
+
+    private NotifyScheduler() { }
+
+    static JSONArray parse(String s) {
+        if (s == null || s.length() == 0) return new JSONArray();
+        try { return new JSONArray(s); } catch (Exception e) { return new JSONArray(); }
+    }
+
+    static void reschedule(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent i = new Intent(c, NotifyReceiver.class);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 9001, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        am.cancel(pi);
+        if (!NotifyStore.isEnabled(c)) return;
+        JSONArray arr = parse(NotifyStore.getSchedule(c));
+        long now = System.currentTimeMillis();
+        long next = Long.MAX_VALUE;
+        for (int k = 0; k < arr.length(); k++) {
+            JSONObject o = arr.optJSONObject(k);
+            if (o == null) continue;
+            long at = o.optLong("at", 0);
+            if (at > now && at < next) next = at;
+        }
+        if (next == Long.MAX_VALUE) return;
+        try {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi);
+        } catch (Exception e) {
+            try { am.set(AlarmManager.RTC_WAKEUP, next, pi); } catch (Exception ignored) {}
+        }
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/NotifyHelper.java"] = r"""package ru.multitool.fuellog;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.os.Build;
+
+final class NotifyHelper {
+    static final String CHANNEL = "fuel_reminders";
+    static final String CHANNEL_NAME = "Напоминания о сроках";
+
+    private NotifyHelper() { }
+
+    static void ensureChannel(Context c) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        NotificationChannel ch = new NotificationChannel(
+                CHANNEL, CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setDescription("Сроки ТО, страховки и налогов");
+        nm.createNotificationChannel(ch);
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/NotifyReceiver.java"] = r"""package ru.multitool.fuellog;
+
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+public class NotifyReceiver extends BroadcastReceiver {
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (!NotifyStore.isEnabled(context)) return;
+        JSONArray all = NotifyScheduler.parse(NotifyStore.getSchedule(context));
+        long now = System.currentTimeMillis();
+        JSONArray rest = new JSONArray();
+        boolean changed = false;
+        for (int k = 0; k < all.length(); k++) {
+            JSONObject o = all.optJSONObject(k);
+            if (o == null) { changed = true; continue; }
+            long at = o.optLong("at", 0);
+            if (at <= now) {
+                post(context, o);
+                changed = true;
+            } else {
+                rest.put(o);
+            }
+        }
+        if (changed) NotifyStore.setSchedule(context, rest.toString());
+        NotifyScheduler.reschedule(context);
+    }
+
+    private static void post(Context c, JSONObject o) {
+        if (Build.VERSION.SDK_INT >= 33
+                && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                   != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        NotifyHelper.ensureChannel(c);
+        String id = o.optString("id", "");
+        if (id.length() > 64) id = id.substring(0, 64);
+        String title = o.optString("title", "");
+        if (title.length() == 0) title = "Напоминание";
+        if (title.length() > 120) title = title.substring(0, 120);
+        String text = o.optString("text", "");
+        if (text.length() > 300) text = text.substring(0, 300);
+        int req = id.hashCode();
+
+        PendingIntent open = activity(c, req, "fuellog://reminders");
+        PendingIntent done = activity(c, req + 1,
+                "fuellog://reminder-done?id=" + Uri.encode(id));
+        PendingIntent snooze = activity(c, req + 2,
+                "fuellog://reminder-snooze?id=" + Uri.encode(id));
+
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, NotifyHelper.CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_fuel)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .addAction(R.drawable.ic_stat_fuel, "Выполнено", done)
+                .addAction(R.drawable.ic_stat_fuel, "Отложить", snooze);
+        try {
+            NotificationManagerCompat.from(c).notify(req, b.build());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static PendingIntent activity(Context c, int req, String data) {
+        Intent i = new Intent(c, MainActivity.class);
+        i.setData(Uri.parse(data));
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(c, req, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/NotifyBootReceiver.java"] = r"""package ru.multitool.fuellog;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+public class NotifyBootReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (intent == null) return;
+        String a = intent.getAction();
+        if (Intent.ACTION_BOOT_COMPLETED.equals(a)
+                || "android.intent.action.MY_PACKAGE_REPLACED".equals(a)) {
+            NotifyScheduler.reschedule(context);
+        }
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/NotifyBridge.java"] = r"""package ru.multitool.fuellog;
+
+import android.webkit.JavascriptInterface;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/* Мост AndroidNotify: JS присылает готовое расписание и забирает действие. */
+public class NotifyBridge {
+
+    private final MainActivity activity;
+
+    public NotifyBridge(MainActivity activity) { this.activity = activity; }
+
+    private static String clip(String s, int max) {
+        if (s == null) return "";
+        s = s.trim();
+        return s.length() > max ? s.substring(0, max) : s;
+    }
+
+    @JavascriptInterface
+    public void sync(String json) {
+        try {
+            JSONArray src = new JSONArray(json);      // бросает при мусоре
+            if (src.length() > 64) throw new Exception("too many triggers");
+            JSONArray out = new JSONArray();
+            for (int i = 0; i < src.length(); i++) {
+                JSONObject o = src.optJSONObject(i);
+                if (o == null) continue;
+                long at = o.optLong("at", 0);
+                if (at <= 0) continue;
+                JSONObject t = new JSONObject();
+                t.put("id", clip(o.optString("id", ""), 64));
+                t.put("at", at);
+                t.put("title", clip(o.optString("title", "Напоминание"), 120));
+                t.put("text", clip(o.optString("text", ""), 300));
+                out.put(t);
+            }
+            NotifyStore.setSchedule(activity, out.toString());
+            NotifyScheduler.reschedule(activity);
+        } catch (Exception e) {
+            activity.appendLog("E", "notify: sync " + e);
+        }
+    }
+
+    @JavascriptInterface
+    public void setEnabled(boolean en) {
+        try {
+            NotifyStore.setEnabled(activity, en);
+            NotifyScheduler.reschedule(activity);
+            activity.appendLog("I", "notify: enabled=" + en);
+        } catch (Exception e) {
+            activity.appendLog("E", "notify: enabled " + e);
+        }
+    }
+
+    @JavascriptInterface
+    public boolean isEnabled() {
+        try { return NotifyStore.isEnabled(activity); } catch (Exception e) { return false; }
+    }
+
+    @JavascriptInterface
+    public void requestPermission() {
+        try { activity.requestNotifyPermission(); } catch (Exception e) {
+            activity.appendLog("E", "notify: perm " + e);
+        }
+    }
+
+    @JavascriptInterface
+    public String takeAction() {
+        try { return NotifyStore.takeAction(activity); } catch (Exception e) { return ""; }
+    }
+}
 """
 
 # ---- widget resources ----

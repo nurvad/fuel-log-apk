@@ -236,6 +236,7 @@ function bindEvents(){
     }
     if(editId){
       FL.reminders.forEach(function(r){ if(r.id === editId){ for(var k in payload) r[k] = payload[k]; } });
+      if(FL.notify && FL.notify.clearSnooze) FL.notify.clearSnooze(editId);
     }else{
       payload.id = FL.uid();
       FL.reminders.push(payload);
@@ -415,6 +416,13 @@ function bindEvents(){
   on("autoBackupToggle", "change", function(ev){
     FL.lsSet("fuel-log.autoBackup", ev.target.checked ? "1" : "0");
     if(ev.target.checked) FL.report.autoBackup(true);
+  });
+  on("notifyToggle", "change", function(ev){
+    if(!FL.notify) return;
+    var on = !!ev.target.checked;
+    FL.notify.setEnabled(on);
+    if(on) FL.notify.requestPermission();
+    FL.log && FL.log("I", "notify: toggle " + (on ? "on" : "off"));
   });
   on("btnUndo", "click", function(){ undoLast(); closeSettings(); });
   on("btnImport", "click", function(){ FL.el("fileImport").click(); });

@@ -266,6 +266,8 @@
         <select id="styleSelect"></select>
       </div>
       <p class="set-note">Стиль применяется мгновенно и запоминается. Меняется только представление, данные журнала не затрагиваются.</p>
+      <label class="check"><input type="checkbox" id="notifyToggle"> Уведомления о напоминаниях</label>
+      <p class="set-note">Напомнит, когда подходит срок ТО, страховки или налога — в том числе при закрытом приложении (по дате). По пробегу — при открытии приложения и после записи пробега.</p>
       <div class="set-row"><span>Версия</span><b id="appVersion">—</b></div>
       <button class="primary wide" type="button" id="btnUpdate">Проверить обновление</button>
       <p class="set-note">Приложение проверит последнюю версию и предложит скачать APK, если она новее.</p>
@@ -707,6 +709,7 @@
 <script src="js/import.js"></script>
 <script src="js/year.js"></script>
 <script src="js/widget.js"></script>
+<script src="js/notify.js"></script>
 <script src="js/events.js"></script>
 <script src="js/app.js"></script>
 <script src="js/main.js"></script>

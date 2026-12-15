@@ -46,6 +46,10 @@ function init(){
       FL.widget.markReady();
       FL.widget.consume();
     }
+    if(FL.notify){
+      FL.notify.consume();
+      FL.notify.sync();
+    }
     FL.scheduleStartupUpdate && FL.scheduleStartupUpdate();
   });
 }

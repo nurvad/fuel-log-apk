@@ -3,7 +3,7 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.3.1 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.3.2 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
 2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
@@ -55,6 +55,7 @@ gen.py          генератор gradle-проекта, в том числе �
     update.js     проверка и установка обновлений                       ~6 КБ
     import.js     импорт JSON/CSV, два вида топлива, защита от двойного ~8 КБ
     widget.js     снимок для виджетов рабочего стола, deep-link       ~7 КБ
+    notify.js     расписание уведомлений о напоминаниях, мост AndroidNotify ~8 КБ
     events.js     все подписки на события (bindEvents)                ~23,5 КБ
     app.js        режимы экрана и публичный API модулей                  ~0,6 КБ
     main.js       перехват логов, запуск проверки обновления, init()   ~1,6 КБ
@@ -66,7 +67,7 @@ gen.py          генератор gradle-проекта, в том числе �
 ```
 config → core → store → parse → analyze → charts → report → voice
        → ui → entries → dashboard → styles → screens → settings → wizard
-       → update → import → year → widget → events → app → main
+       → update → import → year → widget → notify → events → app → main
 ```
 
 Добавили новый файл — добавьте его в `index.html` до `app.js`. `gen.py` подхватит его сам.
@@ -259,6 +260,23 @@ config → core → store → parse → analyze → charts → report → voice
   `FuelCompactWidget`, `FuelDualWidget`, `FuelTrendWidget`; deep link
   `fuellog://add?fuel=…` и `fuellog://voice` в `MainActivity` (`capture` до `loadUrl`,
   `onNewIntent` → `window.__flWidgetAction`). Виджет — только чтение.
+- **notify.js** — `FL.notify`: `buildTriggers(reminders, a, now, snooze)` — чистая
+  функция расписания (только будущие `at`, дата за `FL.NOTIFY.leadDays` дней до
+  срока в 09:00, пробег при остатке ≤ `leadKm`, снуз на `snoozeDays` вне модели
+  напоминания), `sync()` — отдать расписание в мост `AndroidNotify.sync(json)` с
+  дедупом km-целей (`fuel-log.notifyKm` — массив ключей), `consume()` — забрать
+  одноразовое действие `done|id` / `snooze|id` / `reminders` через
+  `AndroidNotify.takeAction`, `setEnabled`, `requestPermission`, `clearSnooze`.
+  `done` вызывает `completeReminder(id)` → `commit()`; нативный слой данные не
+  меняет. Нативная часть (`gen.py`): `NotifyStore` (SharedPreferences
+  `fuel_notify`: enabled, schedule, action), `NotifyBridge` (мост `AndroidNotify`,
+  валидация JSON и обрезка полей), `NotifyScheduler` (AlarmManager
+  `setAndAllowWhileIdle`, без `SCHEDULE_EXACT_ALARM`), `NotifyHelper` (канал
+  `fuel_reminders`), `NotifyReceiver` (показ уведомления, кнопки, перенос
+  следующего будильника), `NotifyBootReceiver` (`BOOT_COMPLETED` /
+  `MY_PACKAGE_REPLACED`), drawable `ic_stat_fuel`; `MainActivity` — мост
+  `AndroidNotify`, `REQUEST_NOTIFY_PERM` (8006), `capture` до `loadUrl` и в
+  `onNewIntent`, `requestNotifyPermission`, снятие моста в `onDestroy`.
 - **events.js** — `bindEvents()`: FAB, мастер, экраны, формы, лог, импорт, resize;
   FAB-жест изолирован в объекте `fabTag = {timer, pressing, recording}` (короткий тап →
   `openWizard(null)`, удержание 520 мс → `FL.voice.startVoice()`, отпускание/`pointercancel`/
@@ -347,6 +365,15 @@ config → core → store → parse → analyze → charts → report → voice
     В снимке только агрегаты (расход, бак, запас хода, тренд) — без АЗС, фото
     и заметок; deep link `fuellog://add?fuel=…` валидирует метку по
     собственным ключам `FL.FUEL_COLORS` и открывает мастер, а не пишет данные сам.
+15. **Уведомления о напоминаниях — только расписание и показ.** Единственный
+    владелец сроков — `FL.analyze.reminderDue/reminderStatus` в JS; нативный слой
+    не читает IndexedDB и не меняет `FL.reminders`. Действия из уведомления
+    возвращаются в JS deep link (`done|id` / `snooze|id` / `reminders`), где
+    `done` идёт через `completeReminder(id)` → `commit()`, а `snooze` хранится
+    вне записи (`fuel-log.notifySnooze`). Снуз сбрасывается при «Готово»,
+    удалении и правке напоминания. Точные будильники (`SCHEDULE_EXACT_ALARM`) не
+    запрашивать; `POST_NOTIFICATIONS` — только по тумблеру в настройках; новые
+    Java-классы не класть в блок `// >>> updater` (RuStore-сборка его вырезает).
 
 ## 4. Хрупкие места (проверять после каждой правки)
 
@@ -517,6 +544,19 @@ config → core → store → parse → analyze → charts → report → voice
   В `WidgetViews` строка бака на «Приборе» видима и без данных: в ней заглушка
   «Добавьте заправку». Метка из deep link проверяется `hasOwnProperty` по
   `FL.FUEL_COLORS`, а не истинностью (`"toString"`/`"__proto__"` иначе проходят).
+- Уведомления (2.3.2) — `buildTriggers` не создаёт триггер для даты, если окно
+  `leadDays` уже началось (`at <= now`), и для просроченных: это осознанная
+  семантика (повтор о просрочке — баннер `renderReminderBanner`). km-триггер
+  срабатывает только при `sync()` (открытие/запись пробега) с `at = now + 2 с`
+  и дедуплицируется массивом ключей `fuel-log.notifyKm`; при добавлении нового
+  km-напоминания ключ другой, уведомление возможно снова. Снуз хранится в
+  `fuel-log.notifySnooze` (`{id: untilMs}`), очищается при `completeReminder`,
+  удалении и правке. `setAndAllowWhileIdle` неточный (без разрешения), в Doze
+  окно может задержаться; после force-stop будильники платформой снимаются до
+  следующего запуска, после перезагрузки расписание восстанавливает
+  `NotifyBootReceiver`. `MainActivity` остаётся `exported=true` (лаунчер), поэтому
+  явный intent с `fuellog://reminder-done` от другого приложения технически
+  возможен — id проверяется по `FL.reminders` в `consume()`, но не по источнику.
 
 ## 5. Правила правки (для ИИ)
 
@@ -1192,3 +1232,62 @@ atio); в «Сравнении» «Траты» отрезка без смеша
 - `js/widget.js`, снимок JSON v1, deep link, манифест, тесты и число разрешений
   не менялись; `version.txt`/`APP_VERSION` остались `2.3.0`, в `CHANGELOG`
   2.3.0 добавлен пункт о масштабировании.
+
+## 22. Релиз 2.3.2 (15.12.2026): уведомления о напоминаниях
+
+Патч `ПАТЧ-2.4.x-уведомления-о-напоминаниях.md` применён на базе 2.3.1 (номер
+выпуска — 2.3.2). Модель: JS остаётся единственным владельцем сроков и считает
+абсолютные метки `at`, нативный слой хранит расписание в SharedPreferences
+`fuel_notify`, ставит один будильник AlarmManager и показывает уведомление.
+
+Что изменилось:
+
+- `js/notify.js` (новый) — `FL.notify.buildTriggers/sync/consume/setEnabled/
+  requestPermission/clearSnooze`; `fuel-log.notifySnooze`, `fuel-log.notifyKm`.
+- `js/config.js` — `FL.NOTIFY = {leadDays: 2, leadKm: 500, snoozeDays: 3}`,
+  версия 2.3.2 и запись CHANGELOG.
+- `index.html` — тумблер `#notifyToggle` в настройках и `js/notify.js` между
+  `widget.js` и `events.js`.
+- `js/settings.js` — состояние и доступность тумблера по мосту `AndroidNotify`.
+- `js/events.js` — подписка `notifyToggle`, `clearSnooze` при правке напоминания.
+- `js/screens.js` — `clearSnooze` при «Готово» и удалении напоминания.
+- `js/dashboard.js` — `FL.notify.sync()` в `commit()` после `FL.widget.push()`.
+- `js/main.js` — `consume()` + `sync()` при старте после загрузки состояния.
+- `gen.py` — разрешения `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`;
+  `NotifyReceiver` (exported=false), `NotifyBootReceiver` (exported=true);
+  классы `NotifyStore`, `NotifyScheduler`, `NotifyHelper`, `NotifyReceiver`,
+  `NotifyBootReceiver`, `NotifyBridge`; `MainActivity` — мост `AndroidNotify`,
+  `REQUEST_NOTIFY_PERM=8006`, `requestNotifyPermission`, `NotifyStore.capture` в
+  `onCreate` (до `loadUrl`) и `onNewIntent`, колбэк `__flNotifyAction` /
+  `__flNotifyPerm`, снятие моста в `onDestroy`; drawable `ic_stat_fuel`.
+- `test/notify.test.js` (N-1…N-7) — в обоих job CI после `widget.test.js`.
+- Версия 2.3.2 в `version.txt` (строка 1 + ссылка), `config.js`, `README.md`,
+  `PROJECT.md`.
+
+Критический разбор патча (что исправлено относительно текста):
+
+- **Дедуп km-целей.** Патч хранил один последний ключ `fuel-log.notifyKm`: при
+  двух напоминаниях с пробегом первое срабатывало бы снова после каждой записи.
+  Теперь хранится JSON-массив ключей (до 32), `buildTriggers` проверяет вхождение.
+- **Снуз не очищался.** После «Готово»/удаления/правки напоминания активный снуз
+  мог позже показать «Отложено» для уже закрытой цели. Добавлен
+  `FL.notify.clearSnooze(id)` и вызовы в `completeReminder`, `deleteReminder` и
+  сохранении формы.
+- **Иконка кнопок уведомления.** В патче `addAction(0, …)`; заменено на
+  `R.drawable.ic_stat_fuel` (на части прошивок нулевая иконка ломает кнопку).
+- **Просроченные триггеры в расписании.** `NotifyReceiver` теперь удаляет все
+  сработавшие/просроченные записи независимо от результата `post()` (при
+  отозванном разрешении они не копились в prefs).
+- **Валидация входа моста.** `NotifyBridge.sync` не только проверяет JSON и
+  лимит 64, но и обрезает `id` (64), `title` (120), `text` (300), отбрасывает
+  `at <= 0` — в SharedPreferences и уведомление не попадут длинные строки из
+  импортированных данных.
+- **Клик по уведомлению** теперь открывает экран «Сроки»: `fuellog://reminders`
+  обрабатывается в `NotifyStore.capture` и `FL.notify.consume()` (`openReminders`).
+- Остальные риски патча приняты и описаны в §4 (дата-окно `at <= now` не
+  ставится; km — только при `sync`; неточный будильник; force-stop; exported
+  MainActivity).
+
+Ограничение проверки: Java и ресурсы компилируются только в CI (локально нет
+`javac`/`gradle`); уведомления, разрешение Android 13+, перезагрузка и действия
+из уведомления — ручная приёмка на устройстве.

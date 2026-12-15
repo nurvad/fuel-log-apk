@@ -144,6 +144,7 @@ function completeReminder(id){
     }
     if(!byDate && !byOdo) r.doneDate = today;
   });
+  if(FL.notify && FL.notify.clearSnooze) FL.notify.clearSnooze(id);
   commit();
   FL.log && FL.log("I", "completeReminder: id=" + id);
   renderRemindersScreen();
@@ -153,6 +154,7 @@ function deleteReminder(id){
   var victim = null;
   FL.reminders.forEach(function(r){ if(r.id === id) victim = r; });
   FL.reminders = FL.reminders.filter(function(r){ return r.id !== id; });
+  if(FL.notify && FL.notify.clearSnooze) FL.notify.clearSnooze(id);
   commit();
   FL.log && FL.log("I", "deleteReminder: id=" + id + (victim ? " title=" + victim.title : "") + ", total=" + FL.reminders.length);
   renderRemindersScreen();

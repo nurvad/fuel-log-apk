@@ -562,5 +562,6 @@ function commit(){
   FL.store.saveState("commit");
   renderAll();
   if(FL.widget) FL.widget.push();
+  if(FL.notify) FL.notify.sync();
   FL.report.autoBackup();
 }

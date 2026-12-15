@@ -33,6 +33,14 @@ function openSettings(){
   renderStyleSelect();
   FL.el("autoBackupToggle").checked = FL.lsGet("fuel-log.autoBackup", "") === "1";
   FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup();
+  var nt = FL.el("notifyToggle");
+  if(nt){
+    var hasNotify = window.AndroidNotify && typeof window.AndroidNotify.isEnabled === "function";
+    nt.disabled = !hasNotify;
+    nt.checked = hasNotify ? (function(){
+      try { return !!window.AndroidNotify.isEnabled(); } catch(e){ return false; }
+    })() : false;
+  }
   var groups = FL.CHANGELOG || [];
   if(FL.STORE_BUILD){
     groups = groups.filter(function(g){ return FL.report.compareVersions(g.version, "2.0.0") >= 0; });
