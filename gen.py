@@ -1671,6 +1671,7 @@ public class WidgetBridge {
 files["app/src/main/java/ru/multitool/fuellog/WidgetViews.java"] = r"""package ru.multitool.fuellog;
 
 import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -1680,6 +1681,8 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.net.Uri;
+import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -1687,7 +1690,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /* Сборка RemoteViews и картинок (спидометр, спарклайн).
-   Всё, что не смогли отрисовать, деградирует в текстовые заглушки. */
+   Всё, что не смогли отрисовать, деградирует в текстовые заглушки.
+   Размер текста и графики подстраивается под реальную высоту ячейки,
+   которую сообщает лончер: на разных прошивках 4×2 даёт от 110 до 190 dp.
+   Базовые размеры при k = 1 рассчитаны ровно на minHeight (110/40/110 dp),
+   поэтому на минимальной ячейке ничего не обрезается. */
 final class WidgetViews {
 
     static final String KIND_GAUGE = "gauge";
@@ -1699,13 +1706,15 @@ final class WidgetViews {
 
     static RemoteViews build(Context c, String kind, int appWidgetId) {
         int layout = R.layout.widget_gauge;
-        if (KIND_COMPACT.equals(kind)) layout = R.layout.widget_compact;
-        else if (KIND_DUAL.equals(kind)) layout = R.layout.widget_dual;
-        else if (KIND_TREND.equals(kind)) layout = R.layout.widget_trend;
+        int defW = 250, defH = 110;
+        if (KIND_COMPACT.equals(kind)) { layout = R.layout.widget_compact; defH = 40; }
+        else if (KIND_DUAL.equals(kind)) { layout = R.layout.widget_dual; }
+        else if (KIND_TREND.equals(kind)) { layout = R.layout.widget_trend; defW = 110; }
 
+        int[] sz = widgetSize(c, appWidgetId, defW, defH);
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
         try {
-            fill(c, v, kind, appWidgetId);
+            fill(c, v, kind, appWidgetId, sz[0], sz[1]);
         } catch (Exception e) {
             android.util.Log.e("FuelWidget", "build " + kind + ": " + e);
         }
@@ -1720,13 +1729,48 @@ final class WidgetViews {
         FuelTrendWidget.updateAll(c);
     }
 
-    private static void fill(Context c, RemoteViews v, String kind, int id) {
+    /* Портретные размеры ячейки в dp: ширина MIN_WIDTH, высота MAX_HEIGHT
+       (так их отдают лончеры); зажимаем в разумные пределы. */
+    private static int[] widgetSize(Context c, int id, int defW, int defH) {
+        try {
+            Bundle o = AppWidgetManager.getInstance(c).getAppWidgetOptions(id);
+            int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, defW);
+            int h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, defH);
+            if (w < defW) w = defW;
+            if (h < defH) h = defH;
+            if (w > 520) w = 520;
+            if (h > 320) h = 320;
+            return new int[]{w, h};
+        } catch (Exception e) {
+            return new int[]{defW, defH};
+        }
+    }
+
+    private static float clampF(float v, float lo, float hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    private static void sp(RemoteViews v, int viewId, float size) {
+        v.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, Math.round(size * 10f) / 10f);
+    }
+
+    private static void fill(Context c, RemoteViews v, String kind, int id, int wDp, int hDp) {
         JSONObject s = WidgetStore.loadState(c);
         boolean has = s != null && s.optBoolean("hasData", false);
         JSONObject p = has ? s.optJSONObject("primary") : null;
         JSONObject sec = has ? s.optJSONObject("second") : null;
 
         if (KIND_GAUGE.equals(kind)) {
+            float k = clampF(hDp / 110f, 1f, 1.65f);
+            sp(v, R.id.w_label, 9f * k);
+            sp(v, R.id.w_avg, 24f * k);
+            sp(v, R.id.w_unit, 10f * k);
+            sp(v, R.id.w_delta, 9.5f * k);
+            sp(v, R.id.w_tank, 10f * k);
+            sp(v, R.id.w_range, 10f * k);
+            sp(v, R.id.w_add, 11.5f * k);
+            sp(v, R.id.w_voice, 11f * k);
+
             v.setTextViewText(R.id.w_avg, str(p, "avgText", "—"));
             v.setTextViewText(R.id.w_unit, str(p, "unitText", ""));
 
@@ -1753,27 +1797,46 @@ final class WidgetViews {
             int color = colorOf(c, p, R.color.widget_primary);
             float value = p == null ? 0f : (float) p.optDouble("gaugeValue", 0d);
             float max = p == null ? 2f : (float) p.optDouble("gaugeMax", 2d);
+            int gw = Math.round(clampF(Math.min(126f * k, wDp * 0.46f), 72f, 150f));
+            int gh = Math.round(clampF(Math.min(gw * 0.64f, (hDp - 42f) * 0.85f), 40f, 96f));
             v.setImageViewBitmap(R.id.w_gauge,
-                    gauge(c, 74, 40, value, max, color, str(p, "label", "")));
+                    gauge(c, gw, gh, value, max, color, str(p, "label", "")));
 
             v.setOnClickPendingIntent(R.id.w_add, action(c, id * 10 + 1, "fuellog://add"));
             v.setOnClickPendingIntent(R.id.w_voice, action(c, id * 10 + 2, "fuellog://voice"));
 
         } else if (KIND_COMPACT.equals(kind)) {
+            float k = clampF(hDp / 40f, 1f, 1.45f);
+            sp(v, R.id.w_avg, 21f * k);
+            sp(v, R.id.w_unit, 10.5f * k);
+            sp(v, R.id.w_delta, 9.5f * k);
+            sp(v, R.id.w_add, Math.min(24f, 20f * k));
             v.setTextViewText(R.id.w_avg, str(p, "avgText", "—"));
             v.setTextViewText(R.id.w_unit,
                     has ? str(p, "unitText", "") : c.getString(R.string.widget_placeholder));
             String delta = str(p, "deltaText", "");
             v.setTextViewText(R.id.w_delta, delta);
             v.setViewVisibility(R.id.w_delta, delta.length() == 0 ? View.GONE : View.VISIBLE);
+            int mini = Math.round(clampF(26f * k, 24f, 38f));
             v.setImageViewBitmap(R.id.w_mini,
-                    gauge(c, 18, 18,
+                    gauge(c, mini, mini,
                             p == null ? 0f : (float) p.optDouble("gaugeValue", 0d),
                             p == null ? 2f : (float) p.optDouble("gaugeMax", 2d),
                             colorOf(c, p, R.color.widget_primary), ""));
             v.setOnClickPendingIntent(R.id.w_add, action(c, id * 10 + 1, "fuellog://add"));
 
         } else if (KIND_DUAL.equals(kind)) {
+            float k = clampF(hDp / 110f, 1f, 1.55f);
+            sp(v, R.id.w_fuel1, 10f * k);
+            sp(v, R.id.w_avg1, 20f * k);
+            sp(v, R.id.w_unit1, 9.5f * k);
+            sp(v, R.id.w_note1, 10f * k);
+            sp(v, R.id.w_fuel2, 10f * k);
+            sp(v, R.id.w_avg2, 20f * k);
+            sp(v, R.id.w_unit2, 9.5f * k);
+            sp(v, R.id.w_note2, 10f * k);
+            sp(v, R.id.w_add1, 11.5f * k);
+            sp(v, R.id.w_add2, 11.5f * k);
             String l1 = str(p, "label", "");
             v.setTextViewText(R.id.w_fuel1, l1);
             v.setTextViewText(R.id.w_avg1, str(p, "avgText", "—"));
@@ -1803,6 +1866,12 @@ final class WidgetViews {
             }
 
         } else {
+            float k = clampF(Math.min(wDp, hDp) / 110f, 1f, 1.4f);
+            sp(v, R.id.w_label, 9f * k);
+            sp(v, R.id.w_avg, 22f * k);
+            sp(v, R.id.w_unit, 9.5f * k);
+            sp(v, R.id.w_delta, 9f * k);
+            sp(v, R.id.w_add, Math.min(16f, 12f * k));
             v.setTextViewText(R.id.w_avg, str(p, "avgText", "—"));
             v.setTextViewText(R.id.w_unit, str(p, "unitText", ""));
             String delta = str(p, "deltaText", "");
@@ -1819,7 +1888,9 @@ final class WidgetViews {
             if (tr != null && tr.length() >= 2) {
                 float[] vals = new float[tr.length()];
                 for (int i = 0; i < tr.length(); i++) vals[i] = (float) tr.optDouble(i, 0d);
-                sparkBm = spark(c, vals, colorOf(c, p, R.color.widget_primary), 76, 8);
+                int sw = Math.round(clampF(wDp - 20f, 50f, 150f));
+                int sh = Math.round(clampF(hDp * 0.30f, 14f, 40f));
+                sparkBm = spark(c, vals, colorOf(c, p, R.color.widget_primary), sw, sh);
             }
             v.setViewVisibility(R.id.w_spark, sparkBm == null ? View.GONE : View.VISIBLE);
             if (sparkBm != null) v.setImageViewBitmap(R.id.w_spark, sparkBm);
@@ -2119,6 +2190,13 @@ files["app/src/main/res/drawable/widget_btn_primary.xml"] = """<?xml version="1.
 </shape>
 """
 
+files["app/src/main/res/drawable/widget_btn_round.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="99dp" />
+    <solid android:color="@color/widget_primary" />
+</shape>
+"""
+
 files["app/src/main/res/drawable/widget_pill.xml"] = """<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="99dp" />
@@ -2183,10 +2261,10 @@ files["app/src/main/res/layout/widget_gauge.xml"] = """<?xml version="1.0" encod
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:paddingLeft="8dp"
-    android:paddingRight="8dp"
-    android:paddingTop="3dp"
-    android:paddingBottom="3dp"
+    android:paddingLeft="10dp"
+    android:paddingRight="10dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp"
     android:background="@drawable/widget_card">
 
     <LinearLayout
@@ -2206,7 +2284,7 @@ files["app/src/main/res/layout/widget_gauge.xml"] = """<?xml version="1.0" encod
             android:text="@string/widget_avg_short"
             android:textAllCaps="true"
             android:textColor="@color/widget_muted"
-            android:textSize="8sp" />
+            android:textSize="9sp" />
 
         <TextView
             android:id="@+id/w_delta"
@@ -2215,27 +2293,29 @@ files["app/src/main/res/layout/widget_gauge.xml"] = """<?xml version="1.0" encod
             android:background="@drawable/widget_pill"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:paddingLeft="5dp"
-            android:paddingRight="5dp"
-            android:paddingTop="1dp"
-            android:paddingBottom="1dp"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
             android:text="▼ 0,34"
             android:textColor="@color/widget_primary"
-            android:textSize="8sp" />
+            android:textSize="9.5sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:layout_marginTop="2dp"
         android:orientation="horizontal"
-        android:gravity="top">
+        android:gravity="center_vertical">
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:gravity="center_vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -2248,7 +2328,7 @@ files["app/src/main/res/layout/widget_gauge.xml"] = """<?xml version="1.0" encod
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:includeFontPadding="false"
-                    android:fontFamily="monospace"
+                    android:fontFamily="sans-serif-medium"
                     android:maxLines="1"
                     android:text="8,4"
                     android:textColor="@color/widget_ink"
@@ -2258,20 +2338,20 @@ files["app/src/main/res/layout/widget_gauge.xml"] = """<?xml version="1.0" encod
                     android:id="@+id/w_unit"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginLeft="3dp"
+                    android:layout_marginLeft="4dp"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:paddingBottom="2dp"
+                    android:paddingBottom="3dp"
                     android:text="л/100"
                     android:textColor="@color/widget_muted"
-                    android:textSize="8sp" />
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/w_tankrow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
@@ -2283,14 +2363,14 @@ files["app/src/main/res/layout/widget_gauge.xml"] = """<?xml version="1.0" encod
                     android:maxLines="1"
                     android:text="В баке 62%"
                     android:textColor="@color/widget_muted"
-                    android:textSize="8sp" />
+                    android:textSize="10sp" />
 
                 <ProgressBar
                     android:id="@+id/w_tankbar"
                     style="?android:attr/progressBarStyleHorizontal"
-                    android:layout_width="24dp"
-                    android:layout_height="3dp"
-                    android:layout_marginLeft="4dp"
+                    android:layout_width="40dp"
+                    android:layout_height="4dp"
+                    android:layout_marginLeft="5dp"
                     android:max="100"
                     android:progress="62"
                     android:indeterminate="false"
@@ -2300,55 +2380,57 @@ files["app/src/main/res/layout/widget_gauge.xml"] = """<?xml version="1.0" encod
                     android:id="@+id/w_range"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginLeft="4dp"
+                    android:layout_marginLeft="5dp"
                     android:layout_weight="1"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:text="~410 км"
                     android:textColor="@color/widget_muted"
-                    android:textSize="8sp" />
+                    android:textSize="10sp" />
             </LinearLayout>
         </LinearLayout>
 
         <ImageView
             android:id="@+id/w_gauge"
-            android:layout_width="74dp"
-            android:layout_height="40dp"
-            android:layout_marginLeft="4dp"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.78"
+            android:layout_marginLeft="5dp"
+            android:scaleType="fitCenter"
             android:contentDescription="@string/widget_gauge_desc" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/w_add"
             android:layout_width="0dp"
-            android:layout_height="18dp"
+            android:layout_height="30dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_primary"
             android:gravity="center"
             android:maxLines="1"
             android:text="@string/widget_action_add"
             android:textColor="@color/widget_primary_ink"
-            android:textSize="10sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/w_voice"
-            android:layout_width="58dp"
-            android:layout_height="18dp"
-            android:layout_marginLeft="4dp"
+            android:layout_width="76dp"
+            android:layout_height="30dp"
+            android:layout_marginLeft="5dp"
             android:background="@drawable/widget_btn"
             android:gravity="center"
             android:maxLines="1"
             android:text="@string/widget_action_voice"
             android:textColor="@color/widget_ink2"
-            android:textSize="10sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>
 """
@@ -2360,56 +2442,57 @@ files["app/src/main/res/layout/widget_compact.xml"] = """<?xml version="1.0" enc
     android:layout_height="match_parent"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingLeft="10dp"
-    android:paddingRight="6dp"
+    android:paddingLeft="12dp"
+    android:paddingRight="8dp"
     android:paddingTop="4dp"
     android:paddingBottom="4dp"
     android:background="@drawable/widget_card">
 
     <ImageView
         android:id="@+id/w_mini"
-        android:layout_width="20dp"
-        android:layout_height="20dp"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:scaleType="fitCenter"
         android:contentDescription="@string/widget_compact_desc" />
 
     <TextView
         android:id="@+id/w_avg"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginLeft="7dp"
+        android:layout_marginLeft="8dp"
         android:includeFontPadding="false"
-        android:fontFamily="monospace"
+        android:fontFamily="sans-serif-medium"
         android:maxLines="1"
         android:text="8,4"
         android:textColor="@color/widget_ink"
-        android:textSize="16sp" />
+        android:textSize="21sp" />
 
     <TextView
         android:id="@+id/w_unit"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginLeft="3dp"
+        android:layout_marginLeft="4dp"
         android:includeFontPadding="false"
         android:maxLines="1"
         android:text="л/100"
         android:textColor="@color/widget_muted"
-        android:textSize="9sp" />
+        android:textSize="10.5sp" />
 
     <TextView
         android:id="@+id/w_delta"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginLeft="6dp"
+        android:layout_marginLeft="8dp"
         android:background="@drawable/widget_pill"
         android:includeFontPadding="false"
-        android:paddingLeft="5dp"
-        android:paddingRight="5dp"
-        android:paddingTop="1dp"
-        android:paddingBottom="1dp"
+        android:paddingLeft="6dp"
+        android:paddingRight="6dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
         android:maxLines="1"
         android:text="▼ 0,34"
         android:textColor="@color/widget_primary"
-        android:textSize="9sp" />
+        android:textSize="9.5sp" />
 
     <TextView
         android:layout_width="0dp"
@@ -2418,14 +2501,14 @@ files["app/src/main/res/layout/widget_compact.xml"] = """<?xml version="1.0" enc
 
     <TextView
         android:id="@+id/w_add"
-        android:layout_width="22dp"
-        android:layout_height="22dp"
-        android:background="@drawable/widget_btn_primary"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:background="@drawable/widget_btn_round"
         android:gravity="center"
         android:includeFontPadding="false"
         android:text="+"
         android:textColor="@color/widget_primary_ink"
-        android:textSize="16sp"
+        android:textSize="20sp"
         android:textStyle="bold" />
 </LinearLayout>
 """
@@ -2436,10 +2519,10 @@ files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encodi
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:paddingLeft="8dp"
-    android:paddingRight="8dp"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp"
+    android:paddingLeft="10dp"
+    android:paddingRight="10dp"
+    android:paddingTop="5dp"
+    android:paddingBottom="5dp"
     android:background="@drawable/widget_card">
 
     <LinearLayout
@@ -2453,7 +2536,8 @@ files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encodi
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:gravity="center_vertical">
 
             <TextView
                 android:id="@+id/w_fuel1"
@@ -2464,12 +2548,13 @@ files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encodi
                 android:ellipsize="end"
                 android:text="АИ-95"
                 android:textColor="@color/widget_ink2"
-                android:textSize="9sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:orientation="horizontal"
                 android:gravity="bottom">
 
@@ -2478,31 +2563,31 @@ files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encodi
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:includeFontPadding="false"
-                    android:fontFamily="monospace"
+                    android:fontFamily="sans-serif-medium"
                     android:maxLines="1"
                     android:text="7,6"
                     android:textColor="@color/widget_ink"
-                    android:textSize="18sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:id="@+id/w_unit1"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginLeft="3dp"
+                    android:layout_marginLeft="4dp"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:paddingBottom="2dp"
+                    android:paddingBottom="3dp"
                     android:text="л/100"
                     android:textColor="@color/widget_muted"
-                    android:textSize="8sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <ProgressBar
                 android:id="@+id/w_bar1"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="3dp"
-                android:layout_marginTop="2dp"
+                android:layout_height="4dp"
+                android:layout_marginTop="3dp"
                 android:max="100"
                 android:progress="58"
                 android:indeterminate="false"
@@ -2512,13 +2597,13 @@ files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encodi
                 android:id="@+id/w_note1"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:text="В баке 58% · ~402 км"
                 android:textColor="@color/widget_muted"
-                android:textSize="8sp" />
+                android:textSize="10sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -2526,8 +2611,9 @@ files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encodi
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginLeft="8dp"
-            android:orientation="vertical">
+            android:layout_marginLeft="10dp"
+            android:orientation="vertical"
+            android:gravity="center_vertical">
 
             <TextView
                 android:id="@+id/w_fuel2"
@@ -2538,12 +2624,13 @@ files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encodi
                 android:ellipsize="end"
                 android:text="Газ"
                 android:textColor="@color/widget_ink2"
-                android:textSize="9sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:orientation="horizontal"
                 android:gravity="bottom">
 
@@ -2552,31 +2639,31 @@ files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encodi
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:includeFontPadding="false"
-                    android:fontFamily="monospace"
+                    android:fontFamily="sans-serif-medium"
                     android:maxLines="1"
                     android:text="9,9"
                     android:textColor="@color/widget_ink"
-                    android:textSize="18sp" />
+                    android:textSize="20sp" />
 
                 <TextView
                     android:id="@+id/w_unit2"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginLeft="3dp"
+                    android:layout_marginLeft="4dp"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:paddingBottom="2dp"
+                    android:paddingBottom="3dp"
                     android:text="л/100"
                     android:textColor="@color/widget_muted"
-                    android:textSize="8sp" />
+                    android:textSize="9.5sp" />
             </LinearLayout>
 
             <ProgressBar
                 android:id="@+id/w_bar2"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="3dp"
-                android:layout_marginTop="2dp"
+                android:layout_height="4dp"
+                android:layout_marginTop="3dp"
                 android:max="100"
                 android:progress="41"
                 android:indeterminate="false"
@@ -2586,47 +2673,47 @@ files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encodi
                 android:id="@+id/w_note2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="2dp"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:text="В баке 41% · ~168 км"
                 android:textColor="@color/widget_muted"
-                android:textSize="8sp" />
+                android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="6dp"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/w_add1"
             android:layout_width="0dp"
-            android:layout_height="18dp"
+            android:layout_height="30dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_primary"
             android:gravity="center"
             android:maxLines="1"
             android:text="+ Заправка"
             android:textColor="@color/widget_primary_ink"
-            android:textSize="9.5sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/w_add2"
             android:layout_width="0dp"
-            android:layout_height="18dp"
+            android:layout_height="30dp"
             android:layout_weight="1"
-            android:layout_marginLeft="4dp"
+            android:layout_marginLeft="5dp"
             android:background="@drawable/widget_btn"
             android:gravity="center"
             android:maxLines="1"
             android:text="+ Заправка"
             android:textColor="@color/widget_ink2"
-            android:textSize="9.5sp" />
+            android:textSize="11.5sp" />
     </LinearLayout>
 </LinearLayout>
 """
@@ -2637,10 +2724,10 @@ files["app/src/main/res/layout/widget_trend.xml"] = """<?xml version="1.0" encod
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:paddingLeft="6dp"
-    android:paddingRight="6dp"
-    android:paddingTop="3dp"
-    android:paddingBottom="3dp"
+    android:paddingLeft="8dp"
+    android:paddingRight="8dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp"
     android:background="@drawable/widget_card">
 
     <LinearLayout
@@ -2660,13 +2747,13 @@ files["app/src/main/res/layout/widget_trend.xml"] = """<?xml version="1.0" encod
             android:text="@string/widget_trend_short"
             android:textAllCaps="true"
             android:textColor="@color/widget_muted"
-            android:textSize="8sp" />
+            android:textSize="9sp" />
 
         <TextView
             android:id="@+id/w_add"
-            android:layout_width="18dp"
-            android:layout_height="18dp"
-            android:background="@drawable/widget_btn_primary"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:background="@drawable/widget_btn_round"
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="+"
@@ -2679,12 +2766,13 @@ files["app/src/main/res/layout/widget_trend.xml"] = """<?xml version="1.0" encod
         android:id="@+id/w_avg"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:includeFontPadding="false"
-        android:fontFamily="monospace"
+        android:fontFamily="sans-serif-medium"
         android:maxLines="1"
         android:text="8,4"
         android:textColor="@color/widget_ink"
-        android:textSize="20sp" />
+        android:textSize="22sp" />
 
     <TextView
         android:id="@+id/w_unit"
@@ -2694,27 +2782,32 @@ files["app/src/main/res/layout/widget_trend.xml"] = """<?xml version="1.0" encod
         android:maxLines="1"
         android:text="л/100"
         android:textColor="@color/widget_muted"
-        android:textSize="8sp" />
+        android:textSize="9.5sp" />
 
     <TextView
         android:id="@+id/w_delta"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="1dp"
+        android:layout_marginTop="2dp"
         android:background="@drawable/widget_pill"
         android:includeFontPadding="false"
         android:maxLines="1"
-        android:paddingLeft="4dp"
-        android:paddingRight="4dp"
+        android:paddingLeft="5dp"
+        android:paddingRight="5dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
         android:text="▼ 0,34"
         android:textColor="@color/widget_primary"
-        android:textSize="8sp" />
+        android:textSize="9sp" />
 
     <ImageView
         android:id="@+id/w_spark"
         android:layout_width="match_parent"
-        android:layout_height="8dp"
-        android:layout_marginTop="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="3dp"
+        android:minHeight="12dp"
+        android:scaleType="fitCenter"
         android:contentDescription="@string/widget_trend_desc" />
 </LinearLayout>
 """
