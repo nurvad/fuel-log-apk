@@ -120,7 +120,9 @@ function voiceSummary(){
   var parts = [];
   var mainFuel = a.featured ? a.featured.label : (a.byFuel[0] ? a.byFuel[0].label : "");
   var unitWord = FL.isEnergy(mainFuel) ? "кВт·ч" : "литра";
-  parts.push("Расход " + (a.avg === null ? "ещё не рассчитан" : FL.fmt(a.avg, 2) + " " + unitWord + " на сто километров"));
+  var avgText = a.avg === null ? "ещё не рассчитан" : FL.fmt(a.avg, 2) + " " + unitWord + " на сто километров";
+  if(a.avg !== null && a.method === "segment") avgText += " (предварительно, полных баков нет)";
+  parts.push("Расход " + avgText);
   parts.push("Заправки на " + FL.fmt(s.fuel, 0) + " рублей");
   if(s.other > 0) parts.push("прочие расходы " + FL.fmt(s.other, 0) + " рублей");
   parts.push("итого " + FL.fmt(s.total, 0) + " рублей");

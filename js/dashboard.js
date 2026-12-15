@@ -16,15 +16,22 @@ function emptyJournal(a){
   }
   return {title: "Записей пока нет", text: "Нажмите «+» в правом нижнем углу и введите пробег, объём, топливо и цену."};
 }
-function basisNote(){
-  var note = "Расход и ₽/км — по полным отрезкам; пробег, объём, траты и цена — по всем заправкам.";
+function basisNote(a){
+  var note;
+  if(a && a.method === "full"){
+    note = "Расход и ₽/км — по полным отрезкам; пробег, объём, траты и цена — по всем заправкам.";
+  }else if(a && a.avg !== null){
+    note = "Полных баков нет — расход предварительно по всем заправкам с пробегом; пробег, объём, траты и цена — по всем заправкам.";
+  }else{
+    note = "Расход пока не рассчитан — нужно минимум две заправки с пробегом; пробег, объём, траты и цена — по всем заправкам.";
+  }
   if(FL.vehicle && FL.vehicle.fuel2){
     note += " Второе топливо (" + FL.vehicle.fuel2 + ") учитывается отдельно.";
   }
   return note;
 }
-function basisNoteHtml(){
-  return "<div class='basis-note'>" + FL.esc(basisNote()) + "</div>";
+function basisNoteHtml(a){
+  return "<div class='basis-note'>" + FL.esc(basisNote(a)) + "</div>";
 }
 function anomalyMarginPct(){
   return (FL.ANOMALY && FL.ANOMALY.marginPct) || 25;
@@ -89,11 +96,11 @@ function renderKpis(a){
   if(!primary || avg === null){
     method = "нужно минимум две заправки с пробегом";
   }else if((a.byFuel || []).length <= 1){
-    method = primary.method === "full" ? "по полным отрезкам" : "по всем отрезкам (нет двух полных баков)";
+    method = FL.analyze.methodLabel(primary);
   }else if(secondary){
-    method = primary.label + " и " + secondary.label + " — по своим полным отрезкам";
+    method = primary.label + " и " + secondary.label + " — " + FL.analyze.methodLabel(primary);
   }else{
-    method = primary.label + " — по своим полным отрезкам";
+    method = primary.label + " — " + FL.analyze.methodLabel(primary);
   }
   FL.el("methodNote").textContent = method;
 
@@ -154,7 +161,7 @@ function renderKpis(a){
     : (priceBits.length > 1 ? priceBits.join(" · ") : "по всем " + priceOwnerUnit + " · " + priceBits[0]);
 
   var bn = FL.el("basisNote");
-  if(bn) bn.textContent = basisNote();
+  if(bn) bn.textContent = basisNote(a);
 
   renderFuelLegend(a);
   FL.charts.renderGauge(gaugeNeedle(primary), gaugeNeedle(secondary));

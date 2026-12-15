@@ -200,4 +200,70 @@ near(t3.level2, 60, "E-3 уровень батареи");
 near(t3.range, 500, "E-3 запас бензина");
 near(t3.range2, 545.45, "E-3 запас батареи");
 
+/* C-9: только частичные заправки — расход предварительный, первая не входит */
+var r9 = A.fuelConsumption("АИ-95", [
+  entry(20, 1000, false, {date: "2026-02-01"}),
+  entry(25, 1200, false, {date: "2026-02-05"}),
+  entry(30, 1400, false, {date: "2026-02-10"})
+]);
+assert.equal(r9.ff.length, 0);
+assert.equal(r9.method, "segment");
+near(r9.avg, 13.75, "C-9 avg");
+
+/* C-10: одна частичная запись — расхода нет, метод всё равно segment */
+var r10 = A.fuelConsumption("АИ-95", [
+  entry(20, 1000, false, {date: "2026-02-01"})
+]);
+assert.equal(r10.avg, null);
+assert.equal(r10.method, "segment");
+
+/* C-11: регрессия полного бака — method === full */
+assert.equal(r1.method, "full");
+assert.equal(r6.method, "full");
+assert.equal(r8.method, "full");
+assert.equal(a5.byFuel.filter(function(f){ return f.label === "АИ-95"; })[0].method, "full");
+assert.equal(a5.byFuel.filter(function(f){ return f.label === "Газ"; })[0].method, "full");
+
+/* C-12: частичная + затем два полных — метод полного бака, прежние числа */
+var r12 = A.fuelConsumption("АИ-95", [
+  entry(45, 1000, true, {date: "2026-03-01"}),
+  entry(20, 1200, false, {date: "2026-03-05"}),
+  entry(40, 1500, true, {date: "2026-03-10"}),
+  entry(40, 2000, true, {date: "2026-03-15"})
+]);
+assert.equal(r12.ff.length, 2);
+assert.equal(r12.method, "full");
+near(r12.avg, 10.0, "C-12 avg");
+
+/* C-13: все отрезки incomplete — не «full», а предварительная оценка */
+var r13 = A.fuelConsumption("АИ-95", [
+  entry(45, 1000, true, {date: "2026-04-01"}),
+  entry(40, 1500, true, {date: "2026-04-10", missed: true}),
+  entry(45, 2000, true, {date: "2026-04-20", missed: true})
+]);
+assert.equal(r13.ff.length, 2);
+assert.equal(r13.ff[0].incomplete, true);
+assert.equal(r13.method, "segment");
+near(r13.avg, 8.5, "C-13 avg");
+
+/* C-14: odoReset — скачка пробега нет, оценка конечна */
+var r14 = A.fuelConsumption("АИ-95", [
+  entry(40, 100000, false, {date: "2026-05-01"}),
+  entry(40, 100500, false, {date: "2026-05-05"}),
+  entry(40, 100, false, {date: "2026-05-10", odoReset: true}),
+  entry(40, 600, false, {date: "2026-05-15"})
+]);
+assert.equal(r14.ff.length, 0);
+assert.equal(r14.method, "segment");
+assert.ok(r14.avg !== null && isFinite(r14.avg), "C-14 avg конечен");
+near(r14.avg, 12.0, "C-14 avg");
+assert.equal(r14.segment.dist, 1000);
+
+/* Экспорт и единая подпись метода */
+assert.equal(typeof A.segmentAvg, "function");
+assert.equal(typeof A.methodLabel, "function");
+assert.equal(A.methodLabel({method: "full"}), "по методу полного бака");
+assert.equal(A.methodLabel({method: "segment"}), "предварительно · по частичным заправкам");
+assert.equal(A.methodLabel(null), "предварительно · по частичным заправкам");
+
 console.log("analyze tests: OK");

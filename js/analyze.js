@@ -142,6 +142,33 @@ function summarizeSegments(ff){
   return {vol: vol, vol2: vol2, volEq: vol, dist: dist,
           l100: dist > 0 ? vol / dist * 100 : null};
 }
+/* Оценка расхода без полных баков: топливо после первой точки с пробегом /
+   пробег между крайними точками. Предварительная, если баков «полный» нет. */
+function segmentAvg(list){
+  var sorted = sortByTime(list || []);
+  var base = -1;
+  for(var i = 0; i < sorted.length; i++){
+    if(sorted[i].odo !== null){ base = i; break; }
+  }
+  if(base < 0) return null;
+  var dist = totalDistance(sorted);
+  if(dist === null || dist <= 0) return null;
+  var vol = 0;
+  for(var j = base + 1; j < sorted.length; j++) vol += sorted[j].vol;
+  if(vol <= 0) return null;
+  var lastOdo = sorted[base].odo;
+  for(var k = base + 1; k < sorted.length; k++){
+    if(sorted[k].odo !== null) lastOdo = sorted[k].odo;
+  }
+  return {l100: vol / dist * 100, vol: vol, dist: dist,
+          from: sorted[base].odo, to: lastOdo};
+}
+/* Единая подпись метода расчёта для экрана, стилей, PDF и голоса. */
+function methodLabel(a){
+  return (a && a.method === "full")
+    ? "по методу полного бака"
+    : "предварительно · по частичным заправкам";
+}
 function segmentHigh(l100, avg){
   if(l100 === null || !isFinite(l100) || avg === null || !isFinite(avg) || avg <= 0) return false;
   var margin = (FL.ANOMALY && FL.ANOMALY.marginPct) || 25;
@@ -163,15 +190,14 @@ function fuelConsumption(label, list){
     if(e.cost !== null && !(e.vol2 > 0)){ totalCost += e.cost; costLitres += e.vol; }
   });
   var seg = summarizeSegments(ff);
-  var avg = null;
+  var est = segmentAvg(list);
+  var avg = null, method = "segment";
   if(seg.dist > 0){
     avg = seg.l100;
-  }else{
-    var sumVol = 0, sumDist = 0;
-    rows.forEach(function(r){
-      if(r.dist !== null){ sumVol += r.e.vol; sumDist += r.dist; }
-    });
-    avg = sumDist > 0 ? sumVol / sumDist * 100 : null;
+    method = "full";
+  }else if(est){
+    avg = est.l100;
+    method = "segment";
   }
   var best = null, worst = null;
   ff.forEach(function(s){
@@ -181,7 +207,7 @@ function fuelConsumption(label, list){
   var delta = null;
   if(ff.length >= 2) delta = ff[ff.length-1].l100 - ff[ff.length-2].l100;
   return {
-    label: label, rows: rows, ff: ff, avg: avg, method: ff.length ? "full" : "segment",
+    label: label, rows: rows, ff: ff, avg: avg, method: method, segment: est,
     totalVol: totalVol, totalCost: totalCost, avgPrice: costLitres > 0 ? totalCost / costLitres : null,
     fills: list.length, best: best, worst: worst, delta: delta
   };
@@ -562,6 +588,8 @@ function reminderTarget(r){
 FL.analyze.analyze = analyze;
 FL.analyze.segments = segmentsFor;
 FL.analyze.summarizeSegments = summarizeSegments;
+FL.analyze.segmentAvg = segmentAvg;
+FL.analyze.methodLabel = methodLabel;
 FL.analyze.segmentHigh = segmentHigh;
 FL.analyze.fuelConsumption = fuelConsumption;
 FL.analyze.buildRows = buildRows;

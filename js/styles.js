@@ -110,14 +110,14 @@ function renderGaugesStyle(a){
       "<div class='hero-meta' style='padding:0 18px 14px'>" +
         "<span class='pill" + (a.delta !== null && a.delta > 0 ? " up" : (a.delta !== null && a.delta < 0 ? " down" : "")) + "'>" +
         (a.delta === null ? (a.ff.length ? "первый замер" : "нет данных") : (a.delta > 0 ? "▲ " : "▼ ") + FL.fmt(Math.abs(a.delta), 2) + " к прошлому отрезку") +
-        "</span><span id='methodNote2' class=''>" + (a.method === "full" ? "по методу полного бака" : "по всем отрезкам") + "</span></div>" +
+        "</span><span id='methodNote2' class=''>" + FL.analyze.methodLabel(a) + "</span></div>" +
     "</section>" +
     "<div class='st-grid'>" +
       stTile("Пробег", a.totalDist === null || a.totalDist <= 0 ? "—" : FL.fmt(a.totalDist), "км", a.odoMin !== null ? FL.fmt(a.odoMin) + " → " + FL.fmt(a.odoMax) + " км" : "укажите пробег") +
       stTile("Залито", a.fills ? FL.fmt(a.totalEnergy > 0 && !a.totalLitres ? a.totalEnergy : a.totalLitres, 1) : "—", styleUnit(a), a.fills ? fillsSub(a) : "пока пусто") +
       stTile("Расходы", a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—", "₽", a.fills ? "по всем · чек " + FL.fmt(Math.round(a.totalCost / FL.analyze.countCosted()), 0) + " ₽" : "—") +
       stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "по полным · " + (priceOwner(a) ? priceOwner(a) + " " : "") + FL.fmt(a.avgPrice, 2) + " " + stylePrice(a)) +
-    "</div>" + basisNoteHtml();
+    "</div>" + basisNoteHtml(a);
 }
 function stTile(l, v, u, sub){
   return "<div class='st-tile panel'><div class='tl'>" + esc(l) + "</div><div class='tv'>" + v + (u ? "<small>" + esc(u) + "</small>" : "") + "</div><div class='ts'>" + esc(sub || "") + "</div></div>";
@@ -167,7 +167,7 @@ function renderBucketsStyle(a){
       stTile("Дорога до дачи", "≈ " + FL.fmt(cap, 0) + " " + unit, "", "1 " + word + " · ≈ " + FL.fmt(Math.round(cap * (a.avgPrice || 0)), 0) + " ₽") +
       stTile("До работы и обратно", "≈ " + FL.fmt(Math.max(3.4, (primary ? primary.avg : 0) / 100 * 40), 1), unit, "на день") +
       stTile("Стоимость", FL.fmt(money, 0), "₽", "за " + a.fills + " " + FL.plural(a.fills, "заправку", "заправки", "заправок")) +
-    "</div>" + basisNoteHtml();
+    "</div>" + basisNoteHtml(a);
 }
 
 function renderDiagnosticStyle(a){
@@ -208,7 +208,7 @@ function renderDiagnosticStyle(a){
       stTile("Залито", a.fills ? FL.fmt(a.totalEnergy > 0 && !a.totalLitres ? a.totalEnergy : a.totalLitres, 1) : "—", styleUnit(a), a.fills ? fillsSub(a) : "пока пусто") +
       stTile("Расходы", a.totalCost ? FL.fmt(Math.round(a.totalCost)) : "—", "₽", "по всем · чеков " + FL.analyze.countCosted()) +
       stTile("Цена км", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", a.avgPrice === null ? "—" : "по полным · " + (priceOwner(a) ? priceOwner(a) + " " : "") + FL.fmt(a.avgPrice, 2) + " " + stylePrice(a)) +
-    "</div>" + basisNoteHtml();
+    "</div>" + basisNoteHtml(a);
 }
 
 function renderCompareStyle(a){
@@ -237,10 +237,10 @@ function renderCompareStyle(a){
       "</div>" +
     "<div class='st-grid'>" +
       stTile("Заправок сейчас", String(now ? now.fills : 0), "", past ? "в прошлом периоде " + past.fills : "нет прошлого периода") +
-      stTile("Средний расход", a.avg === null ? "—" : FL.fmt(a.avg, 2), stylePer100(a), "по полным отрезкам") +
+      stTile("Средний расход", a.avg === null ? "—" : FL.fmt(a.avg, 2), stylePer100(a), FL.analyze.methodLabel(a)) +
       stTile("Средняя цена", a.avgPrice === null ? "—" : FL.fmt(a.avgPrice, 2), stylePrice(a), "по всем заправкам" + (priceOwner(a) ? " · " + priceOwner(a) : "")) +
-      stTile("Цена километра", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", "по полным · всего " + FL.fmt(a.totalCost ? Math.round(a.totalCost) : 0, 0) + " ₽") +
-    "</div>" + basisNoteHtml();
+      stTile("Цена километра", a.costPerKm === null ? "—" : FL.fmt(a.costPerKm, 2), "₽/км", FL.analyze.methodLabel(a) + " · всего " + FL.fmt(a.totalCost ? Math.round(a.totalCost) : 0, 0) + " ₽") +
+    "</div>" + basisNoteHtml(a);
 }
 
 function renderPanelStyle(a){
@@ -265,7 +265,7 @@ function renderPanelStyle(a){
     return "<div class='st-pl " + p.cls + "'><div class='q'><span class='dot'></span>" + esc(p.title) + "</div><div class='d'>" + p.d + "</div></div>";
   }).join("");
   if(out){
-    host.innerHTML = "<div class='panel'><div class='panel-head'><h2>Пульт</h2><span class='aside-note'>Три ответа вместо отчёта</span></div><div style='padding:12px 16px 16px'>" + out + "</div></div>" + basisNoteHtml();
+    host.innerHTML = "<div class='panel'><div class='panel-head'><h2>Пульт</h2><span class='aside-note'>Три ответа вместо отчёта</span></div><div style='padding:12px 16px 16px'>" + out + "</div></div>" + basisNoteHtml(a);
   }else{
     host.innerHTML = "<div class='st-empty'>Нет данных — добавьте заправки.</div>";
   }

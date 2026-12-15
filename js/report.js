@@ -106,11 +106,15 @@ function buildReportHtml(period){
   });
   var consumption = Object.keys(byLabel).map(function(k){
     var f = FL.analyze.fuelConsumption ? FL.analyze.fuelConsumption(k, byLabel[k]) : null;
-    return {label: k, avg: f ? f.avg : null};
+    return {label: k, avg: f ? f.avg : null, method: f ? f.method : "segment"};
   }).filter(function(x){ return x.avg !== null; });
   consumption.sort(function(a, b){
     return (b.label === mainLabel ? 1 : 0) - (a.label === mainLabel ? 1 : 0);
   });
+  var partialMethod = consumption.length > 0 && consumption.some(function(c){ return c.method !== "full"; });
+  var methodText = FL.analyze.methodLabel
+    ? FL.analyze.methodLabel({method: partialMethod ? "segment" : "full"})
+    : (partialMethod ? "предварительно · по частичным заправкам" : "по полным отрезкам");
   /* Пробег — суммой приростов, как на дашборде: odoMax − odoMin после замены
      приборки давал в PDF другое число, чем на экране. */
   var dist = (odoMin !== null && odoMax !== null && FL.analyze.totalDistance)
@@ -157,11 +161,13 @@ function buildReportHtml(period){
     "<div class=\"kpi\">Всего<b>" + FL.fmt(total, 0) + " ₽</b></div>" +
     "<div class=\"kpi\">Расход<b>" + (consumption.length
         ? consumption.map(function(c){ return FL.fmt(c.avg, 2) + " " + FL.fuelPer100(c.label); }).join("<br>")
-        : "—") + "</b><small>по полным отрезкам" +
+        : "—") + "</b><small>" + methodText +
       (consumption.length > 1 ? " · каждый вид отдельно" : "") + "</small></div>" +
     "<div class=\"kpi\">₽/км<b>" + (costPartial ? "≈" : "") + (perKm === null ? "—" : FL.fmt(perKm, 2)) + "</b><small>топливо на весь пробег</small></div>" +
     "</div>" +
-    "<div class=\"muted\" style=\"margin-top:8px\">Расход — по отрезкам «полный бак → полный бак», у каждого вида своя единица. Пробег, объём, траты и цена единицы — по всем заправкам периода." +
+    "<div class=\"muted\" style=\"margin-top:8px\">" + (partialMethod
+      ? "Расход — предварительно по всем заправкам с пробегом (полных баков нет), у каждого вида своя единица. Пробег, объём, траты и цена единицы — по всем заправкам периода."
+      : "Расход — по отрезкам «полный бак → полный бак», у каждого вида своя единица. Пробег, объём, траты и цена единицы — по всем заправкам периода.") +
     (FL.vehicle && FL.vehicle.fuel2 ? " Второе топливо (" + FL.esc(FL.vehicle.fuel2) + ") учитывается отдельно." : "") + "</div>" +
     "<h2>Заправки</h2>" +
     (list.length ? "<table><thead><tr><th>Дата</th><th>Пробег</th><th>Объём</th><th>Топливо</th><th>АЗС</th><th>Бак</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>" + rows + "</tbody></table>" : "<div class=\"muted\">Нет заправок за период.</div>") +
