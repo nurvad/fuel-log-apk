@@ -31,6 +31,7 @@ jobs:
           node test/analyze.test.js
           node test/year.test.js
           node test/units.test.js
+          node test/widget.test.js
 
       - name: Java 17
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -90,6 +91,7 @@ jobs:
           node test/analyze.test.js
           node test/year.test.js
           node test/units.test.js
+          node test/widget.test.js
 
       - name: Java 17
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4

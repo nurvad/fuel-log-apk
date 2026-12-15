@@ -561,5 +561,6 @@ function commit(){
   FL.log && FL.log("I", "commit: saving " + FL.entries.length + " entries, vehicle=" + FL.vehicle.id);
   FL.store.saveState("commit");
   renderAll();
+  if(FL.widget) FL.widget.push();
   FL.report.autoBackup();
 }

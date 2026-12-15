@@ -41,6 +41,11 @@ function init(){
   FL.store.loadState().then(function(){
     FL.renderAll();
     FL.maybeOnboard && FL.maybeOnboard();
+    if(FL.widget){
+      FL.widget.push(true);
+      FL.widget.markReady();
+      FL.widget.consume();
+    }
     FL.scheduleStartupUpdate && FL.scheduleStartupUpdate();
   });
 }

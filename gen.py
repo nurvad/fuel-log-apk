@@ -188,7 +188,67 @@ files["app/src/main/AndroidManifest.xml"] = """<?xml version="1.0" encoding="utf
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fuellog" android:host="add" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fuellog" android:host="voice" />
+            </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".FuelGaugeWidget"
+            android:exported="true"
+            android:label="@string/widget_gauge_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gauge_info" />
+        </receiver>
+
+        <receiver
+            android:name=".FuelCompactWidget"
+            android:exported="true"
+            android:label="@string/widget_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_compact_info" />
+        </receiver>
+
+        <receiver
+            android:name=".FuelDualWidget"
+            android:exported="true"
+            android:label="@string/widget_dual_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_dual_info" />
+        </receiver>
+
+        <receiver
+            android:name=".FuelTrendWidget"
+            android:exported="true"
+            android:label="@string/widget_trend_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_trend_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -215,6 +275,19 @@ files["app/src/main/res/xml/file_paths.xml"] = """<?xml version="1.0" encoding="
 files["app/src/main/res/values/strings.xml"] = """<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Топливо</string>
+    <string name="widget_gauge_label">Прибор · расход</string>
+    <string name="widget_compact_label">Компакт · расход</string>
+    <string name="widget_dual_label">Два топлива</string>
+    <string name="widget_trend_label">Тренд · расход</string>
+    <string name="widget_gauge_desc">Средний расход, бак и заправка в один тап</string>
+    <string name="widget_compact_desc">Только расход и кнопка добавления</string>
+    <string name="widget_dual_desc">Расход и остаток по двум видам топлива</string>
+    <string name="widget_trend_desc">Расход и график последних отрезков</string>
+    <string name="widget_placeholder">Добавьте заправку</string>
+    <string name="widget_avg_short">Средний расход</string>
+    <string name="widget_trend_short">Расход</string>
+    <string name="widget_action_add">Заправка</string>
+    <string name="widget_action_voice">Голос</string>
 </resources>
 """
 
@@ -232,6 +305,21 @@ files["app/src/main/res/values/styles.xml"] = """<?xml version="1.0" encoding="u
 files["app/src/main/res/values/colors.xml"] = """<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon_background">#0F1410</color>
+    <color name="widget_bg">#FCFDF9</color>
+    <color name="widget_ink">#0F1410</color>
+    <color name="widget_ink2">#2C352E</color>
+    <color name="widget_muted">#6D776E</color>
+    <color name="widget_stroke">#D6DBD0</color>
+    <color name="widget_track">#ECEEE6</color>
+    <color name="widget_primary">#146C4A</color>
+    <color name="widget_primary_ink">#FFFFFF</color>
+    <color name="widget_btn_bg">#F3F5EE</color>
+    <color name="widget_btn_stroke">#C9D0C2</color>
+    <color name="widget_pill_bg">#E2EFE7</color>
+    <color name="widget_pill_up_bg">#F8ECDA</color>
+    <color name="widget_pill_up_ink">#B4610F</color>
+    <color name="widget_tank_start">#E09A26</color>
+    <color name="widget_tank_end">#F6C463</color>
 </resources>
 """
 
@@ -341,7 +429,9 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(voice, "AndroidVoice");
         web.addJavascriptInterface(new FilesBridge(this, web), "AndroidFiles");
         web.addJavascriptInterface(new ThemeBridge(this), "AndroidTheme");
+        web.addJavascriptInterface(new WidgetBridge(this), "AndroidWidget");
 
+        WidgetStore.capture(this, getIntent());
         web.clearCache(true);
         web.loadUrl("file:///android_asset/index.html?build=" + System.currentTimeMillis());
         setContentView(web);
@@ -823,6 +913,16 @@ public class MainActivity extends Activity {
     // <<< updater
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        WidgetStore.capture(this, intent);
+        if (web != null) {
+            web.evaluateJavascript("window.__flWidgetAction && window.__flWidgetAction();", null);
+        }
+    }
+
+    @Override
     public void onBackPressed() {
         if (web != null && web.canGoBack()) {
             web.goBack();
@@ -839,6 +939,7 @@ public class MainActivity extends Activity {
         if (web != null) {
             web.removeJavascriptInterface("AndroidVoice");
             web.removeJavascriptInterface("AndroidFiles");
+            web.removeJavascriptInterface("AndroidWidget");
             web.destroy();
         }
         super.onDestroy();
@@ -1452,6 +1553,1285 @@ public class VoiceBridge {
 }
 """
 
+files["app/src/main/java/ru/multitool/fuellog/WidgetStore.java"] = r"""package ru.multitool.fuellog;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+
+import org.json.JSONObject;
+
+/* Снимок виджета и одноразовое действие с рабочего стола.
+   Никаких ссылок на WebView и IndexedDB: только SharedPreferences. */
+final class WidgetStore {
+
+    private static final String PREFS = "fuel_widget";
+    private static final String KEY_STATE = "state";
+    private static final String KEY_ACTION = "action";
+
+    private WidgetStore() { }
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    static void saveState(Context c, String json) {
+        if (json == null) return;
+        try {
+            new JSONObject(json);
+        } catch (Exception e) {
+            return;
+        }
+        prefs(c).edit().putString(KEY_STATE, json).apply();
+    }
+
+    static JSONObject loadState(Context c) {
+        String s = prefs(c).getString(KEY_STATE, "");
+        if (s == null || s.length() == 0) return null;
+        try {
+            return new JSONObject(s);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    static void setAction(Context c, String action) {
+        prefs(c).edit().putString(KEY_ACTION, action == null ? "" : action).apply();
+    }
+
+    static String takeAction(Context c) {
+        SharedPreferences p = prefs(c);
+        String a = p.getString(KEY_ACTION, "");
+        if (a != null && a.length() > 0) p.edit().remove(KEY_ACTION).apply();
+        return a == null ? "" : a;
+    }
+
+    /* fuellog://add?fuel=…  и  fuellog://voice — из PendingIntent виджета. */
+    static void capture(Context c, Intent intent) {
+        if (intent == null || intent.getData() == null) return;
+        Uri u = intent.getData();
+        if (!"fuellog".equals(u.getScheme())) return;
+        String host = u.getHost();
+        if ("voice".equals(host)) {
+            setAction(c, "voice");
+            return;
+        }
+        if ("add".equals(host)) {
+            String fuel = u.getQueryParameter("fuel");
+            if (fuel != null) {
+                fuel = fuel.trim();
+                if (fuel.length() > 20) fuel = fuel.substring(0, 20);
+            }
+            setAction(c, "add|" + (fuel == null ? "" : fuel));
+        }
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/WidgetBridge.java"] = r"""package ru.multitool.fuellog;
+
+import android.webkit.JavascriptInterface;
+
+/* Мост AndroidWidget: JS отдаёт снимок и забирает действие. */
+public class WidgetBridge {
+
+    private final MainActivity activity;
+
+    public WidgetBridge(MainActivity activity) {
+        this.activity = activity;
+    }
+
+    @JavascriptInterface
+    public void pushState(String json) {
+        try {
+            WidgetStore.saveState(activity, json);
+            activity.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    WidgetViews.refreshAll(activity);
+                }
+            });
+        } catch (Exception e) {
+            activity.appendLog("E", "widget: push " + e);
+        }
+    }
+
+    @JavascriptInterface
+    public String takeAction() {
+        try {
+            return WidgetStore.takeAction(activity);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/WidgetViews.java"] = r"""package ru.multitool.fuellog;
+
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.net.Uri;
+import android.view.View;
+import android.widget.RemoteViews;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/* Сборка RemoteViews и картинок (спидометр, спарклайн).
+   Всё, что не смогли отрисовать, деградирует в текстовые заглушки. */
+final class WidgetViews {
+
+    static final String KIND_GAUGE = "gauge";
+    static final String KIND_COMPACT = "compact";
+    static final String KIND_DUAL = "dual";
+    static final String KIND_TREND = "trend";
+
+    private WidgetViews() { }
+
+    static RemoteViews build(Context c, String kind, int appWidgetId) {
+        int layout = R.layout.widget_gauge;
+        if (KIND_COMPACT.equals(kind)) layout = R.layout.widget_compact;
+        else if (KIND_DUAL.equals(kind)) layout = R.layout.widget_dual;
+        else if (KIND_TREND.equals(kind)) layout = R.layout.widget_trend;
+
+        RemoteViews v = new RemoteViews(c.getPackageName(), layout);
+        try {
+            fill(c, v, kind, appWidgetId);
+        } catch (Exception e) {
+            android.util.Log.e("FuelWidget", "build " + kind + ": " + e);
+        }
+        v.setOnClickPendingIntent(R.id.w_root, open(c, appWidgetId * 10 + 9));
+        return v;
+    }
+
+    static void refreshAll(Context c) {
+        FuelGaugeWidget.updateAll(c);
+        FuelCompactWidget.updateAll(c);
+        FuelDualWidget.updateAll(c);
+        FuelTrendWidget.updateAll(c);
+    }
+
+    private static void fill(Context c, RemoteViews v, String kind, int id) {
+        JSONObject s = WidgetStore.loadState(c);
+        boolean has = s != null && s.optBoolean("hasData", false);
+        JSONObject p = has ? s.optJSONObject("primary") : null;
+        JSONObject sec = has ? s.optJSONObject("second") : null;
+
+        if (KIND_GAUGE.equals(kind)) {
+            v.setTextViewText(R.id.w_avg, str(p, "avgText", "—"));
+            v.setTextViewText(R.id.w_unit, str(p, "unitText", ""));
+
+            String delta = str(p, "deltaText", "");
+            v.setTextViewText(R.id.w_delta, delta);
+            v.setViewVisibility(R.id.w_delta, delta.length() == 0 ? View.GONE : View.VISIBLE);
+            int dir = p == null ? 0 : p.optInt("deltaDir", 0);
+            v.setInt(R.id.w_delta, "setBackgroundResource",
+                    dir > 0 ? R.drawable.widget_pill_up : R.drawable.widget_pill);
+            v.setTextColor(R.id.w_delta,
+                    resColor(c, dir > 0 ? R.color.widget_pill_up_ink : R.color.widget_primary));
+
+            String tank = str(p, "tankText", "");
+            /* Без данных строка бака остаётся видимой: в ней же заглушка
+               «Добавьте заправку», иначе пустой виджет ничего не объясняет. */
+            boolean showTank = has ? (tank.length() > 0) : true;
+            v.setViewVisibility(R.id.w_tankrow, showTank ? View.VISIBLE : View.GONE);
+            v.setTextViewText(R.id.w_tank, tank);
+            v.setTextViewText(R.id.w_range, tank.length() > 0
+                    ? str(p, "rangeText", "")
+                    : (has ? "" : c.getString(R.string.widget_placeholder)));
+            v.setProgressBar(R.id.w_tankbar, 100, p == null ? 0 : clampPct(p.optInt("pct", 0)), false);
+
+            int color = colorOf(c, p, R.color.widget_primary);
+            float value = p == null ? 0f : (float) p.optDouble("gaugeValue", 0d);
+            float max = p == null ? 2f : (float) p.optDouble("gaugeMax", 2d);
+            v.setImageViewBitmap(R.id.w_gauge,
+                    gauge(c, 74, 40, value, max, color, str(p, "label", "")));
+
+            v.setOnClickPendingIntent(R.id.w_add, action(c, id * 10 + 1, "fuellog://add"));
+            v.setOnClickPendingIntent(R.id.w_voice, action(c, id * 10 + 2, "fuellog://voice"));
+
+        } else if (KIND_COMPACT.equals(kind)) {
+            v.setTextViewText(R.id.w_avg, str(p, "avgText", "—"));
+            v.setTextViewText(R.id.w_unit,
+                    has ? str(p, "unitText", "") : c.getString(R.string.widget_placeholder));
+            String delta = str(p, "deltaText", "");
+            v.setTextViewText(R.id.w_delta, delta);
+            v.setViewVisibility(R.id.w_delta, delta.length() == 0 ? View.GONE : View.VISIBLE);
+            v.setImageViewBitmap(R.id.w_mini,
+                    gauge(c, 18, 18,
+                            p == null ? 0f : (float) p.optDouble("gaugeValue", 0d),
+                            p == null ? 2f : (float) p.optDouble("gaugeMax", 2d),
+                            colorOf(c, p, R.color.widget_primary), ""));
+            v.setOnClickPendingIntent(R.id.w_add, action(c, id * 10 + 1, "fuellog://add"));
+
+        } else if (KIND_DUAL.equals(kind)) {
+            String l1 = str(p, "label", "");
+            v.setTextViewText(R.id.w_fuel1, l1);
+            v.setTextViewText(R.id.w_avg1, str(p, "avgText", "—"));
+            v.setTextViewText(R.id.w_unit1, str(p, "unitText", ""));
+            v.setTextViewText(R.id.w_note1, joinNote(str(p, "tankText", ""), str(p, "rangeText", "")));
+            v.setTextColor(R.id.w_fuel1, colorOf(c, p, R.color.widget_ink2));
+            v.setProgressBar(R.id.w_bar1, 100, p == null ? 0 : clampPct(p.optInt("pct", 0)), false);
+
+            if (sec == null) {
+                v.setViewVisibility(R.id.w_col2, View.GONE);
+                v.setViewVisibility(R.id.w_add2, View.GONE);
+                v.setOnClickPendingIntent(R.id.w_add1, action(c, id * 10 + 1, "fuellog://add"));
+                if (!has) v.setTextViewText(R.id.w_note1, c.getString(R.string.widget_placeholder));
+            } else {
+                v.setViewVisibility(R.id.w_col2, View.VISIBLE);
+                v.setTextViewText(R.id.w_fuel2, str(sec, "label", ""));
+                v.setTextViewText(R.id.w_avg2, str(sec, "avgText", "—"));
+                v.setTextViewText(R.id.w_unit2, str(sec, "unitText", ""));
+                v.setTextViewText(R.id.w_note2, joinNote(str(sec, "tankText", ""), str(sec, "rangeText", "")));
+                v.setTextColor(R.id.w_fuel2, colorOf(c, sec, R.color.widget_ink2));
+                v.setProgressBar(R.id.w_bar2, 100, clampPct(sec.optInt("pct", 0)), false);
+                v.setViewVisibility(R.id.w_add2, View.VISIBLE);
+                v.setOnClickPendingIntent(R.id.w_add1,
+                        action(c, id * 10 + 1, "fuellog://add?fuel=" + Uri.encode(str(p, "label", ""))));
+                v.setOnClickPendingIntent(R.id.w_add2,
+                        action(c, id * 10 + 2, "fuellog://add?fuel=" + Uri.encode(str(sec, "label", ""))));
+            }
+
+        } else {
+            v.setTextViewText(R.id.w_avg, str(p, "avgText", "—"));
+            v.setTextViewText(R.id.w_unit, str(p, "unitText", ""));
+            String delta = str(p, "deltaText", "");
+            v.setTextViewText(R.id.w_delta, delta);
+            v.setViewVisibility(R.id.w_delta, delta.length() == 0 ? View.GONE : View.VISIBLE);
+            int dir = p == null ? 0 : p.optInt("deltaDir", 0);
+            v.setInt(R.id.w_delta, "setBackgroundResource",
+                    dir > 0 ? R.drawable.widget_pill_up : R.drawable.widget_pill);
+            v.setTextColor(R.id.w_delta,
+                    resColor(c, dir > 0 ? R.color.widget_pill_up_ink : R.color.widget_primary));
+
+            Bitmap sparkBm = null;
+            JSONArray tr = s == null ? null : s.optJSONArray("trend");
+            if (tr != null && tr.length() >= 2) {
+                float[] vals = new float[tr.length()];
+                for (int i = 0; i < tr.length(); i++) vals[i] = (float) tr.optDouble(i, 0d);
+                sparkBm = spark(c, vals, colorOf(c, p, R.color.widget_primary), 76, 8);
+            }
+            v.setViewVisibility(R.id.w_spark, sparkBm == null ? View.GONE : View.VISIBLE);
+            if (sparkBm != null) v.setImageViewBitmap(R.id.w_spark, sparkBm);
+            if (!has) v.setTextViewText(R.id.w_unit, c.getString(R.string.widget_placeholder));
+            v.setOnClickPendingIntent(R.id.w_add, action(c, id * 10 + 1, "fuellog://add"));
+        }
+    }
+
+    private static String str(JSONObject o, String key, String def) {
+        return o == null ? def : o.optString(key, def);
+    }
+
+    private static int clampPct(int v) {
+        return v < 0 ? 0 : (v > 100 ? 100 : v);
+    }
+
+    private static String joinNote(String a, String b) {
+        if (a == null) a = "";
+        if (b == null) b = "";
+        if (a.length() == 0) return b;
+        if (b.length() == 0) return a;
+        return a + " · " + b;
+    }
+
+    private static int resColor(Context c, int id) {
+        return c.getResources().getColor(id, c.getTheme());
+    }
+
+    private static int colorOf(Context c, JSONObject o, int fallbackId) {
+        int fallback = resColor(c, fallbackId);
+        if (o == null) return fallback;
+        String hex = o.optString("color", "");
+        if (hex.length() == 0) return fallback;
+        try {
+            return Color.parseColor(hex);
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private static PendingIntent action(Context c, int code, String uri) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uri), c, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(c, code, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent open(Context c, int code) {
+        Intent i = new Intent(c, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(c, code, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /* Спидометр: дуга 180…360°, стрелка, подпись вида топлива. */
+    private static Bitmap gauge(Context c, int wDp, int hDp,
+                                float value, float max, int color, String label) {
+        float d = c.getResources().getDisplayMetrics().density;
+        int w = Math.max(1, Math.round(wDp * d));
+        int h = Math.max(1, Math.round(hDp * d));
+        Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bm);
+
+        boolean tiny = wDp < 40;
+        float stroke = (tiny ? 2.2f : 5.5f) * d;
+        float cx = w / 2f;
+        float cy = h - (tiny || label == null || label.length() == 0 ? stroke / 2f + d : 11f * d);
+        float r = Math.min(cx - stroke / 2f - d, cy - stroke / 2f - d);
+        if (r < stroke) r = stroke;
+        RectF oval = new RectF(cx - r, cy - r, cx + r, cy + r);
+
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(stroke);
+        p.setColor(resColor(c, R.color.widget_track));
+        cv.drawArc(oval, 180f, 180f, false, p);
+
+        float frac = max > 0f ? value / max : 0f;
+        if (frac < 0f) frac = 0f;
+        if (frac > 1f) frac = 1f;
+        if (frac > 0f) {
+            p.setColor(color);
+            cv.drawArc(oval, 180f, 180f * frac, false, p);
+        }
+
+        if (!tiny) {
+            double a = Math.toRadians(180d + 180d * frac);
+            float rr = r * 0.78f;
+            float nx = (float) (cx + rr * Math.cos(a));
+            float ny = (float) (cy + rr * Math.sin(a));
+            Paint n = new Paint(Paint.ANTI_ALIAS_FLAG);
+            n.setStyle(Paint.Style.STROKE);
+            n.setStrokeCap(Paint.Cap.ROUND);
+            n.setStrokeWidth(2f * d);
+            n.setColor(color);
+            cv.drawLine(cx, cy, nx, ny, n);
+            n.setStyle(Paint.Style.FILL);
+            cv.drawCircle(cx, cy, 2.8f * d, n);
+        }
+
+        if (label != null && label.length() > 0 && !tiny) {
+            Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+            t.setColor(resColor(c, R.color.widget_muted));
+            t.setTextAlign(Paint.Align.CENTER);
+            t.setTextSize(8f * d);
+            cv.drawText(label, cx, h - 1.5f * d, t);
+        }
+        return bm;
+    }
+
+    /* Спарклайн: линия и лёгкая заливка под ней. */
+    private static Bitmap spark(Context c, float[] vals, int color, int wDp, int hDp) {
+        if (vals == null || vals.length < 2) return null;
+        float d = c.getResources().getDisplayMetrics().density;
+        int w = Math.max(1, Math.round(wDp * d));
+        int h = Math.max(1, Math.round(hDp * d));
+        Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bm);
+
+        float min = vals[0], max = vals[0];
+        for (int i = 1; i < vals.length; i++) {
+            if (vals[i] < min) min = vals[i];
+            if (vals[i] > max) max = vals[i];
+        }
+        if (max - min < 0.01f) max = min + 0.01f;
+
+        float padX = 1.5f * d;
+        float padY = 3f * d;
+        Path line = new Path();
+        for (int i = 0; i < vals.length; i++) {
+            float x = padX + (w - 2f * padX) * i / (vals.length - 1f);
+            float y = h - padY - (h - 2f * padY) * ((vals[i] - min) / (max - min));
+            if (i == 0) line.moveTo(x, y);
+            else line.lineTo(x, y);
+        }
+
+        Path area = new Path(line);
+        area.lineTo(w - padX, h);
+        area.lineTo(padX, h);
+        area.close();
+
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setStyle(Paint.Style.FILL);
+        fill.setColor(Color.argb(26, Color.red(color), Color.green(color), Color.blue(color)));
+        cv.drawPath(area, fill);
+
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.8f * d);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        p.setColor(color);
+        cv.drawPath(line, p);
+        return bm;
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/FuelWidgetBase.java"] = r"""package ru.multitool.fuellog;
+
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.os.Bundle;
+
+abstract class FuelWidgetBase extends AppWidgetProvider {
+
+    protected abstract String kind();
+
+    @Override
+    public void onUpdate(Context context, AppWidgetManager manager, int[] appWidgetIds) {
+        for (int id : appWidgetIds) {
+            manager.updateAppWidget(id, WidgetViews.build(context, kind(), id));
+        }
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager,
+                                          int appWidgetId, Bundle newOptions) {
+        manager.updateAppWidget(appWidgetId, WidgetViews.build(context, kind(), appWidgetId));
+    }
+
+    static void updateAll(Context context, Class<? extends AppWidgetProvider> cls, String kind) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        int[] ids = manager.getAppWidgetIds(new ComponentName(context, cls));
+        for (int id : ids) manager.updateAppWidget(id, WidgetViews.build(context, kind, id));
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/FuelGaugeWidget.java"] = r"""package ru.multitool.fuellog;
+
+import android.content.Context;
+
+public class FuelGaugeWidget extends FuelWidgetBase {
+
+    @Override
+    protected String kind() { return WidgetViews.KIND_GAUGE; }
+
+    static void updateAll(Context c) {
+        FuelWidgetBase.updateAll(c, FuelGaugeWidget.class, WidgetViews.KIND_GAUGE);
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/FuelCompactWidget.java"] = r"""package ru.multitool.fuellog;
+
+import android.content.Context;
+
+public class FuelCompactWidget extends FuelWidgetBase {
+
+    @Override
+    protected String kind() { return WidgetViews.KIND_COMPACT; }
+
+    static void updateAll(Context c) {
+        FuelWidgetBase.updateAll(c, FuelCompactWidget.class, WidgetViews.KIND_COMPACT);
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/FuelDualWidget.java"] = r"""package ru.multitool.fuellog;
+
+import android.content.Context;
+
+public class FuelDualWidget extends FuelWidgetBase {
+
+    @Override
+    protected String kind() { return WidgetViews.KIND_DUAL; }
+
+    static void updateAll(Context c) {
+        FuelWidgetBase.updateAll(c, FuelDualWidget.class, WidgetViews.KIND_DUAL);
+    }
+}
+"""
+
+files["app/src/main/java/ru/multitool/fuellog/FuelTrendWidget.java"] = r"""package ru.multitool.fuellog;
+
+import android.content.Context;
+
+public class FuelTrendWidget extends FuelWidgetBase {
+
+    @Override
+    protected String kind() { return WidgetViews.KIND_TREND; }
+
+    static void updateAll(Context c) {
+        FuelWidgetBase.updateAll(c, FuelTrendWidget.class, WidgetViews.KIND_TREND);
+    }
+}
+"""
+
+files["app/src/main/res/values-night/colors.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#151B16</color>
+    <color name="widget_ink">#EEF2EA</color>
+    <color name="widget_ink2">#C9D2C7</color>
+    <color name="widget_muted">#9AA79C</color>
+    <color name="widget_stroke">#2C352C</color>
+    <color name="widget_track">#242D25</color>
+    <color name="widget_primary">#5ED694</color>
+    <color name="widget_primary_ink">#0C120D</color>
+    <color name="widget_btn_bg">#1E261F</color>
+    <color name="widget_btn_stroke">#3A463A</color>
+    <color name="widget_pill_bg">#1D2F24</color>
+    <color name="widget_pill_up_bg">#332415</color>
+    <color name="widget_pill_up_ink">#F0B24A</color>
+    <color name="widget_tank_start">#E09A26</color>
+    <color name="widget_tank_end">#F6C463</color>
+</resources>
+"""
+
+files["app/src/main/res/drawable/widget_card.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="24dp" />
+    <solid android:color="@color/widget_bg" />
+    <stroke android:width="1dp" android:color="@color/widget_stroke" />
+</shape>
+"""
+
+files["app/src/main/res/drawable/widget_btn.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="9dp" />
+    <solid android:color="@color/widget_btn_bg" />
+    <stroke android:width="1dp" android:color="@color/widget_btn_stroke" />
+</shape>
+"""
+
+files["app/src/main/res/drawable/widget_btn_primary.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="9dp" />
+    <solid android:color="@color/widget_primary" />
+</shape>
+"""
+
+files["app/src/main/res/drawable/widget_pill.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="99dp" />
+    <solid android:color="@color/widget_pill_bg" />
+</shape>
+"""
+
+files["app/src/main/res/drawable/widget_pill_up.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="99dp" />
+    <solid android:color="@color/widget_pill_up_bg" />
+</shape>
+"""
+
+files["app/src/main/res/drawable/widget_tank.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <corners android:radius="99dp" />
+            <solid android:color="@color/widget_track" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <corners android:radius="99dp" />
+                <gradient
+                    android:startColor="@color/widget_tank_start"
+                    android:endColor="@color/widget_tank_end"
+                    android:angle="0" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>
+"""
+
+files["app/src/main/res/drawable/widget_tank_gas.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <corners android:radius="99dp" />
+            <solid android:color="@color/widget_track" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <corners android:radius="99dp" />
+                <gradient
+                    android:startColor="#3F8FC4"
+                    android:endColor="#6FC0EC"
+                    android:angle="0" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>
+"""
+
+files["app/src/main/res/layout/widget_gauge.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="8dp"
+    android:paddingRight="8dp"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp"
+    android:background="@drawable/widget_card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/w_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:text="@string/widget_avg_short"
+            android:textAllCaps="true"
+            android:textColor="@color/widget_muted"
+            android:textSize="8sp" />
+
+        <TextView
+            android:id="@+id/w_delta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_pill"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingLeft="5dp"
+            android:paddingRight="5dp"
+            android:paddingTop="1dp"
+            android:paddingBottom="1dp"
+            android:text="▼ 0,34"
+            android:textColor="@color/widget_primary"
+            android:textSize="8sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="top">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="bottom">
+
+                <TextView
+                    android:id="@+id/w_avg"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:text="8,4"
+                    android:textColor="@color/widget_ink"
+                    android:textSize="24sp" />
+
+                <TextView
+                    android:id="@+id/w_unit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="3dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingBottom="2dp"
+                    android:text="л/100"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="8sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/w_tankrow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/w_tank"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="В баке 62%"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="8sp" />
+
+                <ProgressBar
+                    android:id="@+id/w_tankbar"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="24dp"
+                    android:layout_height="3dp"
+                    android:layout_marginLeft="4dp"
+                    android:max="100"
+                    android:progress="62"
+                    android:indeterminate="false"
+                    android:progressDrawable="@drawable/widget_tank" />
+
+                <TextView
+                    android:id="@+id/w_range"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="4dp"
+                    android:layout_weight="1"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:text="~410 км"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="8sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/w_gauge"
+            android:layout_width="74dp"
+            android:layout_height="40dp"
+            android:layout_marginLeft="4dp"
+            android:contentDescription="@string/widget_gauge_desc" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/w_add"
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_btn_primary"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/widget_action_add"
+            android:textColor="@color/widget_primary_ink"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/w_voice"
+            android:layout_width="58dp"
+            android:layout_height="18dp"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/widget_btn"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/widget_action_voice"
+            android:textColor="@color/widget_ink2"
+            android:textSize="10sp" />
+    </LinearLayout>
+</LinearLayout>
+"""
+
+files["app/src/main/res/layout/widget_compact.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingLeft="10dp"
+    android:paddingRight="6dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp"
+    android:background="@drawable/widget_card">
+
+    <ImageView
+        android:id="@+id/w_mini"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:contentDescription="@string/widget_compact_desc" />
+
+    <TextView
+        android:id="@+id/w_avg"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="7dp"
+        android:includeFontPadding="false"
+        android:fontFamily="monospace"
+        android:maxLines="1"
+        android:text="8,4"
+        android:textColor="@color/widget_ink"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/w_unit"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="3dp"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="л/100"
+        android:textColor="@color/widget_muted"
+        android:textSize="9sp" />
+
+    <TextView
+        android:id="@+id/w_delta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="6dp"
+        android:background="@drawable/widget_pill"
+        android:includeFontPadding="false"
+        android:paddingLeft="5dp"
+        android:paddingRight="5dp"
+        android:paddingTop="1dp"
+        android:paddingBottom="1dp"
+        android:maxLines="1"
+        android:text="▼ 0,34"
+        android:textColor="@color/widget_primary"
+        android:textSize="9sp" />
+
+    <TextView
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_weight="1" />
+
+    <TextView
+        android:id="@+id/w_add"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:background="@drawable/widget_btn_primary"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:text="+"
+        android:textColor="@color/widget_primary_ink"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+</LinearLayout>
+"""
+
+files["app/src/main/res/layout/widget_dual.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="8dp"
+    android:paddingRight="8dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp"
+    android:background="@drawable/widget_card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/w_col1"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/w_fuel1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="АИ-95"
+                android:textColor="@color/widget_ink2"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="bottom">
+
+                <TextView
+                    android:id="@+id/w_avg1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:text="7,6"
+                    android:textColor="@color/widget_ink"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:id="@+id/w_unit1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="3dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingBottom="2dp"
+                    android:text="л/100"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="8sp" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/w_bar1"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_marginTop="2dp"
+                android:max="100"
+                android:progress="58"
+                android:indeterminate="false"
+                android:progressDrawable="@drawable/widget_tank" />
+
+            <TextView
+                android:id="@+id/w_note1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="В баке 58% · ~402 км"
+                android:textColor="@color/widget_muted"
+                android:textSize="8sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/w_col2"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginLeft="8dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/w_fuel2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="Газ"
+                android:textColor="@color/widget_ink2"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="bottom">
+
+                <TextView
+                    android:id="@+id/w_avg2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:text="9,9"
+                    android:textColor="@color/widget_ink"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:id="@+id/w_unit2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="3dp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:paddingBottom="2dp"
+                    android:text="л/100"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="8sp" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/w_bar2"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_marginTop="2dp"
+                android:max="100"
+                android:progress="41"
+                android:indeterminate="false"
+                android:progressDrawable="@drawable/widget_tank_gas" />
+
+            <TextView
+                android:id="@+id/w_note2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:text="В баке 41% · ~168 км"
+                android:textColor="@color/widget_muted"
+                android:textSize="8sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/w_add1"
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_btn_primary"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="+ Заправка"
+            android:textColor="@color/widget_primary_ink"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/w_add2"
+            android:layout_width="0dp"
+            android:layout_height="18dp"
+            android:layout_weight="1"
+            android:layout_marginLeft="4dp"
+            android:background="@drawable/widget_btn"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="+ Заправка"
+            android:textColor="@color/widget_ink2"
+            android:textSize="9.5sp" />
+    </LinearLayout>
+</LinearLayout>
+"""
+
+files["app/src/main/res/layout/widget_trend.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="6dp"
+    android:paddingRight="6dp"
+    android:paddingTop="3dp"
+    android:paddingBottom="3dp"
+    android:background="@drawable/widget_card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/w_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/widget_trend_short"
+            android:textAllCaps="true"
+            android:textColor="@color/widget_muted"
+            android:textSize="8sp" />
+
+        <TextView
+            android:id="@+id/w_add"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:background="@drawable/widget_btn_primary"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="+"
+            android:textColor="@color/widget_primary_ink"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/w_avg"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:fontFamily="monospace"
+        android:maxLines="1"
+        android:text="8,4"
+        android:textColor="@color/widget_ink"
+        android:textSize="20sp" />
+
+    <TextView
+        android:id="@+id/w_unit"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="л/100"
+        android:textColor="@color/widget_muted"
+        android:textSize="8sp" />
+
+    <TextView
+        android:id="@+id/w_delta"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:background="@drawable/widget_pill"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingLeft="4dp"
+        android:paddingRight="4dp"
+        android:text="▼ 0,34"
+        android:textColor="@color/widget_primary"
+        android:textSize="8sp" />
+
+    <ImageView
+        android:id="@+id/w_spark"
+        android:layout_width="match_parent"
+        android:layout_height="8dp"
+        android:layout_marginTop="1dp"
+        android:contentDescription="@string/widget_trend_desc" />
+</LinearLayout>
+"""
+
+files["app/src/main/res/xml/widget_gauge_info.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="110dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_gauge"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />
+"""
+
+files["app/src/main/res/xml/widget_compact_info.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="40dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_compact"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen" />
+"""
+
+files["app/src/main/res/xml/widget_dual_info.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_dual"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen" />
+"""
+
+files["app/src/main/res/xml/widget_trend_info.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_trend"
+    android:resizeMode="none"
+    android:widgetCategory="home_screen" />
+"""
+
+files["app/src/main/res/xml-v31/widget_gauge_info.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_gauge"
+    android:previewLayout="@layout/widget_gauge"
+    android:description="@string/widget_gauge_desc"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />
+"""
+
+files["app/src/main/res/xml-v31/widget_compact_info.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_compact"
+    android:previewLayout="@layout/widget_compact"
+    android:description="@string/widget_compact_desc"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen" />
+"""
+
+files["app/src/main/res/xml-v31/widget_dual_info.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_dual"
+    android:previewLayout="@layout/widget_dual"
+    android:description="@string/widget_dual_desc"
+    android:resizeMode="horizontal"
+    android:widgetCategory="home_screen" />
+"""
+
+files["app/src/main/res/xml-v31/widget_trend_info.xml"] = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_trend"
+    android:previewLayout="@layout/widget_trend"
+    android:description="@string/widget_trend_desc"
+    android:resizeMode="none"
+    android:widgetCategory="home_screen" />
+"""
+
+# ---- widget resources ----
 if STORE == "rustore":
     man = files["app/src/main/AndroidManifest.xml"]
     man = man.replace('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n', "")

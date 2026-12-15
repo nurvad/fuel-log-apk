@@ -3,7 +3,7 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.2.1 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.3.0 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
 2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
@@ -54,6 +54,7 @@ gen.py          генератор gradle-проекта, в том числе �
     wizard.js     мастер ввода, второе топливо, фото чека, справка     ~11 КБ
     update.js     проверка и установка обновлений                       ~6 КБ
     import.js     импорт JSON/CSV, два вида топлива, защита от двойного ~8 КБ
+    widget.js     снимок для виджетов рабочего стола, deep-link       ~7 КБ
     events.js     все подписки на события (bindEvents)                ~23,5 КБ
     app.js        режимы экрана и публичный API модулей                  ~0,6 КБ
     main.js       перехват логов, запуск проверки обновления, init()   ~1,6 КБ
@@ -65,7 +66,7 @@ gen.py          генератор gradle-проекта, в том числе �
 ```
 config → core → store → parse → analyze → charts → report → voice
        → ui → entries → dashboard → styles → screens → settings → wizard
-       → update → import → events → app → main
+       → update → import → year → widget → events → app → main
 ```
 
 Добавили новый файл — добавьте его в `index.html` до `app.js`. `gen.py` подхватит его сам.
@@ -247,6 +248,17 @@ config → core → store → parse → analyze → charts → report → voice
   Дубликаты (vol+date+odo) пропускаются. Импорт реальных записей удаляет демо
   (`demo:true`) и выбирает активной машину с записями (`bestVehicleByEntries`),
   чтобы после импорта журнал не оставался пустым.
+- **widget.js** — `FL.widget`: `build()` (снимок JSON v1: расход, дельта, бак,
+  запас хода, тренд; только агрегаты, без фото/заметок/АЗС), `push(force)` — отдать
+  снимок в мост `AndroidWidget.pushState` с дедупликацией по строке, `consume()` —
+  забрать одноразовое действие (`add[|fuel]`/`voice`) через `AndroidWidget.takeAction`,
+  `markReady()`. Снимок отдаётся в `commit()` после `renderAll()` и один раз при старте.
+  Нативная часть (в `gen.py`): `WidgetStore` (SharedPreferences `fuel_widget`),
+  `WidgetBridge` (мост `AndroidWidget`), `WidgetViews` (RemoteViews + Canvas-спидометр
+  и спарклайн), `FuelWidgetBase` и четыре провайдера `FuelGaugeWidget`,
+  `FuelCompactWidget`, `FuelDualWidget`, `FuelTrendWidget`; deep link
+  `fuellog://add?fuel=…` и `fuellog://voice` в `MainActivity` (`capture` до `loadUrl`,
+  `onNewIntent` → `window.__flWidgetAction`). Виджет — только чтение.
 - **events.js** — `bindEvents()`: FAB, мастер, экраны, формы, лог, импорт, resize;
   FAB-жест изолирован в объекте `fabTag = {timer, pressing, recording}` (короткий тап →
   `openWizard(null)`, удержание 520 мс → `FL.voice.startVoice()`, отпускание/`pointercancel`/
@@ -329,6 +341,12 @@ config → core → store → parse → analyze → charts → report → voice
     раздельно по каждому виду; «Залито» — по фактическим литрам обоих видов.
     Не объединять виды в один отрезок и не переименовывать поля: это миграция
     пользовательских данных.
+14. **Виджет — только чтение.** `js/widget.js` не вызывает `commit()`, не пишет
+    в localStorage/IndexedDB и не меняет записи. Снимок отдаётся через
+    `FL.widget.push()` после `renderAll()` в `commit()` и один раз при старте.
+    В снимке только агрегаты (расход, бак, запас хода, тренд) — без АЗС, фото
+    и заметок; deep link `fuellog://add?fuel=…` валидирует метку по
+    собственным ключам `FL.FUEL_COLORS` и открывает мастер, а не пишет данные сам.
 
 ## 4. Хрупкие места (проверять после каждой правки)
 
@@ -487,6 +505,18 @@ config → core → store → parse → analyze → charts → report → voice
 - BOM в начале `index.html` (2.0.19) — снят `U+FEFF` перед `<!doctype html>`. На части
   прошивок webview срывался в quirks-режим и ломал вёрстку (белый экран). Файлы
   должны оставаться UTF-8 без BOM; при пересборке не возвращать символ обратно.
+- Виджеты (2.3.0) — `WidgetStore.capture()` вызывается в `MainActivity.onCreate`
+  ДО `loadUrl()`, иначе действие с рабочего стола потеряется при холодном старте;
+  тёплый старт идёт через `onNewIntent` + `evaluateJavascript("window.__flWidgetAction…")`.
+  Код виджет-моста и `capture` не класть внутрь блока `// >>> updater … // <<< updater`
+  — RuStore-сборка вырезает его регуляркой. `RemoteViews` понимает только
+  `LinearLayout`/`TextView`/`ImageView`/`ProgressBar`, спидометр и спарклайн — `Bitmap`
+  через `Canvas`. `updatePeriodMillis` не меньше 30 минут (1800000) — это ограничение
+  платформы; тёмная тема виджета — `res/values-night/colors.xml`, атрибуты Android 12+
+  (`targetCellWidth`, `previewLayout`, `description`) — только в `res/xml-v31/`.
+  В `WidgetViews` строка бака на «Приборе» видима и без данных: в ней заглушка
+  «Добавьте заправку». Метка из deep link проверяется `hasOwnProperty` по
+  `FL.FUEL_COLORS`, а не истинностью (`"toString"`/`"__proto__"` иначе проходят).
 
 ## 5. Правила правки (для ИИ)
 
@@ -1062,18 +1092,22 @@ RuStore-сборка) выполняется после установки APK.
 ## 20. Релиз 2.2.1 (14.12.2026): гибрид двумя балансами и остатки 2.2.0
 
 Этап C плана ПАТЧ-2.1.2-2.3.0-единый.md выпущен как 2.2.1: новая модель
-данных не появляется (поля те же, atio не удаляется), меняется расчёт
+данных не появляется (поля те же, 
+atio не удаляется), меняется расчёт
 остатка и подписи. ersionCode 20201.
 
 - js/analyze.js: 	ankEstimate переписан — два независимых баланса
   (uel1/uel2 из настроек авто, а не «газ»), у каждого свой pkm
   (pkmOf/vgOf), levelFor принимает расход параметром. Убраны eqNow,
-  gasPrimary, atio из возврата; добавлен ange2; остатки и запасы хода
+  gasPrimary, 
+atio из возврата; добавлен 
+ange2; остатки и запасы хода
   не складываются. yearStats: главный вид года — топливо из настроек авто
   при разных единицах (как eatured на дашборде), а не yFuel[0] по объёму.
   uelRatio/entryEqVol оставлены для совместимости, в формулах не участвуют.
 - js/year.js: yearHybrid (energy > 0 && litres > 0), плитка
-  «Электричество» в enderYear, седьмая строка PNG; удалена мёртвая
+  «Электричество» в 
+enderYear, седьмая строка PNG; удалена мёртвая
   yearUnitOf.
 - js/dashboard.js: #tankRange2 для второго баланса (пусто = нет данных, не
   «пора на заправку»); плашка года показывает «N л + M кВт·ч»; АЗС перенесена
@@ -1090,12 +1124,47 @@ RuStore-сборка) выполняется после установки APK.
 - js/parse.js: литерал 400 → FL.PARSE_LIMITS.VOL_MAX; js/config.js:
   описание стиля «Баки» — «по ёмкости»; index.html, styles.css — разметка
   и правило #yearEnergyTile[hidden].
-- Тесты: nalyze.test.js E-1…E-3 (два остатка, частичный заряд, atio не
+- Тесты: nalyze.test.js E-1…E-3 (два остатка, частичный заряд, 
+atio не
   влияет), year.test.js Y-9 (литры и кВт·ч, главный вид из настроек),
   units.test.js U-7 (предзаполнение АЗС).
 
 Осознанные изменения поведения: у газового авто «хватит на ~N км» теперь только
 по бензиновому баку, по газу — вторая строка (раньше баки складывались через
-atio); в «Сравнении» «Траты» отрезка без смешанных чеков не меняются, а
+
+atio); в «Сравнении» «Траты» отрезка без смешанных чеков не меняются, а
 цена единицы на легаси-чеке с ol2 не выводится. Баг H-5 (потеря АЗС) без
 автотеста — только ручная приёмка: DOM-клики в CI не прогоняются.
+
+## 21. Релиз 2.3.0 (15.12.2026): виджеты рабочего стола
+
+Патч `ПАТЧ-2.3.0-виджеты.md`. Виджет только читает данные приложения и получает
+готовый снимок агрегатов из JS; обратно с рабочего стола приходят только
+одноразовые действия `fuellog://add?fuel=…` и `fuellog://voice`.
+
+- `js/widget.js` (новый): `FL.widget.build/push/consume/markReady`. Снимок JSON v1
+  (`hasData`, `primary`, `second`, `trend`), строки форматируются в JS; демо-записи
+  не считаются реальными данными, тренд и шкала при них пустые.
+- `js/dashboard.js`: `commit()` после `renderAll()` зовёт `FL.widget.push()`.
+- `js/main.js`: при старте `push(true)` → `markReady()` → `consume()` (действие из
+  deep link). `FL.whenDialogsFree` ждёт закрытия онбординга/настроек.
+- `js/wizard.js`: `focusSecond` из prefill переводит фокус в `#wizInput2` на шаге
+  объёма (кнопка «+ Газ» в виджете «Два топлива»).
+- `index.html`: подключение `js/widget.js` между `year.js` и `events.js`.
+- `gen.py`: Java-классы `WidgetStore`, `WidgetBridge`, `WidgetViews`,
+  `FuelWidgetBase`, `FuelGaugeWidget`, `FuelCompactWidget`, `FuelDualWidget`,
+  `FuelTrendWidget`; `MainActivity` — мост `AndroidWidget`, `capture()` до `loadUrl`,
+  `onNewIntent`, снятие моста в `onDestroy`; манифест — два intent-filter VIEW
+  (`fuellog://add`, `fuellog://voice`) и четыре `<receiver>`; ресурсы — строки,
+  цвета, `values-night/colors.xml`, 7 drawable, 4 layout, 4 `xml` + 4 `xml-v31`.
+  Новых разрешений и сетевых вызовов нет.
+- `test/widget.test.js` (W-1…W-5) — в обоих job CI после `units.test.js`.
+- Поправки к патчу по факту кода: `knownFuel()` проверяет `hasOwnProperty` по
+  `FL.FUEL_COLORS` (иначе deep link `?fuel=__proto__` проходил проверку);
+  `trend` и `gaugeMax` не берут данные демо-записей; в `WidgetViews` строка бака
+  «Прибора» остаётся видимой без данных (раньше заглушка «Добавьте заправку»
+  пряталась вместе с `w_tankrow`), а «Компакт» тоже показывает заглушку в единице.
+
+Ограничение проверки: Java/ресурсы компилируются только в CI (локально нет
+`javac`/`gradle`); виджеты, deep link и тёмная тема на рабочем столе — ручная
+приёмка на устройстве (Android 8–15).

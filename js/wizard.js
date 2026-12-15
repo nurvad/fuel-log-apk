@@ -186,6 +186,15 @@ function renderWizard(){
   FL.el("wizNext").textContent = s === 4 ? "Сохранить" : "Далее";
   var inp = FL.el("wizInput") || FL.el("wizInput2");
   if(inp){ setTimeout(function(){ inp.focus(); if(s === 0){ try{ inp.select(); }catch(err){} } }, 80); }
+  /* Виджет «Два топлива»: тап «+ Газ» открывает мастер и ставит курсор
+     во второе поле, чтобы не искать его вручную. */
+  if(s === 1 && wiz.data.focusSecond){
+    var inp2 = FL.el("wizInput2");
+    if(inp2){
+      wiz.data.focusSecond = false;
+      setTimeout(function(){ inp2.focus(); }, 80);
+    }
+  }
 }
 function wizNext(){
   var d = wiz.data, s = wiz.step;
