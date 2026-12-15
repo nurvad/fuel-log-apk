@@ -298,6 +298,10 @@
       <label class="check"><input type="checkbox" id="autoBackupToggle"> Автокопия в Downloads раз в день</label>
       <p class="set-note">По умолчанию выключена. Если включить, файл <b>fuel-log-ГГГГ-ММ-ДД.json</b> будет сохраняться в папку Downloads/Топливо при первом изменении за день.</p>
       <button class="ghost wide" type="button" id="btnBackupNow">Сохранить копию сейчас</button>
+      <button class="ghost wide" type="button" id="btnJsonExport">Экспорт JSON</button>
+      <button class="ghost wide" type="button" id="btnCsvExport">Экспорт CSV</button>
+      <button class="ghost wide" type="button" id="btnXlsExport">Экспорт Excel</button>
+      <p class="set-note">Экспорт охватывает весь автопарк. CSV и Excel: первая колонка «автомобиль», файл открывается в Excel и LibreOffice без «кракозябр» (CSV: «;», запятая у дробей, UTF-8 с BOM). JSON — полная резервная копия всех авто, тот же формат, что и импорт.</p>
       <button class="ghost wide" type="button" id="btnImport">Импорт JSON</button>
       <button class="ghost wide" type="button" id="btnImportCsv">Импорт CSV</button>
       <p class="set-note">CSV: <b>дата; пробег; объём; топливо; полный бак; сумма; АЗС</b> — разделитель «;», «,» или табуляция. Шапка необязательна.</p>

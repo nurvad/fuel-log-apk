@@ -148,10 +148,11 @@ function csvBool(v){
   return /^(1|да|yes|true|полный|полная|\+)$/i.test(String(v || "").trim());
 }
 function csvColumnIndex(head){
-  var idx = {date:-1, odo:-1, vol:-1, vol2:-1, fuel:-1, fuel2:-1, full:-1, cost:-1, station:-1};
+  var idx = {vehicle:-1, date:-1, odo:-1, vol:-1, vol2:-1, fuel:-1, fuel2:-1, full:-1, cost:-1, price:-1, station:-1};
   head.forEach(function(h, i){
     var k = String(h).toLowerCase().replace(/[ё]/g, "е");
-    if(idx.date < 0 && /дата|date/.test(k)) idx.date = i;
+    if(idx.vehicle < 0 && /автомобил|машин|vehicle|^авто$|транспорт/.test(k)) idx.vehicle = i;
+    else if(idx.date < 0 && /дата|date/.test(k)) idx.date = i;
     else if(idx.station < 0 && /азс|станция|station|место/.test(k)) idx.station = i;
     else if(idx.odo < 0 && /пробег|odo|километр/.test(k)) idx.odo = i;
     else if(idx.vol2 < 0 && /литр[а-яё]*\s*2|объем\s*2|vol2|^газ$|^gas$/.test(k)) idx.vol2 = i;
@@ -162,9 +163,23 @@ function csvColumnIndex(head){
     else if(idx.fuel2 < 0 && /топливо\s*2|fuel2/.test(k)) idx.fuel2 = i;
     else if(idx.fuel < 0 && /топлив|fuel|бензин|марка/.test(k)) idx.fuel = i;
     else if(idx.full < 0 && /полн|full/.test(k)) idx.full = i;
-    else if(idx.cost < 0 && /сумм|стоим|цена|cost|руб|₽/.test(k)) idx.cost = i;
+    else if(idx.cost < 0 && /сумм|стоим|cost/.test(k)) idx.cost = i;
+    else if(idx.price < 0 && /цена|price|руб|₽/.test(k)) idx.price = i;
   });
+  /* Если отдельной колонки суммы нет — цена выступает суммой (старое поведение). */
+  if(idx.cost < 0 && idx.price >= 0) idx.cost = idx.price;
   return idx;
+}
+function findVehicleByLabel(name){
+  var key = String(name || "").trim().toUpperCase().replace(/Ё/g, "Е");
+  if(!key) return null;
+  var found = null;
+  (FL.vehicles || []).forEach(function(v){
+    if(found) return;
+    var lbl = FL.store.vehicleLabel(v).toUpperCase().replace(/Ё/g, "Е");
+    if(lbl === key || String(v.id).toUpperCase().replace(/Ё/g, "Е") === key) found = v.id;
+  });
+  return found;
 }
 function importCsvText(text){
   var raw = String(text || "").replace(/^\ufeff/, "").trim();
@@ -179,7 +194,7 @@ function importCsvText(text){
   var idx = csvColumnIndex(rows[0]);
   var hasHead = idx.date >= 0 && idx.vol >= 0;
   if(hasHead) rows.shift();
-  if(!hasHead) idx = {date:0, odo:1, vol:2, vol2:-1, fuel:3, fuel2:-1, full:4, cost:5, station:-1};
+  if(!hasHead) idx = {vehicle:-1, date:0, odo:1, vol:2, vol2:-1, fuel:3, fuel2:-1, full:4, cost:5, price:-1, station:-1};
   var added = 0, skipped = 0;
   rows.forEach(function(cells){
     var vol = csvNum(cells[idx.vol]);
@@ -189,8 +204,13 @@ function importCsvText(text){
     if(!(vol2 > 0)) vol2 = 0;
     var fuel2 = idx.fuel2 >= 0 ? cells[idx.fuel2] : "";
     if(vol2 > 0 && !fuel2) fuel2 = FL.vehicle.fuel2 || "";
+    var targetVid = FL.activeVehicleId;
+    if(idx.vehicle >= 0){
+      var matched = findVehicleByLabel(cells[idx.vehicle]);
+      if(matched) targetVid = matched;
+    }
     var e = FL.store.normalizeEntry({
-      vehicleId: FL.activeVehicleId,
+      vehicleId: targetVid,
       date: date,
       odo: idx.odo >= 0 ? csvNum(cells[idx.odo]) : null,
       vol: vol,

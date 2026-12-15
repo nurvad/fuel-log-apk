@@ -384,6 +384,9 @@ function bindEvents(){
     else{ FL.el("btnBackupNow").disabled = !FL.report.canAutoBackup(); }
   });
   on("btnPdf", "click", function(){ FL.report.printReport(); });
+  on("btnJsonExport", "click", function(){ FL.report.exportJsonManual(); closeSettings(); });
+  on("btnCsvExport",  "click", function(){ FL.report.exportCsv();      closeSettings(); });
+  on("btnXlsExport",  "click", function(){ FL.report.exportExcel();    closeSettings(); });
 
   /* Годовой обзор «Мой год на дороге» (2.1.1). Экран только читает данные. */
   on("btnYear", "click", function(){ FL.year.open(); });

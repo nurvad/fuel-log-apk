@@ -196,8 +196,148 @@ function compareVersions(a, b){
   }
   return 0;
 }
+/* ─── Экспорт таблиц: CSV и Excel (2.3.1). Только чтение: commit() не вызывается.
+   Экспорт охватывает ВЕСЬ автопарк (FL.vehicles). Числа в CSV — «сырые», с
+   десятичной запятой; дата ISO сохраняет время. ─── */
+function csvCell(v){
+  var s = (v === null || v === undefined) ? "" : String(v);
+  if(/[";\r\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function csvNumCell(n, d){
+  if(n === null || n === undefined || !isFinite(n)) return "";
+  return String(n.toFixed(d === undefined ? 2 : d)).replace(".", ",");
+}
+function csvBoolCell(b){ return b ? "да" : "нет"; }
+
+/* Все автомобили с их данными и построчными Δ км/расходом. Логика строк — как в
+   analyze.buildRows: сортировка по времени, сброс на odoReset, при пустом
+   пробеге dist=0; счётчик prev свой на каждое авто (иначе Δ км ломается). */
+function fleetExportData(){
+  return (FL.vehicles || []).map(function(v){
+    var sorted = (FL.entries || [])
+      .filter(function(e){ return e.vehicleId === v.id; })
+      .sort(function(a, b){ return (FL.timeOf(a) - FL.timeOf(b)) || ((a.odo || 0) - (b.odo || 0)); });
+    var prev = null, rows = [];
+    sorted.forEach(function(e){
+      var dist = null, l100 = null, l100b = null;
+      if(e.odoReset) prev = null;
+      if(e.odo === null){
+        if(prev && prev.odo !== null) dist = 0;
+      }else if(prev && prev.odo !== null && e.odo >= prev.odo){
+        dist = e.odo - prev.odo;
+        if(dist > 0){
+          l100 = e.vol / dist * 100;
+          if(e.vol2 > 0) l100b = e.vol2 / dist * 100;
+        }
+      }
+      rows.push({e: e, dist: dist, l100: l100, l100b: l100b});
+      if(e.odo !== null) prev = e;
+    });
+    return {
+      v: v,
+      label: FL.store.vehicleLabel(v),
+      rows: rows,
+      expenses: (FL.expenses || []).filter(function(x){ return x.vehicleId === v.id; }),
+      reminders: (FL.reminders || []).filter(function(r){ return r.vehicleId === v.id; })
+    };
+  }).sort(function(a, b){ return a.label.localeCompare(b.label, "ru"); });
+}
+
+function exportCsv(){
+  var HEAD = ["автомобиль","дата","пробег","объём","топливо","полный бак","сумма","цена","АЗС","Δ км","расход","объём 2","топливо 2"];
+  var out = ["\ufeff" + HEAD.join(";")];
+  var nRows = 0;
+  fleetExportData().forEach(function(f){
+    f.rows.forEach(function(r){
+      var e = r.e;
+      var vol = e.vol + (e.vol2 || 0);
+      /* Цена — только при одном топливе: сумму чека на два вида не делим. */
+      var ppl = (e.vol2 > 0 || e.cost === null || vol <= 0) ? null : e.cost / vol;
+      out.push([
+        csvCell(f.label),
+        csvCell(e.date),
+        csvNumCell(e.odo, 0),
+        csvNumCell(e.vol, 1),
+        csvCell(e.fuel),
+        csvBoolCell(e.full),
+        csvNumCell(e.cost, 2),
+        csvNumCell(ppl, 2),
+        csvCell(e.station || ""),
+        r.dist === null ? "" : csvNumCell(r.dist, 0),
+        r.l100 === null ? "" : csvNumCell(r.l100, 2),
+        e.vol2 > 0 ? csvNumCell(e.vol2, 1) : "",
+        e.vol2 > 0 ? csvCell(e.fuel2) : ""
+      ].join(";"));
+      nRows++;
+    });
+  });
+  download("fuel-log-" + FL.dateStamp(new Date()) + ".csv", out.join("\n"), "text/csv;charset=utf-8");
+  FL.log && FL.log("I", "exportCsv: rows=" + nRows + " vehicles=" + FL.vehicles.length);
+}
+
+/* SpreadsheetML 2003 (.xls) — единый XML, открывается в Excel и LibreOffice.
+   Числовые ячейки — ss:Type="Number" (точка), строковые — String с FL.esc. */
+function xlsCell(v){
+  if(v === null || v === undefined || v === "") return "<Cell/>";
+  if(typeof v === "number" && isFinite(v)) return '<Cell><Data ss:Type="Number">' + String(v) + "</Data></Cell>";
+  return '<Cell><Data ss:Type="String">' + FL.esc(String(v)) + "</Data></Cell>";
+}
+function xlsSheet(name, head, rows){
+  var h = "<Row>" + head.map(xlsCell).join("") + "</Row>";
+  var body = rows.map(function(r){ return "<Row>" + r.map(xlsCell).join("") + "</Row>"; }).join("");
+  return '<Worksheet ss:Name="' + FL.esc(name) + '"><Table>' + h + body + "</Table></Worksheet>";
+}
+function exportExcel(){
+  var headE = ["Автомобиль","Дата","Пробег, км","Объём","Топливо","Полный бак","Сумма, ₽","Цена, ₽/л","АЗС","Δ км","Расход","Объём 2","Топливо 2"];
+  var rowsE = [], rowsX = [], rowsR = [];
+  fleetExportData().forEach(function(f){
+    f.rows.forEach(function(r){
+      var e = r.e;
+      var vol = e.vol + (e.vol2 || 0);
+      var ppl = (e.vol2 > 0 || e.cost === null || vol <= 0) ? null : e.cost / vol;
+      rowsE.push([f.label, e.date, e.odo, e.vol, e.fuel, e.full ? 1 : 0, e.cost, ppl,
+                  e.station || "", r.dist, r.l100, e.vol2 > 0 ? e.vol2 : null,
+                  e.vol2 > 0 ? e.fuel2 : ""]);
+    });
+    f.expenses.slice().sort(function(a, b){ return FL.timeOf(a) - FL.timeOf(b); })
+      .forEach(function(x){
+        rowsX.push([f.label, x.date, FL.store.expenseLabel(x.category), x.amount, x.odo, x.note || ""]);
+      });
+    f.reminders.forEach(function(rr){
+      var t = (FL.REMINDER_BY_ID[rr.type] || FL.REMINDER_BY_ID.other).label;
+      rowsR.push([f.label, t, rr.title, rr.dueDate || "", rr.dueOdo, rr.everyKm, rr.everyMonths,
+                  rr.lastDone || "", rr.lastOdo, rr.doneDate ? "да" : "", rr.note || ""]);
+    });
+  });
+  var headX = ["Автомобиль","Дата","Категория","Сумма, ₽","Пробег, км","Заметка"];
+  var headR = ["Автомобиль","Тип","Название","Срок дата","Срок пробег","Каждые км","Каждые мес","Последняя дата","Последний пробег","Выполнено","Заметка"];
+  var xml = '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<?mso-application progid="Excel.Sheet"?>' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
+    'xmlns:o="urn:schemas-microsoft-com:office:office" ' +
+    'xmlns:x="urn:schemas-microsoft-com:office:excel" ' +
+    'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+    xlsSheet("Заправки", headE, rowsE) +
+    xlsSheet("Расходы", headX, rowsX) +
+    xlsSheet("Напоминания", headR, rowsR) +
+    "</Workbook>";
+  download("fuel-log-" + FL.dateStamp(new Date()) + ".xls", "\ufeff" + xml, "application/vnd.ms-excel");
+  FL.log && FL.log("I", "exportExcel: entries=" + rowsE.length + " exp=" + rowsX.length + " rem=" + rowsR.length + " vehicles=" + FL.vehicles.length);
+}
+
+/* Ручной экспорт JSON: тот же формат backupPayload() (весь автопарк), имя с датой.
+   exportJSON() (баннер/автокопия) не трогаем. */
+function exportJsonManual(){
+  download("fuel-log-" + FL.dateStamp(new Date()) + ".json", backupPayload(), "application/json;charset=utf-8");
+  FL.log && FL.log("I", "exportJsonManual: fuel-log-" + FL.dateStamp(new Date()) + ".json (" + FL.entries.length + " entries, " + FL.vehicles.length + " vehicles)");
+}
+
 FL.report = {
   exportJSON: exportJSON,
+  exportJsonManual: exportJsonManual,
+  exportCsv: exportCsv,
+  exportExcel: exportExcel,
   autoBackup: autoBackup,
   canAutoBackup: canAutoBackup,
   printReport: printReport,
