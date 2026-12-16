@@ -3569,15 +3569,13 @@ if STORE == "rustore":
     copied += 1
     idx_path = assets_dir / "index.html"
     _html = idx_path.read_text(encoding="utf-8")
-    _old_btn = '<button class="primary wide" type="button" id="btnUpdate">Проверить обновление</button>'
-    _new_btn = '<button class="primary wide" type="button" id="btnUpdate">Открыть в RuStore</button>'
-    _old_note = "Приложение проверит последнюю версию и предложит скачать APK, если она новее."
-    _new_note = "Обновления выходят в RuStore — кнопка откроет карточку приложения."
+    _old_btn = '<button class="ghost set-mini" type="button" id="btnUpdate">Проверить обновление</button>'
+    _new_btn = '<button class="ghost set-mini" type="button" id="btnUpdate">Открыть в RuStore</button>'
     _old_install = '<button type="button" class="primary" id="updateInstall">Скачать и установить</button>'
     _new_install = '<button type="button" class="primary" id="updateInstall">Открыть в RuStore</button>'
-    if _old_btn not in _html or _old_note not in _html or _old_install not in _html:
+    if _old_btn not in _html or _old_install not in _html:
         raise SystemExit("rustore: update UI text not found in index.html")
-    _html = _html.replace(_old_btn, _new_btn).replace(_old_note, _new_note).replace(_old_install, _new_install)
+    _html = _html.replace(_old_btn, _new_btn).replace(_old_install, _new_install)
     idx_path.write_text(_html, encoding="utf-8")
     print("store build: update UI switched to RuStore")
 
