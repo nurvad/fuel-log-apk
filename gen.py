@@ -381,6 +381,9 @@ public class MainActivity extends Activity {
     private static final int REQUEST_CAPTURE = 8004;
     private static final int REQUEST_CAMERA_PERM = 8005;
     private static final int REQUEST_NOTIFY_PERM = 8006;
+    private static final int REQUEST_SAF_SAVE = 8007;
+    private static final int REQUEST_SAF_OPEN = 8008;
+    private static final int SAF_MAX_BYTES = 32 * 1024 * 1024;
 
     private WebView web;
     private VoiceBridge voice;
@@ -392,6 +395,8 @@ public class MainActivity extends Activity {
     private byte[] pendingDownloadBytes;
     private String pendingDownloadName;
     private String pendingDownloadMime;
+    private byte[] pendingSafBytes;
+    private String pendingSafName;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -550,6 +555,163 @@ public class MainActivity extends Activity {
                 pendingBytes = null;
             }
         }
+        if (requestCode == REQUEST_SAF_SAVE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                writeSafFile(data.getData());
+            } else {
+                pendingSafBytes = null;
+                pendingSafName = null;
+                appendLog("I", "safSave: cancelled");
+                notifySafExport(false, "cancel");
+            }
+            return;
+        }
+        if (requestCode == REQUEST_SAF_OPEN) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                readSafFile(data.getData());
+            } else {
+                appendLog("I", "safOpen: cancelled");
+                notifySafImportError("cancel");
+            }
+            return;
+        }
+    }
+
+    public void startSafSave(String name, String mime, byte[] bytes) {
+        pendingSafBytes = bytes;
+        pendingSafName = name;
+        try {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mime == null || mime.length() == 0 ? "application/json" : mime);
+            intent.putExtra(Intent.EXTRA_TITLE, name);
+            startActivityForResult(intent, REQUEST_SAF_SAVE);
+        } catch (Exception e) {
+            pendingSafBytes = null;
+            pendingSafName = null;
+            appendLog("E", "safSave: launch failed");
+            notifySafExport(false, "launch");
+        }
+    }
+
+    public void startSafOpen() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("*/*");
+            startActivityForResult(intent, REQUEST_SAF_OPEN);
+        } catch (Exception e) {
+            appendLog("E", "safOpen: launch failed");
+            notifySafImportError("launch");
+        }
+    }
+
+    private void writeSafFile(Uri uri) {
+        final byte[] bytes = pendingSafBytes;
+        final String savedName = pendingSafName;
+        pendingSafBytes = null;
+        pendingSafName = null;
+        if (bytes == null) {
+            appendLog("E", "safSave: payload lost");
+            notifySafExport(false, "lost");
+            return;
+        }
+        try {
+            OutputStream out = null;
+            try {
+                out = getContentResolver().openOutputStream(uri, "wt");
+            } catch (Exception ignored) {
+            }
+            if (out == null) {
+                out = getContentResolver().openOutputStream(uri);
+            }
+            if (out == null) {
+                throw new Exception("no stream");
+            }
+            out.write(bytes);
+            out.flush();
+            out.close();
+            appendLog("I", "safSave: wrote " + bytes.length + " bytes " + (savedName == null ? "" : savedName));
+            notifySafExport(true, "");
+        } catch (Exception e) {
+            String em = e == null ? "null" : (e.getMessage() == null ? e.toString() : e.getMessage());
+            appendLog("E", "safSave: write failed " + em);
+            notifySafExport(false, "write");
+        }
+    }
+
+    private void readSafFile(final Uri uri) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    java.io.InputStream in = getContentResolver().openInputStream(uri);
+                    if (in == null) {
+                        throw new Exception("no stream");
+                    }
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n, total = 0;
+                    try {
+                        while ((n = in.read(buf)) > 0) {
+                            total += n;
+                            if (total > SAF_MAX_BYTES) {
+                                throw new Exception("too large");
+                            }
+                            out.write(buf, 0, n);
+                        }
+                    } finally {
+                        in.close();
+                    }
+                    final String text = new String(out.toByteArray(), "UTF-8");
+                    appendLog("I", "safOpen: read " + total + " bytes");
+                    notifySafImportText(text);
+                } catch (Exception e) {
+                    String em = e == null ? "null" : (e.getMessage() == null ? e.toString() : e.getMessage());
+                    appendLog("E", "safOpen: read failed " + em);
+                    notifySafImportError("read");
+                }
+            }
+        }).start();
+    }
+
+    private void notifySafExport(final boolean ok, final String code) {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    web.evaluateJavascript("window.__flSafExportDone && window.__flSafExportDone("
+                            + (ok ? "true" : "false") + "," + jsString(code == null ? "" : code) + ")", null);
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
+    private void notifySafImportText(final String text) {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    web.evaluateJavascript("window.__flSafImportText && window.__flSafImportText("
+                            + jsString(text) + ")", null);
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
+    private void notifySafImportError(final String code) {
+        if (web == null) return;
+        web.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    web.evaluateJavascript("window.__flSafImportError && window.__flSafImportError("
+                            + jsString(code == null ? "" : code) + ")", null);
+                } catch (Exception ignored) {}
+            }
+        });
     }
 
     private void writeFile(Uri uri) {
@@ -594,7 +756,7 @@ public class MainActivity extends Activity {
             else if (ch == '\n') b.append("\\n");
             else if (ch == '\r') b.append("\\r");
             else if (ch == '\t') b.append("\\t");
-            else if (ch < 0x20) b.append(String.format("\\u%04x", (int) ch));
+            else if (ch < 0x20 || ch == '\u2028' || ch == '\u2029') b.append(String.format("\\u%04x", (int) ch));
             else b.append(ch);
         }
         b.append('\'');
@@ -1173,6 +1335,40 @@ public class FilesBridge {
             @Override
             public void run() {
                 activity.startSave(safeName, safeMime, payload);
+            }
+        });
+    }
+
+    // SAF-бэкап (2.3.4): текст JSON пишется напрямую, без base64; результат
+    // возвращается в JS колбэками __flSafExportDone / __flSafImportText.
+    @JavascriptInterface
+    public void safSave(final String name, final String mime, final String text) {
+        if (text == null) {
+            return;
+        }
+        byte[] bytes;
+        try {
+            bytes = text.getBytes("UTF-8");
+        } catch (Exception e) {
+            return;
+        }
+        final byte[] payload = bytes;
+        final String safeName = safeFileName(name, "FuelLog_Backup.json");
+        final String safeMime = (mime == null || mime.length() == 0) ? "application/json" : mime;
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.startSafSave(safeName, safeMime, payload);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public void safOpen() {
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.startSafOpen();
             }
         });
     }

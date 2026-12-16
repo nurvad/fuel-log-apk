@@ -30,7 +30,9 @@ function download(name, content, type){
   }
 }
 function backupPayload(){
-  return JSON.stringify({exported:new Date().toISOString(), version: FL.APP_VERSION, vehicles: FL.vehicles, activeVehicleId: FL.activeVehicleId, entries: FL.entries, expenses: FL.expenses, reminders: FL.reminders}, null, 2);
+  /* Метаданные добавляются в корень плоско: старые версии приложения читают
+     те же поля entries/vehicles/... и игнорируют незнакомые ключи. */
+  return JSON.stringify({app:"FuelLog", exported:new Date().toISOString(), timestamp: Date.now(), version: FL.APP_VERSION, vehicles: FL.vehicles, activeVehicleId: FL.activeVehicleId, entries: FL.entries, expenses: FL.expenses, reminders: FL.reminders}, null, 2);
 }
 function exportJSON(){
   download("fuel-log.json", backupPayload());
@@ -341,6 +343,7 @@ function exportJsonManual(){
 
 FL.report = {
   exportJSON: exportJSON,
+  backupPayload: backupPayload,
   exportJsonManual: exportJsonManual,
   exportCsv: exportCsv,
   exportExcel: exportExcel,

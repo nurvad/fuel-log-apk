@@ -388,6 +388,18 @@ function bindEvents(){
   on("btnJsonExport", "click", function(){ FL.report.exportJsonManual(); closeSettings(); });
   on("btnCsvExport",  "click", function(){ FL.report.exportCsv();      closeSettings(); });
   on("btnXlsExport",  "click", function(){ FL.report.exportExcel();    closeSettings(); });
+  on("btnCloudBackup", "click", function(){ FL.saf.backup(); });
+  on("btnCloudRestore", "click", function(){ FL.saf.openRestore(); });
+  on("safRestoreConfirm", "click", function(){ FL.saf.confirmRestore(); });
+  on("safRestoreCancel", "click", function(){ FL.saf.cancelRestore(); });
+  on("safErrorClose", "click", function(){ FL.closeDialog(FL.el("safErrorDialog")); });
+  var safRestoreDialog = FL.el("safRestoreDialog");
+  if(safRestoreDialog) safRestoreDialog.addEventListener("close", function(){
+    if(FL.saf && FL.saf._pending){
+      FL.saf._pending = null;
+      FL.log && FL.log("I", "saf restore: dismissed");
+    }
+  });
 
   /* Годовой обзор «Мой год на дороге» (2.1.1). Экран только читает данные. */
   on("btnYear", "click", function(){ FL.year.open(); });
@@ -540,6 +552,14 @@ function bindEvents(){
         FL.toast("Не получилось прочитать файл — нужен JSON или CSV");
       }
       ev.target.value = "";
+    });
+  });
+  on("fileRestore", "change", function(ev){
+    var file = ev.target.files && ev.target.files[0];
+    if(!file) return;
+    readImportFile(file, function(text){
+      ev.target.value = "";
+      FL.saf.handleRestoreText(String(text));
     });
   });
   on("fileImportCsv", "change", function(ev){

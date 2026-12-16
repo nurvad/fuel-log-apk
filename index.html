@@ -304,12 +304,17 @@
       <button class="ghost wide" type="button" id="btnCsvExport">Экспорт CSV</button>
       <button class="ghost wide" type="button" id="btnXlsExport">Экспорт Excel</button>
       <p class="set-note">Экспорт охватывает весь автопарк. CSV и Excel: первая колонка «автомобиль», файл открывается в Excel и LibreOffice без «кракозябр» (CSV: «;», запятая у дробей, UTF-8 с BOM). JSON — полная резервная копия всех авто, тот же формат, что и импорт.</p>
+      <button class="ghost wide" type="button" id="btnCloudBackup">Резервная копия в облако (Google Диск, Яндекс и др.)</button>
+      <p class="set-note">Данные сохраняются в ваше личное хранилище. Приложение не имеет доступа к вашим аккаунтам и не использует свои серверы.</p>
+      <button class="ghost wide" type="button" id="btnCloudRestore">Восстановить из резервной копии</button>
+      <p class="set-note">Выберите файл бэкапа (.json) из вашего хранилища. Текущие данные будут заменены.</p>
       <button class="ghost wide" type="button" id="btnImport">Импорт JSON</button>
       <button class="ghost wide" type="button" id="btnImportCsv">Импорт CSV</button>
       <p class="set-note">CSV: <b>дата; пробег; объём; топливо; полный бак; сумма; АЗС</b> — разделитель «;», «,» или табуляция. Шапка необязательна.</p>
       <button class="ghost wide" type="button" id="btnShowLog">Лог телефона<span class="log-meta" id="logMeta"></span></button>
       <input type="file" id="fileImport" accept=".json,application/json,.txt,text/plain" aria-label="Файл резервной копии для импорта" hidden>
       <input type="file" id="fileImportCsv" accept=".csv,.txt,text/csv,text/plain" aria-label="CSV-файл заправок для импорта" hidden>
+      <input type="file" id="fileRestore" accept=".json,application/json" aria-label="Файл резервной копии для восстановления" hidden>
       <button class="ghost wide" type="button" id="btnUndo">Отменить последнюю запись</button>
       <button class="ghost wide danger" type="button" id="btnReset">Сбросить всё</button>
     </section>
@@ -539,10 +544,11 @@
   <div class="dialog-body">
     <h3 id="privacyTitle">Политика конфиденциальности</h3>
     <div class="policy">
-      <p><b>Дата редакции:</b> 09.12.2026. <b>Ответственный за обработку:</b> автор приложения «Топливо», контакт <b>nurv_ad@mail.ru</b>.</p>
+      <p><b>Дата редакции:</b> 16.12.2026. <b>Ответственный за обработку:</b> автор приложения «Топливо», контакт <b>nurv_ad@mail.ru</b>.</p>
       <p><b>1. Какие данные обрабатываются.</b> Записи о заправках (дата, пробег, литры, марка топлива, сумма), дополнительные расходы, напоминания, названия и параметры автомобилей, фотография чека (если пользователь её добавил), а также служебный журнал приложения.</p>
       <p><b>2. Где хранятся данные.</b> Все перечисленные данные хранятся только на устройстве пользователя: в локальном хранилище браузера (IndexedDB и localStorage) внутри приложения. Приложение не отправляет журнал на сервер разработчика и не синхронизирует его между устройствами.</p>
       <p><b>3. Резервные копии.</b> Копия журнала создаётся только по действию пользователя или при включённой им автокопии. Файл сохраняется в память устройства, в том числе в папку Downloads, и остаётся под контролем пользователя.</p>
+      <p><b>3.1. Резервное копирование в облако.</b> Функция резервного копирования в облако использует исключительно системные механизмы Android (Storage Access Framework). Разработчик не получает, не хранит и не имеет технической возможности прочитать файлы, которые вы сохраняете в свои личные облачные аккаунты.</p>
       <p><b>4. Голосовой ввод.</b> При удержании кнопки «+» приложение записывает голос и передаёт его системному распознавателю речи Android (выбранному в настройках устройства). Аудио может обрабатываться поставщиком этого сервиса по его правилам; приложение получает только распознанный текст и не хранит аудиозапись. Текст распознанной фразы не записывается в журнал приложения.</p>
       <p><b>5. Фото чека.</b> Снимок делается камерой или выбирается из файлов по желанию пользователя, сжимается на устройстве и хранится в записи журнала. Фото не покидает устройство, если пользователь сам не экспортирует журнал.</p>
       <p><b>6. Журнал приложения.</b> Технический журнал хранится локально и содержит версию приложения, действия пользователя и сообщения об ошибках без распознанного текста. Журнал отправляется разработчику только по явному действию пользователя — кнопкой «Отправить админу» — и только на адрес <b>nurv_ad@mail.ru</b>.</p>
@@ -643,6 +649,27 @@
     </div>
   </div>
 </dialog>
+<dialog class="dialog" id="safRestoreDialog" aria-labelledby="safRestoreTitle">
+  <div class="dialog-body">
+    <h3 id="safRestoreTitle">Восстановить из резервной копии</h3>
+    <p class="dialog-note" id="safRestoreText">Восстановление из резервной копии заменит все текущие записи в приложении. Продолжить?</p>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="safRestoreCancel">Отмена</button>
+      <button type="button" class="primary" id="safRestoreConfirm">Заменить</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dialog" id="safErrorDialog" aria-labelledby="safErrorTitle">
+  <div class="dialog-body">
+    <h3 id="safErrorTitle">Ошибка</h3>
+    <p class="dialog-note" id="safErrorText"></p>
+    <div class="dialog-actions">
+      <button type="button" class="primary" id="safErrorClose">Понятно</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="dialog" id="keyMigrationDialog" aria-labelledby="keyMigrationTitle">
   <div class="dialog-body">
     <h3 id="keyMigrationTitle">Смена ключа подписи</h3>
@@ -707,6 +734,7 @@
 <script src="js/wizard.js"></script>
 <script src="js/update.js"></script>
 <script src="js/import.js"></script>
+<script src="js/saf.js"></script>
 <script src="js/year.js"></script>
 <script src="js/widget.js"></script>
 <script src="js/notify.js"></script>

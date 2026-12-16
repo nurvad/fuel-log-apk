@@ -3,7 +3,7 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.3.3 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.3.4 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
 2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
@@ -54,6 +54,7 @@ gen.py          генератор gradle-проекта, в том числе �
     wizard.js     мастер ввода, второе топливо, фото чека, справка     ~11 КБ
     update.js     проверка и установка обновлений                       ~6 КБ
     import.js     импорт JSON/CSV, два вида топлива, защита от двойного ~8 КБ
+    saf.js        резервная копия/восстановление через SAF-мост Android ~6 КБ
     widget.js     снимок для виджетов рабочего стола, deep-link       ~7 КБ
     notify.js     расписание уведомлений о напоминаниях, мост AndroidNotify ~8 КБ
     events.js     все подписки на события (bindEvents)                ~23,5 КБ
@@ -67,7 +68,7 @@ gen.py          генератор gradle-проекта, в том числе �
 ```
 config → core → store → parse → analyze → charts → report → voice
        → ui → entries → dashboard → styles → screens → settings → wizard
-       → update → import → year → widget → notify → events → app → main
+       → update → import → saf → year → widget → notify → events → app → main
 ```
 
 Добавили новый файл — добавьте его в `index.html` до `app.js`. `gen.py` подхватит его сам.
@@ -257,6 +258,16 @@ config → core → store → parse → analyze → charts → report → voice
   Дубликаты (vol+date+odo) пропускаются. Импорт реальных записей удаляет демо
   (`demo:true`) и выбирает активной машину с записями (`bestVehicleByEntries`),
   чтобы после импорта журнал не оставался пустым.
+- **saf.js** — `FL.saf`: `backupName(d)` (имя `FuelLog_Backup_YYYY-MM-DD_HH-mm.json`),
+  `parseBackup(text)` (плоский формат, конверт `data` и старый массив), `backup()`
+  (мост `AndroidFiles.safSave(name, mime, text)`), `openRestore()` (мост
+  `AndroidFiles.safOpen()`), `handleRestoreText(text)` (валидация и диалог
+  подтверждения замены), `confirmRestore()` (замена через `FL.store.applyData` +
+  `commit()`), `cancelRestore()`. Нативные колбэки: `__flSafExportDone(ok, code)`,
+  `__flSafImportText(text)`, `__flSafImportError(code)`. Без Android-моста
+  сохранение идёт через `FL.report.download`, восстановление — через скрытый
+  `<input type=file id="fileRestore">`. Данные не дописываются, а заменяются;
+  перед заменой показывается `#safRestoreDialog`, ошибки — `#safErrorDialog`.
 - **widget.js** — `FL.widget`: `build()` (снимок JSON v1: расход, дельта, бак,
   запас хода, тренд; только агрегаты, без фото/заметок/АЗС), `push(force)` — отдать
   снимок в мост `AndroidWidget.pushState` с дедупликацией по строке, `consume()` —
@@ -1353,3 +1364,77 @@ atio); в «Сравнении» «Траты» отрезка без смеша
 
 Ограничение проверки: `node --check` и тесты выполняются в CI (локально node
 нет); визуальная приёмка экранов/PDF/голоса — ручная в браузере/на устройстве.
+
+## 24. Релиз 2.3.4 (16.12.2026): резервная копия через SAF
+
+ТЗ на SAF-бэкап применено на базе 2.3.3 с поправками (см. ниже). Приложение
+по-прежнему не получает новых разрешений и не подключает облачные SDK.
+
+Что изменилось:
+
+- `gen.py` — в `MainActivity`: `REQUEST_SAF_SAVE = 8007`, `REQUEST_SAF_OPEN = 8008`,
+  `SAF_MAX_BYTES = 32 МБ`, `startSafSave(name, mime, bytes)` (`ACTION_CREATE_DOCUMENT`,
+  `EXTRA_TITLE`, тип `application/json`), `startSafOpen()` (`ACTION_OPEN_DOCUMENT`,
+  `CATEGORY_OPENABLE`, `*/*`), `writeSafFile` (`openOutputStream("wt")` с откатом),
+  `readSafFile` (чтение в фоновом потоке, лимит 32 МБ, UTF-8), колбэки
+  `notifySafExport/notifySafImportText/notifySafImportError`; `jsString` экранирует
+  `U+2028/U+2029`. В `FilesBridge` — методы `safSave(name, mime, text)` (текст
+  JSON без base64, `safeFileName`) и `safOpen()`. Всё вне блока `// >>> updater`,
+  чтобы RuStore-сборка не вырезала SAF.
+- `js/saf.js` (новый) — `FL.saf` (см. §2); колбэки `__flSafExportDone`,
+  `__flSafImportText`, `__flSafImportError`; `FL.saf._busy` защищает от повторного
+  запуска, `FL.saf._pending` хранит разобранную копию до подтверждения.
+- `js/store.js` — экспортирован `applyData` (используется восстановлением).
+- `js/report.js` — `backupPayload()` добавляет в корень `app:"FuelLog"` и
+  `timestamp`; существующие поля на месте; `backupPayload` экспортирован в `FL.report`.
+- `js/events.js` — подписки `btnCloudBackup`, `btnCloudRestore`,
+  `safRestoreConfirm`, `safRestoreCancel`, `safErrorClose`, `fileRestore`;
+  обработчик `close` у `#safRestoreDialog` сбрасывает `_pending`.
+- `index.html` — кнопки `#btnCloudBackup`/`#btnCloudRestore` с пояснениями в
+  «Данные», скрытый `#fileRestore`, диалоги `#safRestoreDialog`/`#safErrorDialog`,
+  подключение `js/saf.js` после `import.js`, пункт 3.1 политики и дата 16.12.2026.
+- `privacy.html` — тот же пункт о SAF и дата редакции.
+- `test/saf.test.js` (B-1…B-6) — в обоих job CI после `notify.test.js`.
+- `js/config.js` — версия 2.3.4 и запись CHANGELOG; `version.txt` (строка 1 +
+  ссылка), `README.md`, `PROJECT.md`.
+
+Критический разбор ТЗ (что исправлено относительно текста):
+
+- **Формат JSON.** ТЗ противоречиво: требует «существующий формат» и тут же
+  вложенный конверт `{app, version, timestamp, data:{...}}`. Вложенный конверт
+  сломал бы импорт в версиях ≤ 2.3.3. Сделано аддитивно: метаданные `app` и
+  `timestamp` добавлены в корень рядом с `entries/vehicles/...`, а чтение
+  принимает и плоский формат, и конверт с `data`, и старый массив.
+- **Восстановление — замена, а не импорт.** Существующий «Импорт JSON» дописывает
+  и дедуплицирует; по ТЗ восстановление должно заменить данные. Сделан отдельный
+  путь `FL.saf.confirmRestore()`: разбор и проверка структуры ДО подтверждения,
+  затем `FL.store.applyData()` + `commit()` (инвариант §3.3/§3.4), без прямого
+  `saveState()`. Битый JSON/CSV даёт «Неверный формат файла» и не трогает данные.
+- **Отдельные requestCode и колбэки.** Нельзя переиспользовать `REQUEST_SAVE_FILE`/
+  `REQUEST_PICK_FILE`: они привязаны к `fileCallback`/`pendingBytes` и автоимпорту
+  `__fuLogImportText`; добавлены 8007/8008 и свои колбэки.
+- **`ActivityResultLauncher` не нужен.** Активность обычная `android.app.Activity`
+  без AppCompat; `startActivityForResult` уже используется проектом и не требует
+  новой зависимости.
+- **MIME при открытии.** `application/json` в `ACTION_OPEN_DOCUMENT` прячет файлы,
+  которые провайдер отдаёт как `text/plain`/`application/octet-stream`; выбран
+  `*/*` с `CATEGORY_OPENABLE`, а содержимое проверяется в JS.
+- **Отмена и ошибки.** Старый `startSave` показывает свои Toast; для SAF результат
+  возвращается в JS: отмена — тихий лог, успех — «Резервная копия успешно сохранена»,
+  ошибка записи — диалог с текстом из ТЗ. Чтение из облака вынесено в фоновый поток
+  (провайдер может отвечать по сети) с лимитом 32 МБ, чтобы не было ANR/OOM.
+- **Приватность.** Пункт о SAF добавлен и в `privacy.html`, и в `#privacyDialog`
+  (в приложении политика дублируется в двух местах).
+- **Разрешения.** `INTERNET` в манифесте уже есть для проверки обновлений и
+  голосового распознавания; SAF не требует ни `INTERNET`, ни
+  `READ/WRITE_EXTERNAL_STORAGE`, новых разрешений в манифест не добавлялось.
+  `WRITE_EXTERNAL_STORAGE` (maxSdk 28) остался для старой автокопии в Downloads.
+- **UI.** Эмодзи из ТЗ (`☁️`/`📥`) не добавлены — кнопки оформлены как остальные
+  `.ghost.wide`; сообщения — через `FL.toast`/`FL.openDialog`/`FL.closeDialog`
+  (инвариант §3.2), а не нативные Snackbar.
+- **RuStore-сборка.** Новый Java-код вне `// >>> updater`, в новом JS нет строки
+  `fuel-log-apk/releases`, манифест и `AndroidFiles` allow-list не ослаблены.
+
+Ограничение проверки: локально нет `node`/`java`, поэтому `node --check`, тесты и
+компиляция Java — только в CI; выбор облачного провайдера, запись и чтение файла
+через SAF, диалоги и замена данных проверяются вручную на устройстве.

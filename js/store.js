@@ -520,6 +520,7 @@ function clearLastAdded(){ _lastAddedIds = []; }
 FL.store = {
   defaultVehicle: defaultVehicle,
   normalizeEntry: normalizeEntry,
+  applyData: applyData,
   normalizeFuel: normalizeFuel,
   normalizeStation: normalizeStation,
   stationKey: stationKey,
