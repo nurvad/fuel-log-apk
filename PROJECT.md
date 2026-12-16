@@ -3,7 +3,7 @@
 Файл-конспект. Читать целиком перед любой правкой. Если правка противоречит разделу
 «Инварианты» — остановиться и спросить, а не переделывать.
 
-Пакет: `ru.multitool.fuellog`. Текущая версия: 2.3.4 (первая строка `version.txt`).
+Пакет: `ru.multitool.fuellog`. Текущая версия: 2.3.5 (первая строка `version.txt`).
 За последними изменениями (2.0.1 — стили экрана, 2.0.2 — фиксы UI, 2.0.3 — контраст и логи,
 2.0.4 — отступы модулей, 2.0.5 — динамика спидометра и графиков, 2.0.6 — примерка,
 2.0.7 — тап по прибору, 2.0.8 — сравнение периодов, CSV, логи,
@@ -220,12 +220,15 @@ config → core → store → parse → analyze → charts → report → voice
   `fuel`, `fuel2`, `tank2`, `extra2`, `ratio`; `openEdit` подставляет `vol2/fuel2`.
   `completeReminder` переносит `lastDone`/`lastOdo` на сегодня
   и текущий пробег и продлевает `dueDate`/`dueOdo` (или ставит `doneDate` для разовых).
-- **settings.js** — `openSettings`/`closeSettings`, «Что нового» (`FL.toggleChangelog`),
-  `renderStyleSelect` (`#styleSelect` из `FL.STYLES`, текущий — `FL.styleMode`),
-  `renderLogMeta` (число строк и размер лога рядом с кнопкой «Лог телефона»),
-  политика конфиденциальности (`openPrivacy`) и поддержка автора: `openDonate`/
-  `closeDonate` (шторка `#donateDialog` через `FL.openDialog`), `openDonateUrl`
-  (мост `AndroidFiles.openUrl`, иначе `window.open`), `openDonatePay`.
+- **settings.js** — `openSettings`/`closeSettings` (закрывает и листы
+  `closeSettingsSheets`), «Что нового» (`FL.toggleChangelog`, список
+  `#changelog` в диалоге `#changelogDialog`), `renderStyleSelect` и
+  `renderStyleDesc` (`#styleSelect` из `FL.STYLES`, текущий — `FL.styleMode`,
+  описание стиля — `#styleDesc`), `renderLogMeta` (число строк и размер лога
+  рядом с «Лог телефона»), политика конфиденциальности (`openPrivacy`) и
+  поддержка автора: `openDonate`/`closeDonate` (шторка `#donateDialog` через
+  `FL.openDialog`), `openDonateUrl` (мост `AndroidFiles.openUrl`, иначе
+  `window.open`), `openDonatePay`.
 - **wizard.js** — `var wiz` (шаг и данные), `openWizard`, `renderWizard`, `wizNext`,
   `closeWizard`, `readPhoto`, `openPhoto`, `helpContent`, `wizFuelOptions`,
   `wizNumberField`. Пять шагов прежние; если у авто задано второе топливо, на шаге
@@ -260,7 +263,10 @@ config → core → store → parse → analyze → charts → report → voice
   чтобы после импорта журнал не оставался пустым.
 - **saf.js** — `FL.saf`: `backupName(d)` (имя `FuelLog_Backup_YYYY-MM-DD_HH-mm.json`),
   `parseBackup(text)` (плоский формат, конверт `data` и старый массив), `backup()`
-  (мост `AndroidFiles.safSave(name, mime, text)`), `openRestore()` (мост
+  (мост `AndroidFiles.safSave(name, mime, text)`), `share()` — та же копия во
+  временный файл `cache/share` и системный лист `ACTION_SEND` через
+  `AndroidFiles.shareFile(name, "application/json", base64)` (для Яндекс.Диска и
+  других целей «Поделиться»), `openRestore()` (мост
   `AndroidFiles.safOpen()`), `handleRestoreText(text)` (валидация и диалог
   подтверждения замены), `confirmRestore()` (замена через `FL.store.applyData` +
   `commit()`), `cancelRestore()`. Нативные колбэки: `__flSafExportDone(ok, code)`,
@@ -313,6 +319,12 @@ config → core → store → parse → analyze → charts → report → voice
   С 2.0.17 форма авто отправляет `fuel/fuel2/tank2/extra2/ratio` (при `fuel2 = ""`
   баки второго топлива обнуляются), мастер ловит `data-fuel2` и сбрасывает `vol2/ppl2`
   при выборе «Нет», правка записи сохраняет/сбрасывает `vol2/fuel2`.
+  В 2.3.5: `#styleSelect` после `renderByStyle()` вызывает `renderStyleDesc()`;
+  `btnDataBackupOpen`/`btnDataImportOpen`/`btnChangelogOpen` открывают
+  `#dataBackupDialog`/`#dataImportDialog`/`#changelogDialog`, кнопки
+  `dataBackupClose`/`dataImportClose`/`changelogClose` закрывают их;
+  `btnCloudShare` вызывает `FL.saf.share()`; экран настроек разбит на группы
+  «Оформление», «Напоминания», «Отчёты», «Данные», «О приложении».
 - **app.js** — `FL.chartMode`, `FL.tableQuery` и публичный API: `FL.openWizard`,
   `FL.saveEntry`, `FL.renderAll`, `FL.openReminders`, `FL.bindEvents`, `FL.lastFuel`,
   `FL.initTheme`, `FL.initStyle`, `FL.renderByStyle`, `FL.renderStyleSelect`,
@@ -627,9 +639,10 @@ config → core → store → parse → analyze → charts → report → voice
 11б. Голос-команды: «сколько я потратил» → сводка, «когда замена масла» → напоминания;
     мастер при этом не открывается.
 12. Тема «Тёмная» переживает перезапуск.
-13. Настройки → «Стиль главного экрана»: переключение на «Слои», «Баки», «Диагностика»,
-    «Сравнение», «Пульт» сразу меняет главный экран; возврат в «Классику» показывает
-    полный экран без остатков другого стиля; выбор переживает перезапуск, данные не меняются.
+13. Настройки → «Главный экран»: переключение на «Слои», «Баки», «Диагностика»,
+    «Сравнение», «Пульт» сразу меняет главный экран, описание под списком обновляется;
+    возврат в «Классику» показывает полный экран без остатков другого стиля; выбор
+    переживает перезапуск, данные не меняются.
 14. В логе телефона нет `E uncaught`, есть `I commit: saving N entries` и
     `I style: -> <id>` после смены стиля.
 15. Кнопка «Проверить обновление»: если версия новее, открывается диалог «Доступна
@@ -648,7 +661,7 @@ config → core → store → parse → analyze → charts → report → voice
     предупреждение появляется снова.
 20. 2.0.0 не устанавливается поверх 1.7.9 (разная подпись). После удаления 1.7.9 и
     установки 2.0.0 онбординг предлагает «Восстановить из файла» и импорт JSON.
-21. Настройки → «Импорт CSV»: файл `дата;пробег;литры;топливо;полный бак;сумма`
+21. Настройки → Импорт и восстановление → Импорт CSV: файл `дата;пробег;литры;топливо;полный бак;сумма`
     (десятичная запятая допустима) добавляет записи, дубли по vol+date+odo
     пропускаются, в логе `I importCsv: added=N skipped=M`.
 22. «Поддержать проект» есть внизу главного экрана и на экранах «Расходы», «Сроки»,
@@ -1438,3 +1451,32 @@ atio); в «Сравнении» «Траты» отрезка без смеша
 Ограничение проверки: локально нет `node`/`java`, поэтому `node --check`, тесты и
 компиляция Java — только в CI; выбор облачного провайдера, запись и чтение файла
 через SAF, диалоги и замена данных проверяются вручную на устройстве.
+
+## 25. Релиз 2.3.5 (16.12.2026): компактные настройки и «Поделиться в облако»
+
+Единый патч `ПАТЧ-2.3.5-единый.md` (объединяет `ПАТЧ-поделиться-в-облако.md`
+и `ПАТЧ-компактные-настройки.md`).
+
+- `gen.py`: `FilesBridge.shareFile` для `application/json` — имя
+  `fuel-log.json` по умолчанию, заголовок «Поделиться резервной копией»,
+  текст ошибки «Не удалось поделиться — сохраните файл». Правки только в
+  существующем методе; новых разрешений, Java-классов и путей FileProvider нет.
+- `js/saf.js`: `safShare()` и экспорт `FL.saf.share` — временный JSON в
+  `cache/share` + `ACTION_SEND` через `AndroidFiles.shareFile(name,
+  "application/json", base64)`, откат на `FL.report.download`.
+- `index.html`: `#settingsScreen` перекомпонован по разделам; чекбоксы
+  `#notifyToggle`/`#autoBackupToggle` оформлены переключателями; добавлены
+  `#dataBackupDialog`, `#dataImportDialog`, `#changelogDialog`; кнопка
+  `#btnCloudShare` перенесена в диалог «Резервная копия и экспорт»; футер
+  «Поддержать проект» (`#donateBtnSettings`) не менялся.
+- `js/settings.js`: `renderStyleDesc()`, `closeSettingsSheets()`; в
+  `<option>` стилей только название, описание — в `#styleDesc`.
+- `js/events.js`: обработчики листов настроек, `renderStyleDesc()` при смене
+  стиля, `btnCloudShare` → `FL.saf.share()`.
+- `styles.css`: блок компактных настроек и листов `.set-sheet`; правила для
+  `.set-block`/`.set-row` ограничены `#settingsScreen`.
+- `test/saf.test.js`: проверка экспорта `FL.saf.share`.
+- `js/config.js`, `version.txt`, `README.md`, `PROJECT.md`: версия 2.3.5.
+- Ограничение проверки: вёрстка и диалоги — ручная приёмка в браузере и на
+  устройстве; `gen.py`/Java — CI; SHA-лист и три job (`build`, `release`,
+  `rustore`) проверяются после публикации.

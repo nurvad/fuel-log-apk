@@ -94,23 +94,14 @@ function bindEvents(){
     FL.lsSet("fuel-log.style", ev.target.value);
     FL.log && FL.log("I", "style: -> " + ev.target.value);
     FL.renderByStyle();
+    renderStyleDesc();
   });
-  on("changelogRootBtn", "click", function(){
-    var rootBody = FL.el("changelogRootBody");
-    var rootBtn = FL.el("changelogRootBtn");
-    if(!rootBody || !rootBtn) return;
-    var open = rootBody.classList.contains("open");
-    var s = rootBtn.querySelector(".changelog-toggle");
-    if(open){
-      rootBody.classList.remove("open");
-      rootBtn.setAttribute("aria-expanded", "false");
-      if(s) s.textContent = "+";
-    }else{
-      rootBody.classList.add("open");
-      rootBtn.setAttribute("aria-expanded", "true");
-      if(s) s.textContent = "−";
-    }
-  });
+  on("btnDataBackupOpen", "click", function(){ FL.openDialog(FL.el("dataBackupDialog")); });
+  on("btnDataImportOpen", "click", function(){ FL.openDialog(FL.el("dataImportDialog")); });
+  on("dataBackupClose", "click", function(){ FL.closeDialog(FL.el("dataBackupDialog")); });
+  on("dataImportClose", "click", function(){ FL.closeDialog(FL.el("dataImportDialog")); });
+  on("btnChangelogOpen", "click", function(){ FL.openDialog(FL.el("changelogDialog")); });
+  on("changelogClose", "click", function(){ FL.closeDialog(FL.el("changelogDialog")); });
   on("btnUpdate", "click", checkUpdate);
   on("updateCancel", "click", function(){ FL.closeDialog(FL.el("updateDialog")); });
   on("updateInstall", "click", installUpdate);
@@ -389,6 +380,7 @@ function bindEvents(){
   on("btnCsvExport",  "click", function(){ FL.report.exportCsv();      closeSettings(); });
   on("btnXlsExport",  "click", function(){ FL.report.exportExcel();    closeSettings(); });
   on("btnCloudBackup", "click", function(){ FL.saf.backup(); });
+  on("btnCloudShare", "click", function(){ FL.saf.share(); });
   on("btnCloudRestore", "click", function(){ FL.saf.openRestore(); });
   on("safRestoreConfirm", "click", function(){ FL.saf.confirmRestore(); });
   on("safRestoreCancel", "click", function(){ FL.saf.cancelRestore(); });

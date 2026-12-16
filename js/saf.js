@@ -98,6 +98,34 @@ function safBackup(){
   FL.toast("Резервная копия успешно сохранена");
 }
 
+function safShare(){
+  if(FL.saf._busy) return;
+  var name = safBackupName(new Date());
+  var payload;
+  try{
+    payload = FL.report.backupPayload();
+  }catch(err){
+    FL.err("SAF_SHARE_FAILED", "share: payload", err);
+    safShowError("Не удалось подготовить данные для резервной копии");
+    return;
+  }
+  FL.log && FL.log("I", "saf share: " + name + " (" + payload.length + " chars)");
+  if(window.AndroidFiles && typeof window.AndroidFiles.shareFile === "function"){
+    try{
+      if(window.AndroidFiles.shareFile(name, "application/json", toBase64(payload)) === true){
+        FL.log && FL.log("I", "saf share: chooser opened");
+        return;
+      }
+      FL.log && FL.log("E", "saf share: shareFile returned false");
+    }catch(err){
+      FL.log && FL.log("E", "saf share: " + (err && err.message ? err.message : err));
+    }
+  }
+  FL.report.download(name, payload, "application/json;charset=utf-8");
+  closeSettings();
+  FL.toast("Файл сохранён — отправьте его в облако вручную");
+}
+
 function safOpenRestore(){
   FL.log && FL.log("I", "saf restore: pick file");
   if(window.AndroidFiles && typeof window.AndroidFiles.safOpen === "function"){
@@ -200,6 +228,7 @@ window.__flSafImportError = function(code){
 FL.saf = {
   backup: safBackup,
   backupName: safBackupName,
+  share: safShare,
   openRestore: safOpenRestore,
   handleRestoreText: safHandleRestoreText,
   confirmRestore: safConfirmRestore,

@@ -1393,7 +1393,8 @@ public class FilesBridge {
             return false;
         }
         final byte[] payload = bytes;
-        final String safeName = safeFileName(name, "fuel-log.png");
+        final boolean isJson = "application/json".equals(safeMime);
+        final String safeName = safeFileName(name, isJson ? "fuel-log.json" : "fuel-log.png");
         final java.io.File dir = new java.io.File(activity.getCacheDir(), "share");
         if (!dir.exists() && !dir.mkdirs()) {
             activity.appendLog("E", "shareFile: cache dir failed");
@@ -1433,7 +1434,8 @@ public class FilesBridge {
                     send.setClipData(android.content.ClipData.newRawUri("", uri));
                     send.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     activity.startActivity(
-                            android.content.Intent.createChooser(send, "Поделиться картинкой"));
+                            android.content.Intent.createChooser(send,
+                                    isJson ? "Поделиться резервной копией" : "Поделиться картинкой"));
                     activity.appendLog("I", "shareFile: sent " + payload.length + " bytes");
                 } catch (Exception e) {
                     activity.appendLog("E", "shareFile: open chooser failed");
@@ -1442,7 +1444,7 @@ public class FilesBridge {
                     } catch (Exception ignored) {
                     }
                     android.widget.Toast.makeText(activity,
-                            "Не удалось поделиться — сохраните картинку",
+                            isJson ? "Не удалось поделиться — сохраните файл" : "Не удалось поделиться — сохраните картинку",
                             android.widget.Toast.LENGTH_SHORT).show();
                 }
             }

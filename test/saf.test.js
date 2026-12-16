@@ -20,6 +20,7 @@ var FL = global.FL;
 /* B-1: имя файла по шаблону FuelLog_Backup_YYYY-MM-DD_HH-mm.json */
 var nm = FL.saf.backupName(new Date(2026, 11, 16, 15, 30, 0));
 assert.equal(nm, "FuelLog_Backup_2026-12-16_15-30.json");
+assert.equal(typeof FL.saf.share, "function");
 
 /* B-2: плоский формат экспорта совместим со старыми версиями и несёт метаданные */
 FL.vehicles = [{id: "v1", name: "Авто"}];

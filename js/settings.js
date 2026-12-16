@@ -74,16 +74,40 @@ function openSettings(){
   };
   FL.el("settingsScreen").hidden = false;
 }
+
 function renderStyleSelect(){
   var sel = FL.el("styleSelect");
   if(!sel) return;
   var cur = FL.styleMode || FL.DEFAULT_STYLE || "classic";
   sel.innerHTML = (FL.STYLES || []).map(function(s){
-    return '<option value="' + s.id + '"' + (s.id === cur ? " selected" : "") + '>' +
-      FL.esc(s.name) + ' — ' + FL.esc(s.desc) + '</option>';
+    return '<option value="' + FL.esc(s.id) + '"' + (s.id === cur ? " selected" : "") + ">" +
+      FL.esc(s.name) + "</option>";
   }).join("");
+  renderStyleDesc();
 }
-function closeSettings(){ FL.el("settingsScreen").hidden = true; }
+
+function renderStyleDesc(){
+  var host = FL.el("styleDesc");
+  if(!host) return;
+  var cur = FL.styleMode || FL.DEFAULT_STYLE || "classic";
+  var item = null;
+  (FL.STYLES || []).forEach(function(s){ if(s.id === cur) item = s; });
+  host.textContent = (item && item.desc ? item.desc + ". " : "") +
+    "Применяется сразу; данные журнала не меняются.";
+}
+
+function closeSettingsSheets(){
+  ["dataBackupDialog", "dataImportDialog", "changelogDialog"].forEach(function(id){
+    var d = FL.el(id);
+    if(d) FL.closeDialog(d);
+  });
+}
+
+function closeSettings(){
+  closeSettingsSheets();
+  FL.el("settingsScreen").hidden = true;
+}
+
 function openPrivacy(){
   FL.log && FL.log("I", "screen: privacy");
   FL.openDialog(FL.el("privacyDialog"));

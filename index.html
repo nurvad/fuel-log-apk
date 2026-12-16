@@ -254,78 +254,105 @@
   </div>
   <div class="screen-body">
     <section class="set-block">
-      <h3>Приложение</h3>
-      <div class="set-row"><span>Тема</span>
+      <h3>Оформление</h3>
+      <div class="set-row"><label for="themeSelect">Тема</label>
         <select id="themeSelect">
           <option value="auto">Как в системе</option>
           <option value="light">Светлая</option>
           <option value="dark">Тёмная</option>
         </select>
       </div>
-      <div class="set-row"><span>Стиль главного экрана</span>
-        <select id="styleSelect"></select>
+      <div class="set-row"><label for="styleSelect">Главный экран</label>
+        <select id="styleSelect" aria-describedby="styleDesc"></select>
       </div>
-      <p class="set-note">Стиль применяется мгновенно и запоминается. Меняется только представление, данные журнала не затрагиваются.</p>
-      <label class="check"><input type="checkbox" id="notifyToggle"> Уведомления о напоминаниях</label>
-      <p class="set-note">Напомнит, когда подходит срок ТО, страховки или налога — в том числе при закрытом приложении (по дате). По пробегу — при открытии приложения и после записи пробега.</p>
-      <div class="set-row"><span>Версия</span><b id="appVersion">—</b></div>
-      <button class="primary wide" type="button" id="btnUpdate">Проверить обновление</button>
-      <p class="set-note">Приложение проверит последнюю версию и предложит скачать APK, если она новее.</p>
+      <p class="set-sub" id="styleDesc"></p>
     </section>
+
     <section class="set-block">
-      <div class="changelog-root" id="changelogRoot">
-        <button type="button" class="changelog-root-title" id="changelogRootBtn" aria-expanded="true">
-          <span class="changelog-toggle">−</span> Что нового
-        </button>
-        <div class="changelog-root-body" id="changelogRootBody">
-          <ul class="changelog" id="changelog"></ul>
-        </div>
-      </div>
+      <h3>Напоминания</h3>
+      <label class="set-toggle">
+        <span>Уведомления о напоминаниях</span>
+        <input type="checkbox" id="notifyToggle" role="switch" aria-describedby="notifyNote">
+        <span class="set-switch" aria-hidden="true"></span>
+      </label>
+      <p class="set-sub" id="notifyNote">ТО, страховка и налог — в том числе при закрытом приложении. По пробегу — при открытии приложения и после записи пробега.</p>
     </section>
+
     <section class="set-block">
-      <h3>Отчёт</h3>
-      <div class="set-row"><span>Период</span>
+      <h3>Отчёты</h3>
+      <div class="set-row"><label for="reportPeriod">Период</label>
         <select id="reportPeriod">
           <option value="month">Текущий месяц</option>
           <option value="year">Текущий год</option>
           <option value="all">Всё время</option>
         </select>
       </div>
-      <button class="primary wide" type="button" id="btnYear">Мой год на дороге</button>
-      <button class="primary wide" type="button" id="btnPdf">PDF-отчёт</button>
-      <p class="set-note">Откроется системный диалог печати — выберите «Сохранить как PDF».</p>
+      <div class="set-actions">
+        <button class="set-action" type="button" id="btnYear">
+          <span class="set-action-main">Мой год на дороге</span>
+          <span class="set-action-arrow" aria-hidden="true">›</span>
+        </button>
+        <button class="set-action" type="button" id="btnPdf">
+          <span class="set-action-main">PDF-отчёт<small>Системный диалог печати → «Сохранить как PDF»</small></span>
+          <span class="set-action-arrow" aria-hidden="true">›</span>
+        </button>
+      </div>
     </section>
+
     <section class="set-block">
       <h3>Данные</h3>
-      <label class="check"><input type="checkbox" id="autoBackupToggle"> Автокопия в Downloads раз в день</label>
-      <p class="set-note">По умолчанию выключена. Если включить, файл <b>fuel-log-ГГГГ-ММ-ДД.json</b> будет сохраняться в папку Downloads/Топливо при первом изменении за день.</p>
-      <button class="ghost wide" type="button" id="btnBackupNow">Сохранить копию сейчас</button>
-      <button class="ghost wide" type="button" id="btnJsonExport">Экспорт JSON</button>
-      <button class="ghost wide" type="button" id="btnCsvExport">Экспорт CSV</button>
-      <button class="ghost wide" type="button" id="btnXlsExport">Экспорт Excel</button>
-      <p class="set-note">Экспорт охватывает весь автопарк. CSV и Excel: первая колонка «автомобиль», файл открывается в Excel и LibreOffice без «кракозябр» (CSV: «;», запятая у дробей, UTF-8 с BOM). JSON — полная резервная копия всех авто, тот же формат, что и импорт.</p>
-      <button class="ghost wide" type="button" id="btnCloudBackup">Резервная копия в облако (Google Диск, Яндекс и др.)</button>
-      <p class="set-note">Данные сохраняются в ваше личное хранилище. Приложение не имеет доступа к вашим аккаунтам и не использует свои серверы.</p>
-      <button class="ghost wide" type="button" id="btnCloudRestore">Восстановить из резервной копии</button>
-      <p class="set-note">Выберите файл бэкапа (.json) из вашего хранилища. Текущие данные будут заменены.</p>
-      <button class="ghost wide" type="button" id="btnImport">Импорт JSON</button>
-      <button class="ghost wide" type="button" id="btnImportCsv">Импорт CSV</button>
-      <p class="set-note">CSV: <b>дата; пробег; объём; топливо; полный бак; сумма; АЗС</b> — разделитель «;», «,» или табуляция. Шапка необязательна.</p>
-      <button class="ghost wide" type="button" id="btnShowLog">Лог телефона<span class="log-meta" id="logMeta"></span></button>
-      <input type="file" id="fileImport" accept=".json,application/json,.txt,text/plain" aria-label="Файл резервной копии для импорта" hidden>
-      <input type="file" id="fileImportCsv" accept=".csv,.txt,text/csv,text/plain" aria-label="CSV-файл заправок для импорта" hidden>
-      <input type="file" id="fileRestore" accept=".json,application/json" aria-label="Файл резервной копии для восстановления" hidden>
-      <button class="ghost wide" type="button" id="btnUndo">Отменить последнюю запись</button>
-      <button class="ghost wide danger" type="button" id="btnReset">Сбросить всё</button>
+      <label class="set-toggle">
+        <span>Автокопия в Downloads</span>
+        <input type="checkbox" id="autoBackupToggle" role="switch" aria-describedby="autoBackupNote">
+        <span class="set-switch" aria-hidden="true"></span>
+      </label>
+      <p class="set-sub" id="autoBackupNote">Раз в день при первом изменении: <b>fuel-log-ГГГГ-ММ-ДД.json</b> в папке Downloads/Топливо.</p>
+      <div class="set-actions">
+        <button class="set-action" type="button" id="btnDataBackupOpen" aria-haspopup="dialog">
+          <span class="set-action-main">Резервная копия и экспорт</span>
+          <span class="set-action-arrow" aria-hidden="true">›</span>
+        </button>
+        <button class="set-action" type="button" id="btnDataImportOpen" aria-haspopup="dialog">
+          <span class="set-action-main">Импорт и восстановление</span>
+          <span class="set-action-arrow" aria-hidden="true">›</span>
+        </button>
+        <button class="set-action" type="button" id="btnShowLog">
+          <span class="set-action-main">Лог телефона</span>
+          <span class="log-meta" id="logMeta"></span>
+        </button>
+        <button class="set-action" type="button" id="btnUndo">
+          <span class="set-action-main">Отменить последнюю запись</span>
+        </button>
+        <button class="set-action danger" type="button" id="btnReset">
+          <span class="set-action-main">Сбросить всё</span>
+        </button>
+      </div>
     </section>
+
     <section class="set-block">
       <h3>О приложении</h3>
-      <div class="set-row"><span>Приложение</span><b>Топливо — журнал заправок</b></div>
-      <div class="set-row"><span>Автор</span><b>Независимый разработчик</b></div>
-      <div class="set-row"><span>Связь</span><b>nurv_ad@mail.ru</b></div>
-      <button class="ghost wide" type="button" id="btnPrivacy">Политика конфиденциальности</button>
-      <p class="set-note">Приложение не содержит рекламы и аналитики и не передаёт журнал разработчику автоматически. Подробности — в политике.</p>
+      <div class="set-row"><span>Версия</span>
+        <span class="set-version"><b id="appVersion">—</b>
+          <button class="ghost set-mini" type="button" id="btnUpdate">Проверить обновление</button>
+        </span>
+      </div>
+      <div class="set-actions">
+        <button class="set-action" type="button" id="btnChangelogOpen" aria-haspopup="dialog">
+          <span class="set-action-main">Что нового</span>
+          <span class="set-action-arrow" aria-hidden="true">›</span>
+        </button>
+        <button class="set-action" type="button" id="btnPrivacy">
+          <span class="set-action-main">Политика конфиденциальности</span>
+          <span class="set-action-arrow" aria-hidden="true">›</span>
+        </button>
+        <div class="set-info"><span>Связь</span><b>nurv_ad@mail.ru</b></div>
+      </div>
     </section>
+
+    <input type="file" id="fileImport" accept=".json,application/json,.txt,text/plain" aria-label="Файл резервной копии для импорта" hidden>
+    <input type="file" id="fileImportCsv" accept=".csv,.txt,text/csv,text/plain" aria-label="CSV-файл заправок для импорта" hidden>
+    <input type="file" id="fileRestore" accept=".json,application/json" aria-label="Файл резервной копии для восстановления" hidden>
+
     <footer class="donate-foot">
       <p class="donate-note">Приложение бесплатное, но его развитие и создание нового контента возможны благодаря поддержке сообщества. Если вам нравится то, что вы делаете, вы можете поддержать автора — это добровольный жест благодарности</p>
       <button class="donate-btn" type="button" id="donateBtnSettings">
@@ -335,6 +362,67 @@
     </footer>
   </div>
 </div>
+
+<dialog class="dialog set-sheet" id="dataBackupDialog" aria-labelledby="dataBackupTitle">
+  <div class="dialog-body">
+    <h3 id="dataBackupTitle">Резервная копия и экспорт</h3>
+    <div class="set-actions">
+      <button class="set-action" type="button" id="btnBackupNow">
+        <span class="set-action-main">Сохранить копию сейчас<small>В папку Downloads/Топливо</small></span>
+      </button>
+      <button class="set-action" type="button" id="btnJsonExport">
+        <span class="set-action-main">Экспорт JSON<small>Полная резервная копия всех авто</small></span>
+      </button>
+      <button class="set-action" type="button" id="btnCsvExport">
+        <span class="set-action-main">Экспорт CSV<small>Для таблиц: «;», UTF-8 с BOM</small></span>
+      </button>
+      <button class="set-action" type="button" id="btnXlsExport">
+        <span class="set-action-main">Экспорт Excel<small>Для Excel и LibreOffice</small></span>
+      </button>
+      <button class="set-action" type="button" id="btnCloudBackup">
+        <span class="set-action-main">Копия в облако<small>Google Диск, Яндекс и др.</small></span>
+      </button>
+      <button class="set-action" type="button" id="btnCloudShare">
+        <span class="set-action-main">Поделиться в облако<small>Системное меню «Поделиться»</small></span>
+      </button>
+    </div>
+    <p class="dialog-note">Экспорт охватывает весь автопарк; первая колонка — «автомобиль». Копия в облако сохраняется в ваше личное хранилище: приложение не имеет доступа к вашим аккаунтам и не использует свои серверы.</p>
+    <div class="dialog-actions">
+      <button class="ghost" type="button" id="dataBackupClose">Закрыть</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dialog set-sheet" id="dataImportDialog" aria-labelledby="dataImportTitle">
+  <div class="dialog-body">
+    <h3 id="dataImportTitle">Импорт и восстановление</h3>
+    <div class="set-actions">
+      <button class="set-action" type="button" id="btnCloudRestore">
+        <span class="set-action-main">Восстановить из резервной копии<small>Выбрать файл .json из вашего хранилища</small></span>
+      </button>
+      <button class="set-action" type="button" id="btnImport">
+        <span class="set-action-main">Импорт JSON<small>Добавить записи из файла</small></span>
+      </button>
+      <button class="set-action" type="button" id="btnImportCsv">
+        <span class="set-action-main">Импорт CSV<small>Дата; пробег; объём; топливо; полный бак; сумма; АЗС</small></span>
+      </button>
+    </div>
+    <p class="dialog-note">Восстановление заменяет текущие данные. Импорт JSON и CSV добавляет записи, дубликаты пропускаются.</p>
+    <div class="dialog-actions">
+      <button class="ghost" type="button" id="dataImportClose">Закрыть</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="dialog set-sheet" id="changelogDialog" aria-labelledby="changelogTitle">
+  <div class="dialog-body">
+    <h3 id="changelogTitle">Что нового</h3>
+    <ul class="changelog" id="changelog"></ul>
+    <div class="dialog-actions">
+      <button class="ghost" type="button" id="changelogClose">Закрыть</button>
+    </div>
+  </div>
+</dialog>
 
 <dialog class="dialog" id="editDialog" aria-labelledby="editTitle">
   <form method="dialog" id="editForm">

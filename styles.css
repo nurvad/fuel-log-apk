@@ -663,3 +663,54 @@ tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .station-line{margin-top:2px;max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 2.2.1: плитка «Электричество» показывается только у гибрида */
 #yearEnergyTile[hidden]{display:none}
+
+/* ===== Компактные настройки: группы, переключатели, строки-действия ===== */
+#settingsScreen .screen-body{gap:12px}
+#settingsScreen .set-block{padding:12px 14px}
+#settingsScreen .set-block h3{margin-bottom:6px}
+#settingsScreen .set-row{margin-bottom:4px;align-items:center;gap:10px}
+#settingsScreen .set-row > span:first-child,
+#settingsScreen .set-row > label:first-child{flex:1;min-width:0}
+#settingsScreen .set-row label{cursor:pointer;font-size:14px}
+#settingsScreen .set-row select{min-width:0;max-width:62%;width:auto;flex:0 1 auto;padding:7px 9px}
+#settingsScreen .set-sub{margin:2px 0 6px}
+#settingsScreen .set-block > .set-row:last-child,
+#settingsScreen .set-block > .set-sub:last-child{margin-bottom:0}
+.set-sub{font-size:12px;line-height:1.4;color:var(--muted);margin:2px 0 6px}
+#styleDesc:empty{display:none}
+
+/* Переключатель (тот же input[type=checkbox], только оформленный слайдером) */
+.set-toggle{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;font-size:14px;line-height:1.35;cursor:pointer}
+.set-toggle > span:first-child{flex:1;min-width:0}
+.set-toggle input{position:absolute;left:0;top:0;width:1px;height:1px;margin:0;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+.set-switch{position:relative;flex:0 0 auto;width:46px;height:26px;border-radius:999px;background:var(--track-bg);border:1px solid var(--line);transition:background .18s,border-color .18s}
+.set-switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .18s}
+.set-toggle input:checked + .set-switch{background:var(--accent);border-color:var(--accent)}
+.set-toggle input:checked + .set-switch::after{transform:translateX(20px)}
+.set-toggle input:focus-visible + .set-switch{outline:2px solid var(--accent);outline-offset:2px}
+.set-toggle input:disabled + .set-switch{opacity:.45}
+
+/* Строки-действия: кнопки на всю ширину с шевроном/подписью */
+.set-actions{display:flex;flex-direction:column}
+.set-action{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:10px 0;border:0;border-top:1px solid var(--line-2);background:none;text-align:left;font-size:14px;color:var(--ink);cursor:pointer}
+.set-action:first-child{border-top:0}
+.set-action:hover{color:var(--accent)}
+.set-action:disabled{opacity:.5;cursor:default}
+.set-action:disabled:hover{color:var(--ink)}
+.set-action-main{display:flex;flex-direction:column;min-width:0;gap:2px}
+.set-action small{font-size:12px;font-weight:400;color:var(--muted);line-height:1.35}
+.set-action-arrow{flex:0 0 auto;font-size:18px;line-height:1;color:var(--muted)}
+.set-action.danger{color:var(--danger)}
+.set-action.danger .set-action-arrow{color:var(--danger)}
+.set-action .log-meta{flex:0 0 auto;text-align:right}
+.set-info{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line-2);font-size:14px}
+.set-info b{font-weight:600;text-align:right}
+.set-version{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.set-mini{padding:5px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+
+/* Вложенные листы настроек */
+dialog.set-sheet{width:min(460px,calc(100vw - 24px));max-width:min(460px,calc(100vw - 24px));max-height:86vh;overflow:hidden}
+dialog.set-sheet .dialog-body{max-height:86vh;overflow:auto}
+dialog.set-sheet .set-actions{margin:2px 0 10px}
+dialog.set-sheet .set-action{color:var(--ink)}
+dialog.set-sheet .dialog-note{margin:0 0 4px;line-height:1.45}
