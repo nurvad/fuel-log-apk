@@ -55,6 +55,7 @@ gen.py          генератор gradle-проекта, в том числе �
     update.js     проверка и установка обновлений                       ~6 КБ
     import.js     импорт JSON/CSV, два вида топлива, защита от двойного ~8 КБ
     saf.js        резервная копия/восстановление через SAF-мост Android ~6 КБ
+    year.js       «Мой год на дороге»: годовая статистика и обзор      ~15 КБ
     widget.js     снимок для виджетов рабочего стола, deep-link       ~7 КБ
     notify.js     расписание уведомлений о напоминаниях, мост AndroidNotify ~8 КБ
     events.js     все подписки на события (bindEvents)                ~23,5 КБ
@@ -100,7 +101,8 @@ config → core → store → parse → analyze → charts → report → voice
   `getVehicleById`, выборки (`FL.store.activeList`, `activeExpenses`, `activeReminders`,
   `vehicleEntriesCount`, `vehicleLabel`, `expenseLabel`, `expenseColor`), `revision()`.
   Топливные поля (2.0.17): у авто `fuel` (основное, по умолчанию `АИ-95`), `fuel2`
-  (второе или `""`), `ratio` (1 л второго = `ratio` л основного, 0,3…3, по умолчанию 1),
+  (второе или `""`), `ratio` (поле 0,3…3, по умолчанию 1; с 2.2.1 хранится для
+  совместимости и в формулы расхода/остатка не входит),
   `tank2`/`extra2` (бак второго топлива); у записи `vol`/`fuel` и `vol2`/`fuel2`
   (второе топливо необязательно: `vol2 > 0` только вместе с валидным `fuel2 != fuel`).
   Старые записи и авто без второго топлива читаются как раньше: `vol2 = 0`, `fuel2 = ""`,
@@ -174,11 +176,14 @@ config → core → store → parse → analyze → charts → report → voice
   (`updateGaugeNeedles`), `innerHTML` по кадрам не пересобирается. Цвет стрелки,
   дуги и центра — `FL.FUEL_COLORS` вида топлива; второй вид рисуется по внутреннему
   радиусу, чтобы дуги не перекрывались.
-- **report.js** — `FL.report.exportJSON`, `download`, `autoBackup(force)`,
-  `canAutoBackup`, `printReport`, `compareVersions`. Копии — `Downloads/Топливо/`.
-  PDF/HTML-отчёт с 2.0.17 печатает суммарные литры (оба вида) и «АИ-95 + Газ»
-  в колонке топлива; при двух видах расход показывается по доминантному виду,
-  подпись «Второе топливо учитывается отдельно».
+- **report.js** — `FL.report.exportJSON`, `exportJsonManual`, `backupPayload`,
+  `exportCsv`, `exportExcel`, `download`, `autoBackup(force)`, `canAutoBackup`,
+  `printReport`, `compareVersions`. Копии — `Downloads/Топливо/`.
+  С 2.3.1 CSV/Excel выгружают весь автопарк (13 колонок, `csvRawNum` — десятичная
+  запятая, кавычки для `;`/кавычек/переносов, Excel `Number`/`FL.esc`).
+  PDF/HTML-отчёт печатает литры и кВт·ч раздельно, «АИ-95 + Газ» в колонке
+  топлива; расход — по типам/меткам (марки бензина — одна группа, газ/ДТ/кВт·ч
+  отдельно), подпись «Второе топливо (…) учитывается отдельно».
 - **voice.js** — `startVoice`, `stopVoice`, `applyVoice`, `showRec`, `setRecText`,
   `fabState`; мост `window.AndroidVoice` либо `SpeechRecognition`. Нативные колбэки:
   `__voiceOnStart`, `__voiceOnResult`, `__voiceOnEnd`, `__voiceOnError`.
