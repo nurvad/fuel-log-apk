@@ -29,6 +29,7 @@ jobs:
       - name: Test analyze
         run: |
           node test/analyze.test.js
+          node test/parse.test.js
           node test/year.test.js
           node test/units.test.js
           node test/widget.test.js
@@ -91,6 +92,7 @@ jobs:
       - name: Test analyze
         run: |
           node test/analyze.test.js
+          node test/parse.test.js
           node test/year.test.js
           node test/units.test.js
           node test/widget.test.js

@@ -266,4 +266,33 @@ assert.equal(A.methodLabel({method: "full"}), "по методу полного 
 assert.equal(A.methodLabel({method: "segment"}), "предварительно · по частичным заправкам");
 assert.equal(A.methodLabel(null), "предварительно · по частичным заправкам");
 
+/* C-15: марки бензина (АИ-95 + АИ-92) считаются одной цепочкой */
+global.FL.vehicle = {fuel:"АИ-95", fuel2:"", tank:60, tank2:0, ratio:1};
+var a15 = run([
+  entry(40, 1000, true, {fuel:"АИ-95", date:"2026-07-01"}),
+  entry(40, 1500, true, {fuel:"АИ-92", date:"2026-07-05"}),
+  entry(40, 2000, true, {fuel:"АИ-95", date:"2026-07-10"})
+]);
+near(a15.avg, 8.0, "C-15 общий расход марок");
+near(a15.byFuel.filter(function(f){ return f.label === "АИ-95"; })[0].avg, 8.0, "C-15 АИ-95");
+near(a15.byFuel.filter(function(f){ return f.label === "АИ-92"; })[0].avg, 8.0, "C-15 АИ-92");
+assert.equal(a15.rows.length, 3, "C-15 строки не продублированы");
+assert.equal(a15.rows[1].dist, 500);
+near(FL.analyze.tankEstimate(a15).range, 750, "C-15 запас хода по общему расходу");
+
+/* C-16: календарный срок «сегодня»/«через 1 день» не зависит от часа */
+function localIsoDay(offset){
+  var d = new Date();
+  var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset);
+  function p2(n){ return n < 10 ? "0" + n : "" + n; }
+  return x.getFullYear() + "-" + p2(x.getMonth() + 1) + "-" + p2(x.getDate());
+}
+function remDate(iso){
+  return {id:"r-date", title:"Дата", doneDate:"", dueDate:iso, dueOdo:null,
+          everyKm:null, everyMonths:null, lastDone:"", lastOdo:null};
+}
+assert.equal(A.reminderStatus(remDate(localIsoDay(0)), {odoMax:null}).text, "сегодня");
+assert.ok(A.reminderStatus(remDate(localIsoDay(1)), {odoMax:null}).text.indexOf("через 1") === 0);
+assert.ok(A.reminderStatus(remDate(localIsoDay(-1)), {odoMax:null}).text.indexOf("просрочено на 1") === 0);
+
 console.log("analyze tests: OK");

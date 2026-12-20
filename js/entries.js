@@ -66,7 +66,7 @@ function saveEntry(entry){
 }
 function undoLast(){
   var scoped = FL.store.activeList();
-  if(!scoped.length){ FL.toast("Записывать пока нечего"); return; }
+  if(!scoped.length){ FL.toast("Записывать пока нечего"); return false; }
   var ids = FL.store.lastAddedList ? FL.store.lastAddedList() : [];
   if(!ids.length){
     var addedId = FL.store.lastAdded();
@@ -74,9 +74,15 @@ function undoLast(){
   }
   var victims = scoped.filter(function(e){ return ids.indexOf(e.id) >= 0; });
   if(!victims.length){
-    var list = scoped.slice().sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
-    victims = [list[0]];
+    FL.log && FL.log("W", "undoLast: no just-added entry");
+    FL.toast("Нет только что добавленной записи");
+    return false;
   }
+  var rows = victims.map(function(v){
+    return FL.fmt(v.vol, 1) + " " + FL.fuelUnit(v.fuel) + " " + v.fuel;
+  }).join(", ");
+  if(!confirm("Удалить последнюю запись от " + FL.dateShort(victims[0].date) +
+              " · " + rows + "?")) return false;
   var kill = {};
   victims.forEach(function(v){ kill[v.id] = true; });
   FL.entries = FL.entries.filter(function(e){ return !kill[e.id]; });
@@ -84,8 +90,8 @@ function undoLast(){
   commit();
   FL.log && FL.log("I", "undoLast: removed ids=" + victims.map(function(v){ return v.id; }).join(",") +
     " rows=" + victims.map(function(v){ return v.fuel + " " + v.vol; }).join(" + ") + ", total=" + FL.entries.length);
-  FL.toast("Удалено: " + FL.dateShort(victims[0].date) + " · " +
-    victims.map(function(v){ return FL.fmt(v.vol, 1) + " " + FL.fuelUnit(v.fuel) + " " + v.fuel; }).join(", "));
+  FL.toast("Удалено: " + FL.dateShort(victims[0].date) + " · " + rows);
+  return true;
 }
 function markOnboarded(){ FL.lsSet("fuel-log.onboarded", "1"); }
 function dropDemo(){

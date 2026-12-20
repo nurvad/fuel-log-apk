@@ -33,11 +33,37 @@ var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 var nativeVoice = (typeof window.AndroidVoice !== "undefined" && window.AndroidVoice) ? window.AndroidVoice : null;
 
 // === Состояние, изолированное в модуле (без глобальных переменных window) ===
-var rec = null, listening = false, voiceFinal = "", finishing = false;
+var rec = null, listening = false, voiceFinal = "", voiceInterim = "";
+var finishing = false, stopRequested = false, finalized = false, stopTimer = null;
 
 function showRec(show){ FL.el("rec").hidden = !show; }
 function setRecText(t){ FL.el("recText").textContent = t || ""; }
 function fabState(on){ FL.el("fab").classList.toggle("rec-on", !!on); }
+function clearStopTimer(){ if(stopTimer){ clearTimeout(stopTimer); stopTimer = null; } }
+function hideVoiceUi(){ showRec(false); fabState(false); }
+function finalizeVoice(err){
+  if(finalized) return;
+  finalized = true;
+  clearStopTimer();
+  stopRequested = false;
+  listening = false;
+  finishing = false;
+  hideVoiceUi();
+  var text = (voiceFinal + " " + voiceInterim).replace(/\s+/g, " ").trim();
+  voiceFinal = ""; voiceInterim = "";
+  if(!text){
+    if(err){
+      FL.log && FL.log("E", "voice: stopVoice error " + err);
+      FL.toast && FL.toast(err);
+    }else{
+      FL.log && FL.log("W", "voice: stopVoice empty result");
+      FL.toast && FL.toast("Ничего не расслышал");
+    }
+    return;
+  }
+  FL.log && FL.log("I", "voice: recognized chars=" + text.length);
+  FL.applyVoice && FL.applyVoice(text);
+}
 
 function initWebVoice(){
   rec = new SR();
@@ -53,7 +79,8 @@ function initWebVoice(){
       if(r.isFinal) voiceFinal += chunk + " ";
       else interim += chunk;
     }
-    setRecText((voiceFinal + interim).trim());
+    voiceInterim = interim;
+    setRecText((voiceFinal + voiceInterim).trim());
   };
   // Штатные прерывания (отмена, тишина в web-распознавании) запись не рвут:
   // сессию продолжает onend ниже, а понятный текст ошибки даёт нативный мост.
@@ -63,12 +90,18 @@ function initWebVoice(){
   };
   // Безопасный перезапуск: только если сессия активна и без ошибки.
   rec.onend = function(){
-    if(listening && !finishing){ try{ rec.start(); }catch(e){ stopVoice(voiceErr("not-supported")); } }
+    if(listening && !finishing && !stopRequested){
+      try{ rec.start(); }catch(e){ stopVoice(voiceErr("not-supported")); }
+      return;
+    }
+    if(stopRequested) finalizeVoice(null);
   };
 }
 function startVoice(){
-  voiceFinal = "";
-  finishing = false;
+  if(stopRequested && !finalized) finalizeVoice(null);
+  clearStopTimer();
+  voiceFinal = ""; voiceInterim = "";
+  finishing = false; stopRequested = false; finalized = false;
   setRecText("");
   showRec(true);
   fabState(true);
@@ -83,20 +116,19 @@ function startVoice(){
   try{ rec.start(); }catch(e){ stopVoice("Не удалось включить микрофон"); }
 }
 function stopVoice(err){
-  // Защита от гонки отпускания кнопки и колбэка завершения (инвариант §4).
-  if(finishing){ return; }
+  // Защита от гонки отпускания кнопки и колбэка завершения (инвариант §4):
+  // не финализируем сразу — ждём onResults/onEnd после stopListening.
+  if(finalized) return;
+  if(err){ finalizeVoice(err); return; }
+  if(stopRequested) return;
+  stopRequested = true;
   finishing = true;
   listening = false;
-  showRec(false);
-  fabState(false);
+  hideVoiceUi();
   if(nativeVoice){ try{ nativeVoice.stop(); }catch(e){} }
   else if(rec){ try{ rec.stop(); }catch(e){} }
-  setTimeout(function(){ finishing = false; }, 300);
-  if(err){ FL.log && FL.log("E", "voice: stopVoice error " + err); FL.toast && FL.toast(err); return; }
-  var text = voiceFinal.trim();
-  if(!text){ FL.log && FL.log("W", "voice: stopVoice empty result"); FL.toast && FL.toast("Ничего не расслышал"); return; }
-  FL.log && FL.log("I", "voice: recognized chars=" + text.length);
-  FL.applyVoice && FL.applyVoice(text);
+  clearStopTimer();
+  stopTimer = setTimeout(function(){ stopTimer = null; finalizeVoice(null); }, 1200);
 }
 function speakText(text){
   try{
@@ -175,19 +207,24 @@ function applyVoice(text){
 }
 
 // === Нативные колбэки (VoiceBridge) — сигнатуры сохранены ===
-window.__voiceOnStart = function(){ FL.log && FL.log("I", "voice: native started"); listening = true; };
-window.__voiceOnResult = function(text, isFinal){
-  text = text || "";
-  if(isFinal) voiceFinal += text + " ";
-  FL.log && FL.log("I", "voice: native result final=" + !!isFinal + " chars=" + text.length);
-  setRecText((voiceFinal + (isFinal ? "" : text)).trim());
+window.__voiceOnStart = function(){
+  FL.log && FL.log("I", "voice: native started");
+  if(!stopRequested) listening = true;
 };
-window.__voiceOnEnd = function(){ FL.log && FL.log("I", "voice: native end"); stopVoice(); };
+window.__voiceOnResult = function(text, isFinal){
+  if(finalized) return;
+  text = text || "";
+  if(isFinal){ voiceFinal += text + " "; voiceInterim = ""; }
+  else { voiceInterim = text; }
+  FL.log && FL.log("I", "voice: native result final=" + !!isFinal + " chars=" + text.length);
+  setRecText((voiceFinal + voiceInterim).trim());
+};
+window.__voiceOnEnd = function(){ FL.log && FL.log("I", "voice: native end"); finalizeVoice(null); };
 window.__voiceOnError = function(code){
   // Любая ошибка завершает сессию: раньше коды 6/7/8 глушились и запись
   // оставалась висеть с включённым индикатором.
   FL.log && FL.log("E", "voice: native error code=" + code);
-  stopVoice(voiceErr(code));
+  finalizeVoice(voiceErr(code));
 };
 
 // === Публичный API — контракты сохранены (events.js вызывает startVoice/stopVoice) ===

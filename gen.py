@@ -533,19 +533,6 @@ public class MainActivity extends Activity {
                 fileCallback.onReceiveValue(picked != null ? new Uri[]{ picked } : null);
                 fileCallback = null;
             }
-            if (picked != null) {
-                final String text = readUriText(picked);
-                if (text != null && web != null) {
-                    web.post(new Runnable() {
-                        @Override
-                        public void run() {
-                            try {
-                                web.evaluateJavascript("if(window.__fuLogImportText)window.__fuLogImportText(" + jsString(text) + ");", null);
-                            } catch (Exception ignored) {}
-                        }
-                    });
-                }
-            }
             return;
         }
         if (requestCode == REQUEST_SAVE_FILE) {
@@ -1134,13 +1121,31 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean backPending = false;
+
     @Override
     public void onBackPressed() {
         if (web != null && web.canGoBack()) {
             web.goBack();
-        } else {
-            super.onBackPressed();
+            return;
         }
+        if (web != null && !backPending) {
+            backPending = true;
+            web.evaluateJavascript(
+                "(function(){try{return window.__flBack?window.__flBack():false}catch(e){return false}})()",
+                new ValueCallback<String>() {
+                    @Override public void onReceiveValue(String value) {
+                        backPending = false;
+                        if (!"true".equals(value)) performBackExit();
+                    }
+                });
+            return;
+        }
+        if (web == null) performBackExit();
+    }
+
+    private void performBackExit() {
+        super.onBackPressed();
     }
 
     @Override

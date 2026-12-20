@@ -58,6 +58,25 @@ function splitByFuel(src){
   return map;
 }
 
+/* Группа для цепочки расхода: марки бензина считаются вместе (один бак),
+   газ/ДТ/кВт·ч и явно заданное второе топливо — отдельными цепочками. */
+function fuelGroup(label){
+  if(isEnergyFuel(label)) return label;
+  var second = FL.vehicle && FL.vehicle.fuel2;
+  if(second && label === second) return label;
+  if(/^АИ(?:-|$)/.test(String(label || ""))) return "__АИ";
+  return label;
+}
+function groupByFuel(map){
+  var groups = {};
+  Object.keys(map).forEach(function(label){
+    var g = fuelGroup(label);
+    if(!groups[g]) groups[g] = [];
+    groups[g] = groups[g].concat(map[label]);
+  });
+  return groups;
+}
+
 /* Пробег — сумма приростов по времени. После замены приборки (odoReset)
    прирост не считается, иначе разница даёт завышенный пробег. */
 function totalDistance(list){
@@ -178,11 +197,12 @@ function segmentHigh(l100, avg){
 /* Расход считается раздельно по каждому виду топлива: цепочка полных
    заправок строится внутри своей метки (бензин своим рядом, газ своим).
    Так заправка «50 л газа» не смешивается с бензиновой цепочкой. */
-function fuelConsumption(label, list){
-  var rows = buildRows(list);
+function fuelConsumption(label, list, chainList){
+  var chain = chainList || list;
+  var rows = buildRows(chain);
   var ff = buildSegments(rows);
   var totalVol = 0, totalCost = 0, costLitres = 0;
-  list.forEach(function(e){
+  (list || []).forEach(function(e){
     totalVol += e.vol;
     /* Чек с двумя видами общий: его сумма не делится на литры одного вида,
        иначе средняя цена вида завышается (напр. 4962 ₽ / 29 л = 171 ₽/л).
@@ -190,7 +210,7 @@ function fuelConsumption(label, list){
     if(e.cost !== null && !(e.vol2 > 0)){ totalCost += e.cost; costLitres += e.vol; }
   });
   var seg = summarizeSegments(ff);
-  var est = segmentAvg(list);
+  var est = segmentAvg(chain);
   var avg = null, method = "segment";
   if(seg.dist > 0){
     avg = seg.l100;
@@ -221,7 +241,16 @@ function computeAnalyze(){
      литры газа не терялись. */
   var byFuelMap = splitByFuel(src);
   var labels = Object.keys(byFuelMap);
-  var byFuel = labels.map(function(label){ return fuelConsumption(label, sortByTime(byFuelMap[label])); });
+  var groups = groupByFuel(byFuelMap);
+  var groupSorted = {}, groupRows = {};
+  Object.keys(groups).forEach(function(g){
+    groupSorted[g] = sortByTime(groups[g]);
+    groupRows[g] = buildRows(groupSorted[g]);
+  });
+  var byFuel = labels.map(function(label){
+    var g = fuelGroup(label);
+    return fuelConsumption(label, sortByTime(byFuelMap[label]), groupSorted[g]);
+  });
   byFuel.sort(function(a, b){ return b.totalVol - a.totalVol; }); // доминантный вид — первый
 
   var dominant = byFuel[0];
@@ -280,7 +309,7 @@ function computeAnalyze(){
   }
 
   var rows = [];
-  byFuel.forEach(function(f){ rows = rows.concat(f.rows); });
+  Object.keys(groupRows).forEach(function(g){ rows = rows.concat(groupRows[g]); });
   rows.sort(function(a, b){ return (FL.timeOf(a.e) - FL.timeOf(b.e)) || ((a.e.odo || 0) - (b.e.odo || 0)); });
 
   return {
@@ -332,8 +361,11 @@ function yearStats(year){
   if(!src.length) return res;
 
   var map = splitByFuel(src);
+  var groups = groupByFuel(map);
+  var groupSorted = {};
+  Object.keys(groups).forEach(function(g){ groupSorted[g] = sortByTime(groups[g]); });
   var byFuel = Object.keys(map).map(function(label){
-    var f = fuelConsumption(label, sortByTime(map[label]));
+    var f = fuelConsumption(label, sortByTime(map[label]), groupSorted[fuelGroup(label)]);
     return {label: label, avg: f.avg, totalVol: f.totalVol, totalCost: f.totalCost,
             avgPrice: f.avgPrice, fills: f.fills, ff: f.ff, best: f.best, worst: f.worst};
   });
@@ -553,14 +585,23 @@ function reminderDue(r){
   return {date: date, odo: odo, dateComputed: dateComputed, odoComputed: odoComputed};
 }
 
+function calendarDayMs(iso){
+  var p = String(iso || "").slice(0, 10).split("-");
+  if(p.length !== 3) return null;
+  var y = Number(p[0]), m = Number(p[1]), d = Number(p[2]);
+  if(!y || !m || !d) return null;
+  return Date.UTC(y, m - 1, d);
+}
 function reminderStatus(r, a){
   var reasons = [], level = 0;
   if(r.doneDate) return {level: 0, text: ""};
   var due = reminderDue(r);
   if(due.date){
-    var dd = new Date(due.date + "T09:00").getTime();
-    if(isFinite(dd)){
-      var days = Math.ceil((dd - Date.now()) / FL.SYSTEM.MS_PER_DAY);
+    var dueDay = calendarDayMs(due.date);
+    if(dueDay !== null){
+      var nowDate = new Date();
+      var todayDay = Date.UTC(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+      var days = Math.round((dueDay - todayDay) / FL.SYSTEM.MS_PER_DAY);
       if(days < 0){ reasons.push("просрочено на " + Math.abs(days) + " " + FL.plural(Math.abs(days), "день", "дня", "дней")); level = Math.max(level, 2); }
       else if(days === 0){ reasons.push("сегодня"); level = Math.max(level, 1); }
       else if(days <= 30){ reasons.push("через " + days + " " + FL.plural(days, "день", "дня", "дней")); level = Math.max(level, 1); }
@@ -592,6 +633,7 @@ FL.analyze.segmentAvg = segmentAvg;
 FL.analyze.methodLabel = methodLabel;
 FL.analyze.segmentHigh = segmentHigh;
 FL.analyze.fuelConsumption = fuelConsumption;
+FL.analyze.fuelGroup = fuelGroup;
 FL.analyze.buildRows = buildRows;
 FL.analyze.buildSegments = buildSegments;
 FL.analyze.fuelRatio = fuelRatio;

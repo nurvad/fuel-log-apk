@@ -31,6 +31,11 @@ window.FL = window.FL || {};
   FL.log = function(level, msg){ send(level, msg); };
 })();
 
+window.__flBack = function(){
+  try{ return handleBack() ? true : false; }
+  catch(err){ FL.err && FL.err("BACK_FAILED", "handleBack", err); return false; }
+};
+
 function init(){
   FL.tableQuery = "";
   var searchEl = document.getElementById("tableSearch");

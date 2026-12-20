@@ -428,7 +428,7 @@ function bindEvents(){
     if(on) FL.notify.requestPermission();
     FL.log && FL.log("I", "notify: toggle " + (on ? "on" : "off"));
   });
-  on("btnUndo", "click", function(){ undoLast(); closeSettings(); });
+  on("btnUndo", "click", function(){ if(undoLast()) closeSettings(); });
   on("btnImport", "click", function(){ FL.el("fileImport").click(); });
   on("btnImportCsv", "click", function(){ FL.el("fileImportCsv").click(); });
   function readImportFile(file, done){
@@ -598,5 +598,27 @@ function bindEvents(){
   }else{
     window.addEventListener("resize", onResize);
   }
+}
+
+/* Аппаратная кнопка «Назад»: закрыть верхний слой (диалог/мастер/экран),
+   вернуть false — значит, закрывать приложение. */
+function handleBack(){
+  var dialogs = document.querySelectorAll("dialog[open]");
+  if(dialogs.length){
+    FL.closeDialog(dialogs[dialogs.length - 1]);
+    return true;
+  }
+  var sheet = FL.el("sheetWrap");
+  if(sheet && !sheet.hidden){ closeWizard(); return true; }
+  var screens = [
+    ["expensesScreen", closeExpenses],
+    ["remindersScreen", closeReminders],
+    ["settingsScreen", closeSettings]
+  ];
+  for(var i = 0; i < screens.length; i++){
+    var el = FL.el(screens[i][0]);
+    if(el && !el.hidden){ screens[i][1](); return true; }
+  }
+  return false;
 }
 

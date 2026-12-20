@@ -9,16 +9,17 @@ function readPhoto(file, cb){
   reader.onload = function(){
     var img = new Image();
     img.onload = function(){
-      var max = 1000, w = img.width, h = img.height;
+      var max = 900, w = img.width, h = img.height;
       if(w > h && w > max){ h = Math.round(h * max / w); w = max; }
       else if(h >= w && h > max){ w = Math.round(w * max / h); h = max; }
       try{
         var c = document.createElement("canvas");
         c.width = w; c.height = h;
         c.getContext("2d").drawImage(img, 0, 0, w, h);
-        var q = 0.65, out = c.toDataURL("image/jpeg", q);
-        while(FL.photoBytes(out) > FL.SYSTEM.MAX_PHOTO_BYTES && q > 0.3){
-          q = Math.round((q - 0.1) * 100) / 100;
+        var q = 0.6, out = c.toDataURL("image/jpeg", q);
+        var target = Math.min(FL.SYSTEM.MAX_PHOTO_BYTES, 300 * 1024);
+        while(FL.photoBytes(out) > target && q > 0.3){
+          q = Math.round((q - 0.05) * 100) / 100;
           out = c.toDataURL("image/jpeg", q);
         }
         if(FL.photoBytes(out) > FL.SYSTEM.MAX_PHOTO_BYTES){

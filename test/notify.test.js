@@ -112,4 +112,25 @@ assert.equal(FL.notify.clearSnooze("r1"), true);
 assert.equal(FL.lsGet("fuel-log.notifySnooze", "{}"), "{}");
 assert.equal(FL.notify.clearSnooze("r1"), false);
 
+/* N-8: напоминания разных автомобилей считают пробег каждый по своему авто */
+reset();
+reminders = [
+  rem({ id: "r1", vehicleId: "v1", dueOdo: 10400 }),
+  rem({ id: "r2", vehicleId: "v2", title: "Страховка", dueOdo: 19900 })
+];
+var t8 = FL.notify.buildTriggers(reminders, { odoMax: 10000, odoByVehicle: { v1: 10000, v2: 20000 } }, now, {});
+assert.equal(t8.length, 2);
+assert.ok(t8.some(function(t){ return t.id === "r1" && t.kmKey === "r1|10400"; }));
+assert.ok(t8.some(function(t){ return t.id === "r2" && t.kmKey === "r2|19900"; }));
+
+/* N-9: перескок через порог 500 км (осталось 800 → просрочено) даёт триггер */
+reset();
+reminders = [rem({ dueOdo: 10400 })];
+var t9 = FL.notify.buildTriggers(reminders, { odoMax: 11000 }, now, {});
+assert.equal(t9.length, 1);
+assert.equal(t9[0].kmKey, "r1|10400");
+assert.ok(t9[0].text.indexOf("Пора:") === 0);
+FL.lsSet("fuel-log.notifyKm", JSON.stringify([t9[0].kmKey]));
+assert.equal(FL.notify.buildTriggers(reminders, { odoMax: 11000 }, now, {}).length, 0);
+
 console.log("notify.test.js: OK");

@@ -58,8 +58,27 @@ FL.notify = (function(){
   }
 
   function sampleReminders(){
+    if(Array.isArray(FL.reminders)) return FL.reminders;
     if(FL.store && typeof FL.store.activeReminders === "function") return FL.store.activeReminders();
-    return FL.reminders || [];
+    return [];
+  }
+
+  /* Максимальный пробег по каждому авто: у напоминаний разных машин свои odo. */
+  function maxOdoByVehicle(){
+    var map = {};
+    (FL.entries || []).forEach(function(e){
+      if(!e || e.demo || e.odo === null || e.odo === undefined) return;
+      var vid = e.vehicleId || FL.DEFAULT_VEHICLE_ID;
+      if(!Object.prototype.hasOwnProperty.call(map, vid) || e.odo > map[vid]) map[vid] = e.odo;
+    });
+    return map;
+  }
+
+  function vehiclePrefix(r){
+    if(!FL.vehicles || FL.vehicles.length < 2) return "";
+    if(!FL.store || !FL.store.getVehicleById || !FL.store.vehicleLabel) return "";
+    var v = FL.store.getVehicleById(r.vehicleId);
+    return v ? FL.store.vehicleLabel(v) + " · " : "";
   }
 
   /* Список будущих триггеров: [{id, at, title, text, kmKey?}].
@@ -71,7 +90,7 @@ FL.notify = (function(){
       var r = reminders[i];
       if(r.doneDate) continue;
       var due = FL.analyze.reminderDue(r);
-      var title = r.title || "Напоминание";
+      var title = vehiclePrefix(r) + (r.title || "Напоминание");
       var until = snooze && snooze[r.id];
       if(until && until > now){
         out.push({id: r.id, at: until, title: title,
@@ -88,13 +107,20 @@ FL.notify = (function(){
           }
         }
       }
-      if(due.odo !== null && a && a.odoMax !== null){
-        var left = due.odo - a.odoMax;
-        if(left > 0 && left <= (c.leadKm || 0)){
+      var hasOdoMap = !!(a && a.odoByVehicle);
+      var odoMax = hasOdoMap
+        ? ((r.vehicleId && Object.prototype.hasOwnProperty.call(a.odoByVehicle, r.vehicleId))
+            ? a.odoByVehicle[r.vehicleId] : null)
+        : (a ? a.odoMax : null);
+      if(due.odo !== null && odoMax !== null){
+        var left = due.odo - odoMax;
+        if(left <= (c.leadKm || 0)){
           var key = r.id + "|" + due.odo;
           if(sent.indexOf(key) < 0){
             out.push({id: r.id, at: now + 2000, title: title, kmKey: key,
-              text: "Осталось " + FL.fmt(left) + " км до " + FL.fmt(due.odo) + " км"});
+              text: left > 0
+                ? "Осталось " + FL.fmt(left) + " км до " + FL.fmt(due.odo) + " км"
+                : "Пора: пробег " + FL.fmt(odoMax) + " км, срок " + FL.fmt(due.odo) + " км"});
           }
         }
       }
@@ -117,7 +143,8 @@ FL.notify = (function(){
         if(snooze[id] <= now){ delete snooze[id]; dirty = true; }
       }
       if(dirty) saveSnoozeMap(snooze);
-      list = buildTriggers(sampleReminders(), a, now, snooze);
+      var ctx = { odoMax: a.odoMax, odoByVehicle: maxOdoByVehicle() };
+      list = buildTriggers(sampleReminders(), ctx, now, snooze);
     } catch(e){
       FL.err && FL.err("NOTIFY_BUILD", "buildTriggers", e);
       return false;

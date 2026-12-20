@@ -5,8 +5,18 @@ window.FL = window.FL || {};
 
 /* Одинаковые заправки/расходы/напоминания определяются по естественному ключу:
    так повторный импорт того же файла не плодит дубли. */
+function normCsvDate(s){
+  s = String(s || "");
+  return s.length === 10 ? s + "T09:00" : s.slice(0, 16);
+}
 function sameEntry(x, e){
-  return x.vehicleId === e.vehicleId && x.vol === e.vol && x.date === e.date && x.odo === e.odo;
+  var sameOdo = (x.odo === null && e.odo === null) ||
+    (x.odo !== null && e.odo !== null && Math.abs(x.odo - e.odo) < 0.6);
+  return x.vehicleId === e.vehicleId &&
+    x.fuel === e.fuel &&
+    Math.abs((x.vol || 0) - (e.vol || 0)) < 0.06 &&
+    normCsvDate(x.date) === normCsvDate(e.date) &&
+    sameOdo;
 }
 function hasEntryDup(e){
   return (FL.entries || []).some(function(x){ return sameEntry(x, e); });
@@ -195,6 +205,16 @@ function importCsvText(text){
   var hasHead = idx.date >= 0 && idx.vol >= 0;
   if(hasHead) rows.shift();
   if(!hasHead) idx = {vehicle:-1, date:0, odo:1, vol:2, vol2:-1, fuel:3, fuel2:-1, full:4, cost:5, price:-1, station:-1};
+  var hadDemo = (FL.entries || []).some(function(e){ return e.demo; });
+  var hasRealRow = rows.some(function(cells){
+    var vol = csvNum(cells[idx.vol]);
+    var date = csvDate(cells[idx.date]);
+    return vol > 0 && !!date;
+  });
+  if(hadDemo && hasRealRow){
+    var droppedDemo = FL.store.dropDemo();
+    if(droppedDemo) FL.log && FL.log("I", "importCsv: dropped " + droppedDemo + " demo entries");
+  }
   var added = 0, skipped = 0;
   rows.forEach(function(cells){
     var vol = csvNum(cells[idx.vol]);
@@ -227,6 +247,19 @@ function importCsvText(text){
     FL.entries.push(e);
     added++;
   });
+  if(added > 0){
+    var activeCount = FL.entries.filter(function(e){ return e.vehicleId === FL.activeVehicleId; }).length;
+    if(activeCount === 0 && FL.entries.length){
+      var best = FL.store.bestVehicleByEntries();
+      if(best){
+        FL.activeVehicleId = best;
+        FL.store.syncVehicle();
+        FL.log && FL.log("I", "importCsv: active vehicle -> " + best);
+      }
+    }
+    markOnboarded();
+    try{ FL.closeDialog(FL.el("onboardingDialog")); }catch(err){}
+  }
   commit();
   var msg = "CSV: добавлено " + added + (skipped ? ", пропущено " + skipped : "");
   FL.toast(msg);

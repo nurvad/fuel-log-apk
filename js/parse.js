@@ -107,6 +107,25 @@ function speakFuelNames(t){
     .replace(/(\bаи[\s-]*)?сот[а-я]*\b/g, "аи-100");
 }
 
+/* Голое число — марка топлива только вне контекста цены: «по 95», «95 рублей»,
+   «95 л» — это не «95-й бензин», а цена или объём. */
+function fuelMatch(text, f){
+  var re = new RegExp(f.re.source, "g"), m;
+  while((m = re.exec(text))){
+    var raw = m[0], trimmed = raw.replace(/^\s+|\s+$/g, "");
+    if(/^\d+$/.test(trimmed)){
+      var start = m.index + raw.indexOf(trimmed);
+      var end = start + trimmed.length;
+      var before = text.slice(0, start);
+      var after = text.slice(end);
+      if(/(?:по|цена|стоимость(?:\s+литра)?|за\s+литр)\s*$/.test(before)) continue;
+      if(/^\s*(?:руб(?:л[а-я]*)?|р\.?(?![а-я])|₽|коп|литр[а-я]*|л\.?(?![а-я]))/.test(after)) continue;
+    }
+    return m;
+  }
+  return null;
+}
+
 /* Объёмы, привязанные к названиям топлива: «40 литров 95-го», «газ 30 л».
    Каждый объём отдаётся ближайшему упоминанию топлива, поэтому заправку
    двумя видами можно распознать и в любом порядке слов. */
@@ -114,7 +133,7 @@ function fuelVolumes(text){
   var fuels = [];
   for(var i = 0; i < FL.FUELS.length; i++){
     var f = FL.FUELS[i];
-    var m = f.re.exec(text);
+    var m = fuelMatch(text, f);
     if(m) fuels.push({label: f.label, start: m.index, end: m.index + m[0].length});
   }
   if(fuels.length < 2) return [];
@@ -172,7 +191,7 @@ function parseFill(raw){
   var res = {date: parseDateText(text, now), vol:null, vol2:null, odo:null, cost:null, ppl:null, fuel:null, fuel2:null, full:null, raw:text};
   var fuelSpan = null;
   for(var fi = 0; fi < FL.FUELS.length; fi++){
-    var fm = text.match(FL.FUELS[fi].re);
+    var fm = fuelMatch(text, FL.FUELS[fi]);
     if(fm){
       res.fuel = FL.FUELS[fi].label;
       fuelSpan = [fm.index, fm.index + fm[0].length];

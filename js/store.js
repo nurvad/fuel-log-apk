@@ -95,6 +95,19 @@ function dbPut(key, value){
     });
   });
 }
+function dbDelete(key){
+  return dbOpen().then(function(db){
+    if(!db) return false;
+    return new Promise(function(resolve){
+      try{
+        var tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").delete(key);
+        tx.oncomplete = function(){ resolve(true); };
+        tx.onerror = function(){ resolve(false); };
+      }catch(err){ resolve(false); }
+    });
+  });
+}
 function dbSnapshot(data){
   if(!FL.SYSTEM.DB_SNAPSHOTS) return Promise.resolve();
   return dbOpen().then(function(db){
@@ -393,6 +406,69 @@ function touch(source){
   return _revision;
 }
 
+var _photoKeys = {};
+function splitPersistData(data){
+  var photos = {};
+  function strip(list, kind){
+    return (list || []).map(function(item){
+      var c = {};
+      for(var k in item){
+        if(Object.prototype.hasOwnProperty.call(item, k)) c[k] = item[k];
+      }
+      if(item && item.photo && item.id){
+        var pk = kind + ":" + item.id;
+        photos[pk] = item.photo;
+      }
+      c.photo = "";
+      return c;
+    });
+  }
+  return {
+    photos: photos,
+    state: {
+      entries: strip(data.entries, "e"),
+      expenses: strip(data.expenses, "x"),
+      reminders: data.reminders || [],
+      vehicles: data.vehicles || [],
+      activeVehicleId: data.activeVehicleId,
+      vehicle: data.vehicle,
+      photoIds: Object.keys(photos)
+    }
+  };
+}
+function syncPhotos(photos){
+  var keys = Object.keys(photos || {});
+  for(var i = 0; i < keys.length; i++){
+    var pk = keys[i], val = photos[pk];
+    if(_photoKeys[pk] === val) continue;
+    _photoKeys[pk] = val;
+    dbPut("photo:" + pk, val);
+  }
+  var old = Object.keys(_photoKeys);
+  for(var j = 0; j < old.length; j++){
+    if(Object.prototype.hasOwnProperty.call(photos, old[j])) continue;
+    delete _photoKeys[old[j]];
+    dbDelete("photo:" + old[j]);
+  }
+}
+function hydratePhotos(stateData){
+  var keys = (stateData && Array.isArray(stateData.photoIds)) ? stateData.photoIds : [];
+  if(!keys.length) return Promise.resolve();
+  var entriesById = {}, expensesById = {};
+  (FL.entries || []).forEach(function(e){ if(e && e.id) entriesById[e.id] = e; });
+  (FL.expenses || []).forEach(function(x){ if(x && x.id) expensesById[x.id] = x; });
+  return Promise.all(keys.map(function(pk){
+    return dbGet("photo:" + pk).then(function(val){
+      if(typeof val !== "string" || !val) return;
+      _photoKeys[pk] = val;
+      var p = String(pk).split(":");
+      var target = p[0] === "e" ? entriesById[p[1]] :
+                   (p[0] === "x" ? expensesById[p[1]] : null);
+      if(target) target.photo = sanitizePhoto(val);
+    });
+  }));
+}
+
 function saveState(source){
   var data = {entries: FL.entries, expenses: FL.expenses, reminders: FL.reminders, vehicles: FL.vehicles, activeVehicleId: FL.activeVehicleId, vehicle: FL.vehicle};
   var nE = (FL.entries || []).length, nX = (FL.expenses || []).length, nR = (FL.reminders || []).length;
@@ -403,18 +479,20 @@ function saveState(source){
     FL.log && FL.log("W", "store: save EMPTY entries! src=" + (source || "unknown") + " stack=" +
       (new Error().stack || "").split("\n").slice(1, 4).join(" | "));
   }
+  var split = splitPersistData(data);
   if(FL.storageOk){
     var packed = "";
-    try{ packed = JSON.stringify(data); }catch(err){ packed = ""; }
+    try{ packed = JSON.stringify(split.state); }catch(err){ packed = ""; }
     if(!packed || !FL.lsSet(FL.LS_KEY, packed)){
       FL.storageOk = false;
       FL.log && FL.log("W", "store: localStorage full, storage disabled");
     }
   }
-  dbPut("state", data).then(function(ok){
+  dbPut("state", split.state).then(function(ok){
     if(!ok) FL.log && FL.log("E", "store: dbPut failed src=" + (source || "unknown"));
   });
-  dbSnapshot(data);
+  syncPhotos(split.photos);
+  dbSnapshot(split.state);
 }
 
 function hasEntries(d){ return !!(d && Array.isArray(d.entries) && d.entries.length); }
@@ -429,8 +507,7 @@ function loadState(){
         return;
       }
       applyData(stored);
-      reportActiveMismatch();
-      return;
+      return hydratePhotos(stored).then(reportActiveMismatch);
     }
     var legacy = readLegacy();
     if(hasEntries(legacy)){
@@ -455,8 +532,7 @@ function loadState(){
           FL.storageWarning = "Основная запись не найдена — журнал восстановлен из локальной копии" +
             (n ? "" : " (копия пустая)") + ".";
           FL.log && FL.log("I", "store: restored from snapshot ts=" + snap.ts + " len=" + n);
-          saveState("load:snapshot");
-          return;
+          return hydratePhotos(snap.state).then(function(){ saveState("load:snapshot"); });
         }
         FL.log && FL.log("I", "store: first run, seeding demo");
         FL.entries = seedDemo();
@@ -465,6 +541,7 @@ function loadState(){
         FL.vehicles = [defaultVehicle()];
         FL.activeVehicleId = FL.DEFAULT_VEHICLE_ID;
         syncVehicle();
+        touch("load:seed");
         saveState("load:seed");
       });
     }

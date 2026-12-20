@@ -13,6 +13,7 @@ FL.renderAll = renderAll;
 FL.renderYearBanner = renderYearBanner;
 FL.openReminders = openReminders;
 FL.bindEvents = bindEvents;
+FL.handleBack = handleBack;
 FL.lastFuel = lastFuel;
 FL.initTheme = initTheme;
 FL.initStyle = initStyle;

@@ -106,8 +106,21 @@ function buildReportHtml(period){
     byLabel[k].forEach(function(e){ s += e.vol; });
     if(s > mainVol){ mainVol = s; mainLabel = k; }
   });
+  var groups = {};
+  Object.keys(byLabel).forEach(function(k){
+    var g = FL.analyze.fuelGroup ? FL.analyze.fuelGroup(k) : k;
+    if(!groups[g]) groups[g] = [];
+    groups[g] = groups[g].concat(byLabel[k]);
+  });
+  Object.keys(groups).forEach(function(g){
+    groups[g].sort(function(a, b){
+      return (FL.timeOf(a) - FL.timeOf(b)) || ((a.odo || 0) - (b.odo || 0));
+    });
+  });
   var consumption = Object.keys(byLabel).map(function(k){
-    var f = FL.analyze.fuelConsumption ? FL.analyze.fuelConsumption(k, byLabel[k]) : null;
+    var g = FL.analyze.fuelGroup ? FL.analyze.fuelGroup(k) : k;
+    var f = FL.analyze.fuelConsumption
+      ? FL.analyze.fuelConsumption(k, byLabel[k], groups[g] || byLabel[k]) : null;
     return {label: k, avg: f ? f.avg : null, method: f ? f.method : "segment"};
   }).filter(function(x){ return x.avg !== null; });
   consumption.sort(function(a, b){
@@ -216,6 +229,10 @@ function csvNumCell(n, d){
   if(n === null || n === undefined || !isFinite(n)) return "";
   return String(n.toFixed(d === undefined ? 2 : d)).replace(".", ",");
 }
+function csvRawNum(n){
+  if(n === null || n === undefined || !isFinite(n)) return "";
+  return String(n).replace(".", ",");
+}
 function csvBoolCell(b){ return b ? "да" : "нет"; }
 
 /* Все автомобили с их данными и построчными Δ км/расходом. Логика строк — как в
@@ -265,16 +282,16 @@ function exportCsv(){
       out.push([
         csvCell(f.label),
         csvCell(e.date),
-        csvNumCell(e.odo, 0),
-        csvNumCell(e.vol, 1),
+        csvRawNum(e.odo),
+        csvRawNum(e.vol),
         csvCell(e.fuel),
         csvBoolCell(e.full),
-        csvNumCell(e.cost, 2),
+        csvRawNum(e.cost),
         csvNumCell(ppl, 2),
         csvCell(e.station || ""),
         r.dist === null ? "" : csvNumCell(r.dist, 0),
         r.l100 === null ? "" : csvNumCell(r.l100, 2),
-        e.vol2 > 0 ? csvNumCell(e.vol2, 1) : "",
+        e.vol2 > 0 ? csvRawNum(e.vol2) : "",
         e.vol2 > 0 ? csvCell(e.fuel2) : ""
       ].join(";"));
       nRows++;
