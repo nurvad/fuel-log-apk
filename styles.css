@@ -341,7 +341,9 @@ tbody tr:last-child td{border-bottom:0}
 .rec-title{font-size:16px;font-weight:600}
 .rec-text{margin-top:10px;font-size:15px;min-height:44px;color:var(--ink)}
 .rec-hint{margin-top:10px;font-size:12px;color:var(--muted)}
-.screen{position:fixed;inset:0;background:var(--bg);z-index:80;overflow:auto;padding:12px 14px 40px}
+.screen{position:fixed;inset:0;background:var(--bg);z-index:80;overflow:auto;overflow-x:hidden;overscroll-behavior-x:contain;padding:12px 14px 40px}
+.screen .table-wrap{overflow-x:auto;overscroll-behavior-x:contain}
+.screen .fuel-name{overflow-wrap:break-word;word-break:break-word}
 .screen[hidden]{display:none}
 .screen-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
 .screen-head .icon-btn{font-size:18px;width:34px;height:34px;border:1px solid var(--line)}

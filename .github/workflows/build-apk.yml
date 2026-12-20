@@ -35,6 +35,9 @@ jobs:
           node test/widget.test.js
           node test/notify.test.js
           node test/saf.test.js
+          node test/import.test.js
+          node test/report.test.js
+          node test/store.test.js
 
       - name: Java 17
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -98,6 +101,9 @@ jobs:
           node test/widget.test.js
           node test/notify.test.js
           node test/saf.test.js
+          node test/import.test.js
+          node test/report.test.js
+          node test/store.test.js
 
       - name: Java 17
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4

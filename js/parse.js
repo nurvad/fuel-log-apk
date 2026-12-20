@@ -119,7 +119,7 @@ function fuelMatch(text, f){
       var before = text.slice(0, start);
       var after = text.slice(end);
       if(/(?:по|цена|стоимость(?:\s+литра)?|за\s+литр)\s*$/.test(before)) continue;
-      if(/^\s*(?:руб(?:л[а-я]*)?|р\.?(?![а-я])|₽|коп|литр[а-я]*|л\.?(?![а-я]))/.test(after)) continue;
+      if(/^\s*(?:руб(?:л[а-я]*)?|р\.?(?![а-я])|₽|коп|литр[а-я]*|л\.?(?![а-я])|квт[\s·.\-]*ч|кВт[\s·.\-]*ч|kwh|киловатт)/.test(after)) continue;
     }
     return m;
   }
