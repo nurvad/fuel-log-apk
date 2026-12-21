@@ -342,53 +342,20 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
 .fb-txt span{display:block;font-size:12.5px;color:var(--muted);line-height:1.4}
 .fb-arr{color:var(--muted)}
 .fb-note{font-size:12.5px;color:var(--muted);line-height:1.5;padding:2px 4px 0}
+.fb-meta{font-size:11.5px;color:var(--muted);line-height:1.45}
 .fb-form{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
 .fb-form h3{font-size:15px;font-weight:650}
 .fb-form h3 span{display:block;font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
-.fb-field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
-.fb-field select,.fb-field input,.fb-field textarea{
-  width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:14px;font-weight:400;
-  background:var(--bg);color:var(--ink);
-}
-.fb-field textarea{resize:vertical;min-height:96px;line-height:1.45}
-.fb-field select:focus,.fb-field input:focus,.fb-field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
-.fb-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.fb-msg{margin:0;border-radius:9px;padding:9px 11px;font-size:12.5px;line-height:1.45;background:var(--amber-soft);color:var(--amber-deep)}
-.fb-msg.ok{background:var(--accent-soft);color:var(--accent-2)}
 .fb-meta{font-size:11.5px;color:var(--muted);line-height:1.45}
-.fb-files{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.fb-file-btn{
-  display:inline-flex;align-items:center;gap:7px;border:1px dashed var(--line);background:var(--bg);
-  border-radius:9px;padding:8px 12px;font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer;
-  transition:border-color .15s,color .15s;
-}
-.fb-file-btn:hover{border-color:var(--accent);color:var(--accent)}
-.fb-file-btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-.fb-file-btn svg{width:16px;height:16px}
-.fb-file-btn input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
-.fb-file-hint{font-size:11.5px;color:var(--muted);line-height:1.4}
-.fb-att{display:flex;gap:10px;flex-wrap:wrap}
-.fb-chip{
-  position:relative;display:flex;align-items:center;gap:9px;max-width:100%;
-  border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:7px 34px 7px 7px;
-}
-.fb-chip img{width:40px;height:40px;object-fit:cover;border-radius:7px;flex:0 0 auto;background:var(--surface)}
-.fb-chip .fb-file-ico{width:40px;height:40px;border-radius:7px;background:var(--surface);display:grid;place-items:center;color:var(--muted);flex:0 0 auto}
-.fb-chip .fb-file-ico svg{width:19px;height:19px}
-.fb-chip-info{min-width:0;display:flex;flex-direction:column}
-.fb-chip-name{font-size:12.5px;font-weight:600;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
-.fb-chip-size{font-size:11px;color:var(--muted)}
-.fb-chip-del{
-  position:absolute;right:6px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:0;border-radius:6px;
-  background:none;cursor:pointer;color:var(--muted);font-size:15px;line-height:1;display:grid;place-items:center;
-}
-.fb-chip-del:hover{background:var(--line-2);color:#a0291f}
-.fb-actions{display:flex;gap:8px;flex-wrap:wrap}
-.fb-actions .btn{flex:1 1 200px}
-.fb-form-note{font-size:11.5px;color:var(--muted);line-height:1.45;background:var(--amber-soft);color:var(--amber-deep);border-radius:9px;padding:9px 11px}
-.fb-form-note b{font-weight:650}
+.fb-embed-wrap{grid-column:1 / -1;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.fb-embed-head{padding:16px 18px 12px;border-bottom:1px solid var(--line-2)}
+.fb-embed-head h3{font-size:15px;font-weight:650}
+.fb-embed-head p{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+.fb-embed{display:block;width:100%;height:720px;border:0;background:var(--surface)}
+.fb-embed-meta{padding:10px 18px 12px;font-size:11.5px;color:var(--muted);line-height:1.45;border-top:1px solid var(--line-2)}
+.fb-embed-meta a{color:var(--ink-2)}
 @media (max-width:860px){.feedback{grid-template-columns:1fr}}
-@media (max-width:480px){.fb-row{grid-template-columns:1fr}}
+@media (max-width:480px){.fb-embed{height:820px}}
 
 /* Footer */
 .site-foot{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 40px}
@@ -701,49 +668,14 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
           </a>
           <p class="fb-note">Уязвимости и приватные данные — не в открытых Issues: используйте <a href="https://github.com/nurvad/fuel-log-apk/security/advisories/new" rel="noopener">приватный отчёт</a> или почту. Пожалуйста, не присылайте чеки, номера, фото и другие личные данные.</p>
         </div>
-        <form class="fb-form" id="fbForm" novalidate>
-          <h3>Составить сообщение<span>Откроется почтовый клиент с готовым письмом — отправить его нужно будет из почты.</span></h3>
-          <label class="fb-field">Тема
-            <select id="fbTopic" name="topic">
-              <option value="Ошибка в работе">Ошибка в работе</option>
-              <option value="Предложение по улучшению">Предложение по улучшению</option>
-              <option value="Отзыв о приложении">Отзыв о приложении</option>
-              <option value="Другое">Другое</option>
-            </select>
-          </label>
-          <div class="fb-row">
-            <label class="fb-field">Имя <span style="font-weight:400">(необязательно)</span>
-              <input id="fbName" name="name" type="text" maxlength="60" autocomplete="name">
-            </label>
-            <label class="fb-field">Контакт для ответа <span style="font-weight:400">(необязательно)</span>
-              <input id="fbContact" name="contact" type="text" maxlength="80">
-            </label>
+        <div class="fb-embed-wrap">
+          <div class="fb-embed-head">
+            <h3>Форма сообщения</h3>
+            <p>Поля: тема, имя, контакт, текст и файлы. Форма работает в отдельном окне Яндекса.</p>
           </div>
-          <label class="fb-field">Сообщение
-            <textarea id="fbText" name="text" maxlength="2000" required placeholder="Версия приложения, модель телефона и что случилось или чего не хватает…"></textarea>
-          </label>
-          <div class="fb-field">Вложение <span style="font-weight:400">(необязательно — скриншот или файл)</span>
-            <div class="fb-files">
-              <label class="fb-file-btn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.05 12.25 20.2a6 6 0 0 1-8.49-8.49l9.2-9.19a4 4 0 0 1 5.65 5.65l-9.2 9.2a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-                Прикрепить файл
-                <input id="fbFiles" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,text/csv,.log,.json,.txt,.csv,.pdf">
-              </label>
-              <span class="fb-file-hint">До 3 файлов, до 5 МБ каждый: PNG, JPG, WebP, GIF, PDF, TXT, LOG, CSV, JSON</span>
-            </div>
-          </div>
-          <div class="fb-att" id="fbAtt" hidden></div>
-          <div class="fb-actions">
-            <button class="btn btn-amber" type="submit">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
-              Составить письмо
-            </button>
-            <button class="btn btn-outline" type="button" id="fbCopy">Скопировать текст</button>
-          </div>
-          <p class="fb-msg" id="fbMsg" role="status" aria-live="polite" hidden></p>
-          <p class="fb-form-note" id="fbAttachNote" hidden><b>Важно:</b> выбранные файлы остаются на вашем устройстве и никуда не загружаются. Вложите их в письмо вручную в почтовом клиенте.</p>
-          <p class="fb-meta">Сообщение не отправляется через сайт: текст подставляется в письмо на <a href="mailto:nurv_ad@mail.ru">nurv_ad@mail.ru</a>, а отправляете его вы. Никакие данные сайт не собирает.</p>
-        </form>
+          <iframe class="fb-embed" id="fbEmbed" src="https://forms.yandex.ru/u/6b28f140c45c07aacce29a5a?iframe=1" width="650" name="ya-form-6b28f140c45c07aacce29a5a" title="Форма отзыва и предложения" loading="lazy" frameborder="0"></iframe>
+          <p class="fb-embed-meta">Если форма не отображается, <a href="https://forms.yandex.ru/u/6b28f140c45c07aacce29a5a" target="_blank" rel="noopener">откройте её в новой вкладке</a>. Форму обслуживает сервис Яндекс Формы; перед отправкой потребуется ввести капчу.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -808,162 +740,6 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
   if(prev && next && track){
     prev.addEventListener("click", function(){ track.scrollBy({left:-step()*2, behavior:"smooth"}); });
     next.addEventListener("click", function(){ track.scrollBy({left:step()*2, behavior:"smooth"}); });
-  }
-
-  var fbForm = document.getElementById("fbForm");
-  if(fbForm){
-    var fbTopic = document.getElementById("fbTopic");
-    var fbName = document.getElementById("fbName");
-    var fbContact = document.getElementById("fbContact");
-    var fbText = document.getElementById("fbText");
-    var fbMsg = document.getElementById("fbMsg");
-    var fbFiles = document.getElementById("fbFiles");
-    var fbAtt = document.getElementById("fbAtt");
-    var fbCopy = document.getElementById("fbCopy");
-    var fbAttachNote = document.getElementById("fbAttachNote");
-    var MAIL = "nurv_ad@mail.ru";
-    var MAX_FILES = 3, MAX_BYTES = 5 * 1024 * 1024;
-    var ALLOWED = /\.(png|jpe?g|webp|gif|pdf|txt|log|csv|json)$/i;
-    var picked = [];
-
-    function fmtSize(n){
-      if(n < 1024) return n + " Б";
-      if(n < 1048576) return (n / 1024).toFixed(1).replace(".", ",") + " КБ";
-      return (n / 1048576).toFixed(1).replace(".", ",") + " МБ";
-    }
-    function showMsg(text, ok){
-      fbMsg.className = "fb-msg" + (ok ? " ok" : "");
-      fbMsg.textContent = text;
-      fbMsg.hidden = false;
-    }
-    function clearMsg(){ fbMsg.hidden = true; fbMsg.textContent = ""; }
-    function isImage(f){ return /^image\//.test(f.type || "") || /\.(png|jpe?g|webp|gif)$/i.test(f.name || ""); }
-
-    function renderAtt(){
-      fbAtt.innerHTML = "";
-      picked.forEach(function(item, idx){
-        var chip = document.createElement("div");
-        chip.className = "fb-chip";
-        if(item.imgUrl){
-          var im = document.createElement("img");
-          im.src = item.imgUrl; im.alt = "";
-          chip.appendChild(im);
-        }else{
-          var ico = document.createElement("span");
-          ico.className = "fb-file-ico";
-          ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
-          chip.appendChild(ico);
-        }
-        var info = document.createElement("span"); info.className = "fb-chip-info";
-        var nm = document.createElement("span"); nm.className = "fb-chip-name"; nm.textContent = item.file.name; nm.title = item.file.name;
-        var sz = document.createElement("span"); sz.className = "fb-chip-size"; sz.textContent = fmtSize(item.file.size);
-        info.appendChild(nm); info.appendChild(sz); chip.appendChild(info);
-        var del = document.createElement("button");
-        del.type = "button"; del.className = "fb-chip-del";
-        del.setAttribute("aria-label", "Убрать " + item.file.name); del.textContent = "×";
-        del.addEventListener("click", function(){ removeAtt(idx); });
-        chip.appendChild(del);
-        fbAtt.appendChild(chip);
-      });
-      fbAtt.hidden = picked.length === 0;
-      if(fbAttachNote) fbAttachNote.hidden = picked.length === 0;
-    }
-    function removeAtt(idx){
-      var it = picked[idx]; if(!it) return;
-      if(it.imgUrl){ try{ URL.revokeObjectURL(it.imgUrl); }catch(err){} }
-      picked.splice(idx, 1);
-      renderAtt();
-    }
-    function addFiles(list){
-      var added = 0, skipped = [];
-      for(var i = 0; i < list.length; i++){
-        var f = list[i];
-        if(picked.length >= MAX_FILES){ skipped.push(f.name + " — уже выбрано " + MAX_FILES + " файла"); continue; }
-        if(f.size > MAX_BYTES){ skipped.push(f.name + " — больше 5 МБ"); continue; }
-        if(!ALLOWED.test(f.name || "")){ skipped.push(f.name + " — неподдерживаемый тип"); continue; }
-        picked.push({ file: f, imgUrl: isImage(f) ? URL.createObjectURL(f) : "" });
-        added++;
-      }
-      renderAtt();
-      if(skipped.length) showMsg("Не добавлено: " + skipped.join("; ") + ".", false);
-      else if(added) clearMsg();
-    }
-    if(fbFiles){
-      fbFiles.addEventListener("change", function(){
-        if(fbFiles.files && fbFiles.files.length) addFiles(fbFiles.files);
-        fbFiles.value = "";
-      });
-      var dropLabel = fbFiles.closest ? fbFiles.closest(".fb-file-btn") : null;
-      if(dropLabel){
-        dropLabel.addEventListener("dragover", function(e){ e.preventDefault(); });
-        dropLabel.addEventListener("drop", function(e){
-          e.preventDefault();
-          if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
-        });
-      }
-    }
-
-    function buildMail(){
-      var text = fbText.value.replace(/^\s+|\s+$/g, "");
-      if(text.length < 5){
-        showMsg("Опишите сообщение чуть подробнее — хотя бы несколько слов.", false);
-        fbText.focus();
-        return null;
-      }
-      var topic = fbTopic.value;
-      var name = fbName.value.replace(/^\s+|\s+$/g, "");
-      var contact = fbContact.value.replace(/^\s+|\s+$/g, "");
-      var body = "Здравствуйте!\n\n" + text + "\n\n";
-      if(name) body += "Имя: " + name + "\n";
-      if(contact) body += "Контакт для ответа: " + contact + "\n";
-      if(picked.length){
-        body += "\nФайлы к сообщению (приложите их к этому письму вручную):\n";
-        picked.forEach(function(p){ body += "— " + p.file.name + " (" + fmtSize(p.file.size) + ")\n"; });
-      }
-      return { subject: "Топливо — " + topic, body: body, hasFiles: picked.length > 0 };
-    }
-
-    fbForm.addEventListener("submit", function(ev){
-      ev.preventDefault();
-      var m = buildMail();
-      if(!m) return;
-      var href = "mailto:" + MAIL + "?subject=" + encodeURIComponent(m.subject) + "&body=" + encodeURIComponent(m.body);
-      showMsg(m.hasFiles
-        ? "Открываем почтовый клиент с готовым письмом. Если письмо не открылось — нажмите «Скопировать текст». Не забудьте вложить выбранные файлы в письмо вручную."
-        : "Открываем почтовый клиент с готовым письмом. Если письмо не открылось — нажмите «Скопировать текст».", true);
-      try{ window.location.href = href; }catch(err){}
-    });
-
-    function fallbackCopy(text){
-      var ta = document.createElement("textarea");
-      ta.value = text; ta.setAttribute("readonly", "");
-      ta.style.position = "fixed"; ta.style.left = "-9999px"; ta.style.top = "0";
-      document.body.appendChild(ta); ta.focus(); ta.select();
-      var ok = false;
-      try{ ok = document.execCommand("copy"); }catch(err){}
-      document.body.removeChild(ta);
-      return ok;
-    }
-    function copyText(text, done){
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(fallbackCopy(text)); });
-      }else{
-        done(fallbackCopy(text));
-      }
-    }
-    if(fbCopy){
-      fbCopy.addEventListener("click", function(){
-        var m = buildMail();
-        if(!m) return;
-        var full = "Кому: " + MAIL + "\nТема: " + m.subject + "\n\n" + m.body;
-        copyText(full, function(ok){
-          if(ok) showMsg(m.hasFiles
-            ? "Текст письма скопирован. Вставьте его в письмо на " + MAIL + " и приложите выбранные файлы вручную."
-            : "Текст письма скопирован. Вставьте его в письмо на " + MAIL + ".", true);
-          else showMsg("Не удалось скопировать автоматически. Нажмите «Составить письмо» или напишите на " + MAIL + ".", false);
-        });
-      });
-    }
   }
 
   var dlg = document.getElementById("lightbox");
@@ -1058,6 +834,8 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
   }, true);
 })();
 </script>
+
+<script src="https://forms.yandex.ru/_static/embed.js" defer></script>
 
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">
