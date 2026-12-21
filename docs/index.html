@@ -325,6 +325,40 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
   .dl-actions .btn{flex:1 1 200px}
 }
 
+/* Feedback */
+.feedback{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+.fb-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.fb-link{
+  display:flex;align-items:center;gap:12px;text-decoration:none;
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;
+  color:var(--ink);transition:border-color .15s,transform .15s;
+}
+.fb-link:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));transform:translateY(-1px)}
+.fb-ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;background:var(--accent-soft);color:var(--accent)}
+.fb-ico svg{width:19px;height:19px}
+.fb-link.amber .fb-ico{background:var(--amber-soft);color:var(--amber-deep)}
+.fb-txt{flex:1;min-width:0}
+.fb-txt b{display:block;font-size:14px;font-weight:650}
+.fb-txt span{display:block;font-size:12.5px;color:var(--muted);line-height:1.4}
+.fb-arr{color:var(--muted)}
+.fb-note{font-size:12.5px;color:var(--muted);line-height:1.5;padding:2px 4px 0}
+.fb-form{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.fb-form h3{font-size:15px;font-weight:650}
+.fb-form h3 span{display:block;font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
+.fb-field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--muted)}
+.fb-field select,.fb-field input,.fb-field textarea{
+  width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 11px;font-size:14px;font-weight:400;
+  background:var(--bg);color:var(--ink);
+}
+.fb-field textarea{resize:vertical;min-height:96px;line-height:1.45}
+.fb-field select:focus,.fb-field input:focus,.fb-field textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.fb-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fb-msg{margin:0;border-radius:9px;padding:9px 11px;font-size:12.5px;line-height:1.45;background:var(--amber-soft);color:var(--amber-deep)}
+.fb-msg.ok{background:var(--accent-soft);color:var(--accent-2)}
+.fb-meta{font-size:11.5px;color:var(--muted);line-height:1.45}
+@media (max-width:860px){.feedback{grid-template-columns:1fr}}
+@media (max-width:480px){.fb-row{grid-template-columns:1fr}}
+
 /* Footer */
 .site-foot{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 40px}
 .foot-in{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
@@ -353,6 +387,7 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
       <a href="#features">Возможности</a>
       <a href="#screens">Экраны</a>
       <a href="#privacy">Приватность</a>
+      <a href="#feedback">Отзывы</a>
       <a class="nav-cta" href="https://github.com/nurvad/fuel-log-apk/releases/latest">Скачать APK</a>
     </nav>
   </div>
@@ -614,6 +649,59 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
     </div>
   </section>
 
+  <section class="section" id="feedback">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Обратная связь</div>
+        <h2>Отзывы и предложения</h2>
+        <p>Нашли ошибку, не хватает функции или есть идея, как сделать удобнее? Напишите — каждое сообщение читает автор.</p>
+      </div>
+      <div class="feedback">
+        <div class="fb-col">
+          <a class="fb-link" href="https://github.com/nurvad/fuel-log-apk/issues" rel="noopener">
+            <span class="fb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5h7"/><path d="M8.5 13.5h4.5"/></svg></span>
+            <span class="fb-txt"><b>Ошибка или предложение на GitHub</b><span>Issues репозитория — можно приложить скриншот и следить за ответом</span></span>
+            <span class="fb-arr" aria-hidden="true">→</span>
+          </a>
+          <a class="fb-link amber" href="mailto:nurv_ad@mail.ru?subject=%D0%A2%D0%BE%D0%BF%D0%BB%D0%B8%D0%B2%D0%BE%20%E2%80%94%20%D0%BE%D1%82%D0%B7%D1%8B%D0%B2">
+            <span class="fb-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+            <span class="fb-txt"><b>Письмо на почту</b><span>nurv_ad@mail.ru — если удобнее рассказать в письме</span></span>
+            <span class="fb-arr" aria-hidden="true">→</span>
+          </a>
+          <p class="fb-note">Уязвимости и приватные данные — не в открытых Issues: используйте <a href="https://github.com/nurvad/fuel-log-apk/security/advisories/new" rel="noopener">приватный отчёт</a> или почту. Пожалуйста, не присылайте чеки, номера, фото и другие личные данные.</p>
+        </div>
+        <form class="fb-form" id="fbForm" novalidate>
+          <h3>Составить сообщение<span>Откроется почтовый клиент с готовым письмом — отправить его нужно будет из почты.</span></h3>
+          <label class="fb-field">Тема
+            <select id="fbTopic" name="topic">
+              <option value="Ошибка в работе">Ошибка в работе</option>
+              <option value="Предложение по улучшению">Предложение по улучшению</option>
+              <option value="Отзыв о приложении">Отзыв о приложении</option>
+              <option value="Другое">Другое</option>
+            </select>
+          </label>
+          <div class="fb-row">
+            <label class="fb-field">Имя <span style="font-weight:400">(необязательно)</span>
+              <input id="fbName" name="name" type="text" maxlength="60" autocomplete="name">
+            </label>
+            <label class="fb-field">Контакт для ответа <span style="font-weight:400">(необязательно)</span>
+              <input id="fbContact" name="contact" type="text" maxlength="80">
+            </label>
+          </div>
+          <label class="fb-field">Сообщение
+            <textarea id="fbText" name="text" maxlength="2000" required placeholder="Версия приложения, модель телефона и что случилось или чего не хватает…"></textarea>
+          </label>
+          <button class="btn btn-amber" type="submit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+            Составить письмо
+          </button>
+          <p class="fb-msg" id="fbMsg" role="status" aria-live="polite" hidden></p>
+          <p class="fb-meta">Сообщение не отправляется через сайт: текст подставляется в письмо на <a href="mailto:nurv_ad@mail.ru">nurv_ad@mail.ru</a>, а отправляете его вы. Никакие данные сайт не собирает.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="download">
     <div class="wrap">
       <div class="download">
@@ -646,7 +734,8 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
     <nav class="foot-links" aria-label="Ссылки в подвале">
       <a href="https://github.com/nurvad/fuel-log-apk">GitHub</a>
       <a href="https://github.com/nurvad/fuel-log-apk/releases/latest">Релизы</a>
-      <a href="https://github.com/nurvad/fuel-log-apk/issues">Ошибки и предложения</a>
+      <a href="#feedback">Отзывы и предложения</a>
+      <a href="https://github.com/nurvad/fuel-log-apk/issues">Issues</a>
       <a href="privacy.html">Конфиденциальность</a>
     </nav>
   </div>
@@ -673,6 +762,38 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
   if(prev && next && track){
     prev.addEventListener("click", function(){ track.scrollBy({left:-step()*2, behavior:"smooth"}); });
     next.addEventListener("click", function(){ track.scrollBy({left:step()*2, behavior:"smooth"}); });
+  }
+
+  var fbForm = document.getElementById("fbForm");
+  if(fbForm){
+    var fbTopic = document.getElementById("fbTopic");
+    var fbName = document.getElementById("fbName");
+    var fbContact = document.getElementById("fbContact");
+    var fbText = document.getElementById("fbText");
+    var fbMsg = document.getElementById("fbMsg");
+    var MAIL = "nurv_ad@mail.ru";
+    fbForm.addEventListener("submit", function(ev){
+      ev.preventDefault();
+      var text = fbText.value.replace(/^\s+|\s+$/g, "");
+      if(text.length < 5){
+        fbMsg.className = "fb-msg";
+        fbMsg.textContent = "Опишите сообщение чуть подробнее — хотя бы несколько слов.";
+        fbMsg.hidden = !fbMsg.textContent;
+        fbText.focus();
+        return;
+      }
+      var topic = fbTopic.value;
+      var name = fbName.value.replace(/^\s+|\s+$/g, "");
+      var contact = fbContact.value.replace(/^\s+|\s+$/g, "");
+      var body = "Здравствуйте!\n\n" + text + "\n\n";
+      if(name) body += "Имя: " + name + "\n";
+      if(contact) body += "Контакт для ответа: " + contact + "\n";
+      var href = "mailto:" + MAIL + "?subject=" + encodeURIComponent("Топливо — " + topic) + "&body=" + encodeURIComponent(body);
+      fbMsg.className = "fb-msg ok";
+      fbMsg.textContent = "Открываем почтовый клиент с готовым письмом. Если письмо не открылось — напишите на " + MAIL + ".";
+      fbMsg.hidden = false;
+      try{ window.location.href = href; }catch(err){}
+    });
   }
 
   var dlg = document.getElementById("lightbox");
