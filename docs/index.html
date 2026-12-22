@@ -289,6 +289,49 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
 }
 @media (max-width:820px){.steps{grid-template-columns:1fr}}
 
+/* iPhone */
+.ios-card{
+  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:18px;align-items:stretch;
+  background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:24px;
+  box-shadow:0 1px 0 rgba(16,20,15,.03),0 20px 42px -34px rgba(16,20,15,.55);
+}
+.ios-steps{display:flex;flex-direction:column;gap:12px}
+.ios-step{
+  display:flex;gap:14px;align-items:flex-start;padding:16px;
+  background:var(--bg);border:1px solid var(--line-2);border-radius:14px;
+}
+.ios-n{
+  width:34px;height:34px;border-radius:10px;background:var(--dark);color:var(--amber);
+  display:grid;place-items:center;font-weight:700;font-size:15px;flex:0 0 auto;
+}
+.ios-step h3{font-size:15.5px;font-weight:650;letter-spacing:-.01em;margin-bottom:4px}
+.ios-step p{font-size:13.5px;color:var(--muted);line-height:1.5}
+.ios-step a{color:var(--accent);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.ios-step a:hover{text-decoration:underline}
+.ios-side{
+  display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:16px;color:#eef2ea;
+  background:
+    radial-gradient(360px 180px at 100% 0%, rgba(240,169,42,.16), transparent 70%),
+    linear-gradient(160deg,#131b14 0%,#0b100c 65%,#111a12 100%);
+  border:1px solid #0a0e0a;
+}
+.ios-side h3{font-size:15.5px;font-weight:650;letter-spacing:-.01em}
+.ios-check{display:flex;flex-direction:column;gap:9px;font-size:13.5px;color:#c3cec4}
+.ios-check li{display:flex;gap:9px;align-items:flex-start;line-height:1.45}
+.ios-check li::before{
+  content:"✓";width:16px;height:16px;margin-top:2px;border-radius:50%;flex:0 0 auto;
+  display:grid;place-items:center;font-size:11px;font-weight:700;
+  color:#7ee0a4;background:rgba(63,191,133,.18);
+}
+.ios-actions{margin-top:2px}
+.ios-actions .btn{width:100%}
+.ios-note{font-size:12px;line-height:1.45;color:#93a094}
+.ios-note b{color:#d7e0d6;font-weight:600}
+@media (max-width:840px){
+  .ios-card{grid-template-columns:1fr;padding:18px}
+  .ios-side{padding:18px}
+}
+
 /* Privacy */
 .privacy{
   background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:34px;
@@ -381,6 +424,7 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
     <nav class="nav" aria-label="Основная навигация">
       <a href="#features">Возможности</a>
       <a href="#screens">Экраны</a>
+      <a href="#iphone">iPhone</a>
       <a href="#privacy">Приватность</a>
       <a href="#feedback">Отзывы</a>
       <a class="nav-cta" href="https://github.com/nurvad/fuel-log-apk/releases/download/v2.3.7/app-release.apk">Скачать APK</a>
@@ -605,6 +649,55 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
           <h3>Добавьте заправку</h3>
           <p>Нажмите «+», введите пробег, литры и цену — или удерживайте «+» и продиктуйте чек. Расход появится после второго полного бака.</p>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="iphone">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">iPhone</div>
+        <h2>Топливо на iPhone — без App Store</h2>
+        <p>Веб-версия открывается в Safari, ставится на экран «Домой» и работает без интернета. Apple ID и оплата не нужны, записи хранятся только на телефоне.</p>
+      </div>
+      <div class="ios-card">
+        <div class="ios-steps">
+          <article class="ios-step">
+            <span class="ios-n">1</span>
+            <div>
+              <h3>Откройте ссылку в Safari</h3>
+              <p>На iPhone откройте <a href="ios/">nurvad.github.io/fuel-log-apk/ios/</a> — именно в Safari.</p>
+            </div>
+          </article>
+          <article class="ios-step">
+            <span class="ios-n">2</span>
+            <div>
+              <h3>Добавьте на экран «Домой»</h3>
+              <p>Нажмите «Поделиться» → «На экран „Домой“» → «Добавить». На экране появится значок «Топливо».</p>
+            </div>
+          </article>
+          <article class="ios-step">
+            <span class="ios-n">3</span>
+            <div>
+              <h3>Запускайте с экрана «Домой»</h3>
+              <p>Записи из вкладки Safari и приложения на «Домой» хранятся раздельно — вводите данные уже в установленном приложении.</p>
+            </div>
+          </article>
+        </div>
+        <div class="ios-side">
+          <h3>После установки проверьте</h3>
+          <ul class="ios-check">
+            <li>Режим полёта: приложение открывается без интернета</li>
+            <li>Новая заправка сохраняется после перезапуска</li>
+            <li>Экспорт и импорт JSON: файл сохраняется в «Файлы» и возвращается</li>
+            <li>Голосовой ввод с микрофона</li>
+            <li>PDF-отчёт через «Печать»</li>
+          </ul>
+          <div class="ios-actions">
+            <a class="btn btn-ghost-light" href="ios/">Открыть версию для iPhone</a>
+          </div>
+          <p class="ios-note"><b>Чего нет в iPhone-версии:</b> уведомлений по расписанию, виджетов и автокопии. Журнал с Android переносится файлом JSON: экспорт → «Сохранить в Файлы» → импорт на iPhone.</p>
+        </div>
       </div>
     </div>
   </section>
