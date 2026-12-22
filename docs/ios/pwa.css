@@ -1,0 +1,43 @@
+/* pwa.css — правки веб-сборки «Топливо» для экрана «Домой» (iPhone/iPad).
+   Подключается только в docs/ios (pwa/build_pwa.py), в APK не попадает. */
+
+/* Вырез и полоска «домой»: контент и плавающие элементы не заходят под них. */
+html.pwa body{
+  padding-left:env(safe-area-inset-left);
+  padding-right:env(safe-area-inset-right);
+  -webkit-text-size-adjust:100%;
+}
+html.pwa .shell{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+html.pwa .fab{bottom:calc(20px + env(safe-area-inset-bottom))}
+html.pwa .toast{bottom:calc(96px + env(safe-area-inset-bottom))}
+html.pwa .screen{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+html.pwa .donate-foot{margin-bottom:env(safe-area-inset-bottom)}
+
+/* Подсказка «Установите на iPhone» — только в Safari, не в установленном приложении. */
+.pwa-hint{
+  display:flex;align-items:flex-start;gap:10px;
+  margin:10px 12px 0;padding:10px 12px;border-radius:12px;
+  background:var(--surface);border:1px solid var(--line);color:var(--ink);
+  font-size:13px;line-height:1.4;
+}
+.pwa-hint-text{flex:1;min-width:0}
+.pwa-hint-close{
+  flex:0 0 auto;border:0;background:transparent;color:var(--muted);
+  font-size:20px;line-height:1;padding:0 2px;cursor:pointer;
+}
+
+/* PDF-отчёт: на экране скрыт, на печати — только он. */
+#pwaPrint{display:none}
+@media print{
+  html.pwa.pwa-printing,
+  html.pwa.pwa-printing body{
+    background:#fff!important;
+    height:auto!important;
+    overflow:visible!important;
+    padding:0!important;
+  }
+  html.pwa.pwa-printing body > *:not(#pwaPrint){display:none!important}
+  html.pwa.pwa-printing #pwaPrint{display:block!important}
+  html.pwa:has(#pwaPrint) body > *:not(#pwaPrint){display:none!important}
+  html.pwa:has(#pwaPrint) #pwaPrint{display:block!important}
+}
