@@ -427,7 +427,7 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
       <a href="#iphone">iPhone</a>
       <a href="#privacy">Приватность</a>
       <a href="#feedback">Отзывы</a>
-      <a class="nav-cta" href="https://github.com/nurvad/fuel-log-apk/releases/download/v2.3.7/app-release.apk">Скачать APK</a>
+      <a class="nav-cta" href="https://github.com/nurvad/fuel-log-apk/releases/download/v2.3.7/app-release.apk" data-dl-source="header">Скачать APK</a>
     </nav>
   </div>
 </header>
@@ -440,7 +440,7 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
         <h1>Заправки, расход и затраты — <em>в одном месте</em></h1>
         <p class="hero-lead">«Топливо» считает расход по методу полного бака, ведёт два вида топлива раздельно (марки бензина — одной цепочкой, газ — отдельно), напоминает о ТО и страховке. Всё хранится только на телефоне.</p>
         <div class="hero-cta">
-          <a class="btn btn-amber" href="https://github.com/nurvad/fuel-log-apk/releases/download/v2.3.7/app-release.apk">
+          <a class="btn btn-amber" href="https://github.com/nurvad/fuel-log-apk/releases/download/v2.3.7/app-release.apk" data-dl-source="hero">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
             Скачать APK · 2.3.7
           </a>
@@ -787,7 +787,7 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
           </div>
         </div>
         <div class="dl-actions">
-          <a class="btn btn-amber" href="https://github.com/nurvad/fuel-log-apk/releases/download/v2.3.7/app-release.apk">
+          <a class="btn btn-amber" href="https://github.com/nurvad/fuel-log-apk/releases/download/v2.3.7/app-release.apk" data-dl-source="download">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
             Скачать APK
           </a>
@@ -886,45 +886,56 @@ dialog.lightbox::backdrop{background:rgba(8,12,9,.72)}
     for(var j = 0; j < wraps.length; j++) wraps[j].hidden = false;
   }
 
-  function cached(){
+  function readCache(){
     try{
       var raw = localStorage.getItem(CACHE_KEY);
       if(!raw) return null;
       var c = JSON.parse(raw);
-      if(c && typeof c.n === "number" && (Date.now() - c.ts) < TTL) return c.n;
+      if(c && typeof c.n === "number" && isFinite(c.n)) return c;
     }catch(err){}
     return null;
   }
 
-  var hit = cached();
-  if(hit !== null){
-    render(hit);
-  }else if(window.fetch){
-    fetch(API, { headers: { Accept: "application/vnd.github+json" } })
-      .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then(function(list){
-        if(!Array.isArray(list)) return;
-        var total = 0;
-        list.forEach(function(rel){
-          (rel.assets || []).forEach(function(a){
-            if(/\.apk$/i.test(a.name || "")) total += a.download_count || 0;
-          });
-        });
-        render(total);
-        try{ localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), n: total })); }catch(err){}
-      })
-      .catch(function(){});
+  function saveCache(n){
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), n: n })); }catch(err){}
   }
 
-  document.addEventListener("click", function(ev){
+  var c = readCache();
+  if(c) render(c.n);
+
+  if(!c || (Date.now() - c.ts) >= TTL){
+    if(window.fetch){
+      fetch(API, { headers: { Accept: "application/vnd.github+json" } })
+        .then(function(r){ if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function(list){
+          if(!Array.isArray(list)) return;
+          var total = 0;
+          list.forEach(function(rel){
+            (rel.assets || []).forEach(function(a){
+              if(/\.apk$/i.test(a.name || "")) total += a.download_count || 0;
+            });
+          });
+          render(total);
+          saveCache(total);
+        })
+        .catch(function(){});
+    }
+  }
+
+  function trackDownload(ev){
+    if(ev.type === "auxclick" && ev.button !== 1) return;
     var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
     if(!a) return;
     var href = a.getAttribute("href") || "";
-    if(!/\/releases\/download\/.*\.apk$/i.test(href)) return;
+    if(!a.hasAttribute("data-dl-source") && !/\/releases\/download\/.*\.apk$/i.test(href)) return;
+    var source = a.getAttribute("data-dl-source") || "other";
     if(typeof window.ym === "function"){
-      try{ window.ym(COUNTER_ID, "reachGoal", "apk_download"); }catch(err){}
+      try{ window.ym(COUNTER_ID, "reachGoal", "apk_download", { source: source }); }catch(err){}
     }
-  }, true);
+  }
+
+  document.addEventListener("click", trackDownload, true);
+  document.addEventListener("auxclick", trackDownload, true);
 })();
 </script>
 
