@@ -158,6 +158,8 @@ jobs:
 
   release:
     needs: build
+    outputs:
+      published: ${{ steps.check.outputs.exists == 'false' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -197,3 +199,59 @@ jobs:
           files: |
             dist/app-release.apk
             dist/app-release.apk.sha256
+
+  deploy:
+    name: Deploy site to host
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      DEPLOY_SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Download APK artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fuel-log-apk
+          path: dist
+
+      - name: Build host site staging dir
+        run: |
+          set -e
+          mkdir -p _site
+          cp -r docs/index.html docs/privacy.html docs/screenshots docs/ios _site/
+          cp dist/app-release.apk _site/
+          sed -i -E 's|https://github\.com/nurvad/fuel-log-apk/releases/download/[^/]+/app-release\.apk|https://fuel.nurv-ad.ru/app-release.apk|g' _site/index.html
+          sed -i -E 's|<a href="https://github\.com/nurvad/fuel-log-apk/releases/latest">SHA-256</a>|<a href="https://fuel.nurv-ad.ru/app-release.apk.sha256">SHA-256</a>|g' _site/index.html
+          sed -i 's|nurvad\.github\.io/fuel-log-apk/ios/|fuel.nurv-ad.ru/ios/|g' _site/index.html
+          VERSION=$(head -n 1 version.txt | tr -d '[:space:]')
+          cd _site
+          sha256sum app-release.apk > app-release.apk.sha256
+          printf '%s\nhttps://fuel.nurv-ad.ru/app-release.apk\n' "$VERSION" > version.txt
+          ls -la
+
+      - name: Deploy to host
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          rsync -az --delete --exclude='robots.txt' \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null" \
+            _site/ root@$DEPLOY_SSH_HOST:/home/admin/web/fuel.nurv-ad.ru/public_html/
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null root@$DEPLOY_SSH_HOST "chown -R admin:admin /home/admin/web/fuel.nurv-ad.ru/public_html && find /home/admin/web/fuel.nurv-ad.ru/public_html -type d -exec chmod 755 {} \; && find /home/admin/web/fuel.nurv-ad.ru/public_html -type f -exec chmod 644 {} \;"
+
+      - name: Cleanup key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
+
+      - name: Verify
+        run: |
+          set -e
+          curl -fsSI https://fuel.nurv-ad.ru/
+          curl -fsSI https://fuel.nurv-ad.ru/app-release.apk
