@@ -1,20 +1,13 @@
 <!doctype html>
-<html lang="ru" class="pwa">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Топливо">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="format-detection" content="telephone=no">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#e9ebe4">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d100d">
 <!-- Приложение открывается с file:///android_asset, но в WebView есть Java-мост.
      CSP запрещает внешние скрипты, фреймы и формы: единственный сетевой адрес —
      version.txt на GitHub (через нативный мост или fetch). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: blob: file:; font-src 'self' file:; connect-src https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <script>try{
   var m = localStorage.getItem("fuel-log.theme");
   var a = localStorage.getItem("fuel-log.themeActual");
@@ -23,11 +16,8 @@
   document.documentElement.setAttribute("data-theme", a);
 }catch(e){}</script>
 <title>Топливо — журнал заправок</title>
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="pwa.css">
+<link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css?v=2.3.9">
 </head>
 <body>
 <div class="shell">
@@ -579,7 +569,7 @@
   <div class="screen-body">
     <section class="set-block">
       <h3>Итого</h3>
-      <div class="set-row"><span>Всего кроме топлива</span><b id="expTotal">—</b></div>
+      <div class="set-row"><span>Все расходы</span><b id="expTotal">—</b></div>
       <div class="set-row"><span>Записей</span><b id="expCount">0</b></div>
       <button class="primary wide" type="button" id="expAdd">+ Добавить расход</button>
     </section>
@@ -595,7 +585,7 @@
           <tbody id="expTableBody"></tbody>
         </table>
       </div>
-      <div class="empty-state" id="expEmpty" hidden><b>Расходов пока нет</b>Добавьте ТО, ремонт, страховку и другие траты.</div>
+      <div class="empty-state" id="expEmpty" hidden><b>Расходов пока нет</b>Добавьте заправку, ТО, ремонт, страховку и другие траты.</div>
     </section>
     <footer class="donate-foot">
       <p class="donate-note">Приложение бесплатное, но его развитие и создание нового контента возможны благодаря поддержке сообщества. Если вам нравится то, что вы делаете, вы можете поддержать автора — это добровольный жест благодарности</p>
@@ -642,17 +632,18 @@
   <div class="dialog-body">
     <h3 id="privacyTitle">Политика конфиденциальности</h3>
     <div class="policy">
-      <p><b>Дата редакции:</b> 22.12.2026. <b>Ответственный за обработку:</b> автор приложения «Топливо», контакт <b>nurv_ad@mail.ru</b>.</p>
-      <p><b>1. Какие данные обрабатываются.</b> Записи о заправках (дата, пробег, литры, марка топлива, сумма), дополнительные расходы, напоминания, названия и параметры автомобилей, фотография чека (если пользователь её добавил), а также настройки отображения.</p>
+      <p><b>Дата редакции:</b> 16.12.2026. <b>Ответственный за обработку:</b> автор приложения «Топливо», контакт <b>nurv_ad@mail.ru</b>.</p>
+      <p><b>1. Какие данные обрабатываются.</b> Записи о заправках (дата, пробег, литры, марка топлива, сумма), дополнительные расходы, напоминания, названия и параметры автомобилей, фотография чека (если пользователь её добавил), а также служебный журнал приложения.</p>
       <p><b>2. Где хранятся данные.</b> Все перечисленные данные хранятся только на устройстве пользователя: в локальном хранилище браузера (IndexedDB и localStorage) внутри приложения. Приложение не отправляет журнал на сервер разработчика и не синхронизирует его между устройствами.</p>
-      <p><b>3. Резервные копии.</b> Копия журнала создаётся только по действию пользователя: файл сохраняется через системное меню «Поделиться» в выбранное пользователем место (например, «Файлы», iCloud Drive или другое приложение) и остаётся под его контролем. Автоматического копирования в память устройства нет.</p>
-      <p><b>4. Голосовой ввод.</b> При удержании кнопки «+» приложение запрашивает распознавание речи у браузера Safari и системных сервисов iOS. Аудио может обрабатываться поставщиком этого сервиса по его правилам; приложение получает только распознанный текст и не хранит аудиозапись. Текст распознанной фразы не записывается в журнал приложения.</p>
+      <p><b>3. Резервные копии.</b> Копия журнала создаётся только по действию пользователя или при включённой им автокопии. Файл сохраняется в память устройства, в том числе в папку Downloads, и остаётся под контролем пользователя.</p>
+      <p><b>3.1. Резервное копирование в облако.</b> Функция резервного копирования в облако использует исключительно системные механизмы Android (Storage Access Framework). Разработчик не получает, не хранит и не имеет технической возможности прочитать файлы, которые вы сохраняете в свои личные облачные аккаунты.</p>
+      <p><b>4. Голосовой ввод.</b> При удержании кнопки «+» приложение записывает голос и передаёт его системному распознавателю речи Android (выбранному в настройках устройства). Аудио может обрабатываться поставщиком этого сервиса по его правилам; приложение получает только распознанный текст и не хранит аудиозапись. Текст распознанной фразы не записывается в журнал приложения.</p>
       <p><b>5. Фото чека.</b> Снимок делается камерой или выбирается из файлов по желанию пользователя, сжимается на устройстве и хранится в записи журнала. Фото не покидает устройство, если пользователь сам не экспортирует журнал.</p>
-      <p><b>6. Журнал приложения.</b> Отдельный серверный журнал не ведётся; технические сообщения об ошибках остаются в консоли браузера на устройстве и разработчику не отправляются.</p>
-      <p><b>7. Доступы.</b> Микрофон — для голосового ввода. Камера и выбор файлов — для фотографии чека и импорта резервной копии. Сеть — для первичной загрузки приложения и получения его обновлений с сайта проекта. При отказе в доступе приложение продолжает работать, а для фото доступен выбор файла.</p>
-      <p><b>8. Передача третьим лицам.</b> Приложение не содержит рекламных и аналитических SDK и не продаёт данные. Данные могут обрабатываться только системными сервисами устройства (распознавание речи, файловый менеджер, камера, меню «Поделиться») в объёме, необходимом для выбранного пользователем действия. Сам сайт приложения размещён на GitHub Pages: при загрузке страниц GitHub может вести обычные технические журналы веб-сервера, не относящиеся к журналу заправок.</p>
-      <p><b>9. Срок хранения и удаление.</b> Данные хранятся до удаления пользователем. Отдельные записи удаляются кнопкой удаления, все данные — кнопкой «Сбросить всё» в настройках; удаление приложения с экрана «Домой» также удаляет локальные данные. Резервные копии, сохранённые в «Файлы» или облако, нужно удалить отдельно средствами устройства.</p>
-      <p><b>10. Изменения.</b> Актуальная редакция политики доступна в приложении в разделе «Настройки → О приложении». Вопросы по обработке данных — на <b>nurv_ad@mail.ru</b>.</p>
+      <p><b>6. Журнал приложения.</b> Технический журнал хранится локально и содержит версию приложения, действия пользователя и сообщения об ошибках без распознанного текста. Журнал отправляется разработчику только по явному действию пользователя — кнопкой «Отправить админу» — и только на адрес <b>nurv_ad@mail.ru</b>.</p>
+      <p><b>7. Разрешения.</b> Микрофон — для голосового ввода. Камера и выбор файлов — для фотографии чека. Интернет — для проверки обновлений или открытия карточки приложения в RuStore. Запись в Downloads на Android 9 и ниже — только для резервной копии, если пользователь включил автокопию. При отказе в разрешении приложение продолжает работать, а для фото доступен выбор файла.</p>
+      <p><b>8. Передача третьим лицам.</b> Приложение не содержит рекламных и аналитических SDK и не продаёт данные. Данные могут обрабатываться только системными сервисами устройства (распознавание речи, файловый менеджер, камера, почтовое приложение) в объёме, необходимом для выбранного пользователем действия.</p>
+      <p><b>9. Срок хранения и удаление.</b> Данные хранятся до удаления пользователем. Отдельные записи удаляются кнопкой удаления, все данные — кнопкой «Сбросить всё» в настройках; удаление приложения также удаляет локальные данные. Резервные копии в Downloads нужно удалить отдельно средствами устройства.</p>
+      <p><b>10. Изменения.</b> Актуальная редакция политики доступна в приложении в разделе «Настройки → О приложении» и по ссылке в карточке приложения в RuStore. Вопросы по обработке данных — на <b>nurv_ad@mail.ru</b>.</p>
     </div>
     <div class="dialog-actions">
       <button type="button" class="primary" id="privacyClose">Понятно</button>
@@ -801,31 +792,29 @@
   </div>
 </dialog>
 
-<script src="js/config.js"></script>
-<script src="js/core.js"></script>
-<script src="js/store.js"></script>
-<script src="js/store-pwa.js"></script>
-<script src="js/parse.js"></script>
-<script src="js/analyze.js"></script>
-<script src="js/charts.js"></script>
-<script src="js/report.js"></script>
-<script src="js/voice.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/entries.js"></script>
-<script src="js/dashboard.js"></script>
-<script src="js/styles.js"></script>
-<script src="js/screens.js"></script>
-<script src="js/settings.js"></script>
-<script src="js/wizard.js"></script>
-<script src="js/update.js"></script>
-<script src="js/import.js"></script>
-<script src="js/saf.js"></script>
-<script src="js/year.js"></script>
-<script src="js/widget.js"></script>
-<script src="js/notify.js"></script>
-<script src="js/pwa.js"></script>
-<script src="js/events.js"></script>
-<script src="js/app.js"></script>
-<script src="js/main.js"></script>
+<script src="js/config.js?v=2.3.9"></script>
+<script src="js/core.js?v=2.3.9"></script>
+<script src="js/store.js?v=2.3.9"></script>
+<script src="js/parse.js?v=2.3.9"></script>
+<script src="js/analyze.js?v=2.3.9"></script>
+<script src="js/charts.js?v=2.3.9"></script>
+<script src="js/report.js?v=2.3.9"></script>
+<script src="js/voice.js?v=2.3.9"></script>
+<script src="js/ui.js?v=2.3.9"></script>
+<script src="js/entries.js?v=2.3.9"></script>
+<script src="js/dashboard.js?v=2.3.9"></script>
+<script src="js/styles.js?v=2.3.9"></script>
+<script src="js/screens.js?v=2.3.9"></script>
+<script src="js/settings.js?v=2.3.9"></script>
+<script src="js/wizard.js?v=2.3.9"></script>
+<script src="js/update.js?v=2.3.9"></script>
+<script src="js/import.js?v=2.3.9"></script>
+<script src="js/saf.js?v=2.3.9"></script>
+<script src="js/year.js?v=2.3.9"></script>
+<script src="js/widget.js?v=2.3.9"></script>
+<script src="js/notify.js?v=2.3.9"></script>
+<script src="js/events.js?v=2.3.9"></script>
+<script src="js/app.js?v=2.3.9"></script>
+<script src="js/main.js?v=2.3.9"></script>
 </body>
 </html>

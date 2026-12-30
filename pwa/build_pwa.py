@@ -156,18 +156,18 @@ def build_index():
     )
     html = replace_once(
         html,
-        '<link rel="stylesheet" href="styles.css">',
-        '<link rel="stylesheet" href="styles.css">\n<link rel="stylesheet" href="pwa.css">',
+        '<link rel="stylesheet" href="styles.css?v=2.3.9">',
+        '<link rel="stylesheet" href="styles.css?v=2.3.9">\n<link rel="stylesheet" href="pwa.css">',
     )
     html = replace_once(
         html,
-        '<script src="js/store.js"></script>',
-        '<script src="js/store.js"></script>\n<script src="js/store-pwa.js"></script>',
+        '<script src="js/store.js?v=2.3.9"></script>',
+        '<script src="js/store.js?v=2.3.9"></script>\n<script src="js/store-pwa.js"></script>',
     )
     html = replace_once(
         html,
-        '<script src="js/notify.js"></script>',
-        '<script src="js/notify.js"></script>\n<script src="js/pwa.js"></script>',
+        '<script src="js/notify.js?v=2.3.9"></script>',
+        '<script src="js/notify.js?v=2.3.9"></script>\n<script src="js/pwa.js"></script>',
     )
 
     policy = read_text(PWA_DIR / "policy.html").strip()

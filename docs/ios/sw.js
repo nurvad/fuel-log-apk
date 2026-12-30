@@ -4,7 +4,7 @@
    кэш содержит только файлы приложения. */
 "use strict";
 
-var BUILD = "2.3.7-8e85d3d1e4";
+var BUILD = "2.3.7-8c8336bd20";
 var CACHE = "fuel-log-pwa-" + BUILD;
 var FILES = [
   "./",
@@ -33,7 +33,6 @@ var FILES = [
   "js/store.js",
   "js/styles.js",
   "js/ui.js",
-  "js/update-store.js",
   "js/update.js",
   "js/voice.js",
   "js/widget.js",

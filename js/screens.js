@@ -13,22 +13,44 @@ function fillSelectOptions(sel, items){
 function fillExpenseCategories(){
   fillSelectOptions(FL.el("expenseForm").elements.category, FL.EXPENSE_CATEGORIES);
 }
+/* Список записей расходов: ручные записи + записи о топливе (заправки) */
+function expensesWithFuel(){
+  var list = [];
+  FL.store.activeExpenses().forEach(function(x){
+    list.push({kind:"expense", id:x.id, date:x.date, category:x.category, amount:x.amount, note:x.note || "", odo:x.odo});
+  });
+  FL.store.activeList().forEach(function(e){
+    if(e.cost === null || e.cost === undefined || e.cost <= 0) return;
+    var vol = e.vol ? FL.fmt(e.vol, 1) + " " + FL.fuelUnit(e.fuel) : "";
+    var note = [];
+    if(e.fuel) note.push(e.fuel);
+    if(vol) note.push(vol);
+    if(e.station) note.push(e.station);
+    list.push({kind:"entry", id:e.id, date:e.date, category:"fuel", amount:e.cost, note:note.join(" · "), odo:e.odo});
+  });
+  list.sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
+  return list;
+}
 function renderExpensesScreen(){
-  var list = FL.store.activeExpenses().slice().sort(function(a, b){ return FL.timeOf(b) - FL.timeOf(a); });
+  var list = expensesWithFuel();
   var total = 0;
   list.forEach(function(x){ total += x.amount; });
   FL.el("expTotal").textContent = FL.fmt(total, 0) + " ₽";
   FL.el("expCount").textContent = String(list.length);
   FL.el("expEmpty").hidden = list.length > 0;
   FL.el("expTableBody").innerHTML = list.map(function(x){
+    var isFuel = x.kind === "entry";
+    var kindAttr = isFuel ? ' data-exp-kind="entry"' : "";
+    var actEdit = isFuel ? "Изменить запись" : "Изменить расход";
+    var actDel = isFuel ? "Удалить запись" : "Удалить расход";
     return "<tr>" +
       '<td class="num">' + FL.dateShort(x.date) + "</td>" +
       '<td><span class="badge" style="background:' + FL.store.expenseColor(x.category) + '22;color:' + FL.store.expenseColor(x.category) + '">' + FL.esc(FL.store.expenseLabel(x.category)) + "</span>" +
       (x.note ? ' <span class="fuel-meta">' + FL.esc(x.note) + "</span>" : "") + "</td>" +
       '<td class="ta-r num">' + FL.fmt(x.amount, 0) + " ₽</td>" +
       '<td class="row-actions">' +
-        '<button class="icon-btn" type="button" data-exp-act="edit" data-exp-id="' + FL.esc(x.id) + '" aria-label="Изменить расход">' + FL.ICON_EDIT + "</button>" +
-        '<button class="icon-btn" type="button" data-exp-act="del" data-exp-id="' + FL.esc(x.id) + '" aria-label="Удалить расход">' + FL.ICON_DEL + "</button>" +
+        '<button class="icon-btn" type="button" data-exp-act="edit" data-exp-id="' + FL.esc(x.id) + '"' + kindAttr + ' aria-label="' + actEdit + '">' + FL.ICON_EDIT + "</button>" +
+        '<button class="icon-btn" type="button" data-exp-act="del" data-exp-id="' + FL.esc(x.id) + '"' + kindAttr + ' aria-label="' + actDel + '">' + FL.ICON_DEL + "</button>" +
       "</td></tr>";
   }).join("");
   var map = {};

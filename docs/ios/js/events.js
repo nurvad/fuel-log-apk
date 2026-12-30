@@ -191,8 +191,19 @@ function bindEvents(){
     var btn = ev.target.closest("button[data-exp-act]");
     if(!btn) return;
     var id = btn.dataset.expId;
-    if(btn.dataset.expAct === "edit"){ openExpense(id); return; }
-    if(btn.dataset.expAct === "del" && confirm("Удалить расход?")){ deleteExpense(id); }
+    var kind = btn.dataset.expKind || "expense";
+    if(btn.dataset.expAct === "edit"){
+      if(kind === "entry"){ openEdit(id); return; }
+      openExpense(id);
+      return;
+    }
+    if(btn.dataset.expAct === "del"){
+      if(kind === "entry"){
+        if(confirm("Удалить запись о топливе?")){ deleteEntry(id); renderExpensesScreen(); }
+        return;
+      }
+      if(confirm("Удалить расход?")){ deleteExpense(id); }
+    }
   });
   on("btnReminders", "click", openReminders);
   on("remindersBack", "click", closeReminders);
@@ -359,6 +370,7 @@ function bindEvents(){
       target.station = FL.store.normalizeStation(f.elements.station ? f.elements.station.value : "");
       delete target.demo;
       commit();
+      renderExpensesScreen();
       FL.log && FL.log("I", "editEntry: id=" + FL.editingId + " vol=" + target.vol + (target.vol2 ? " vol2=" + target.vol2 : "") + " fuel=" + target.fuel + " odo=" + target.odo + " full=" + target.full + " station=" + (target.station ? target.station.length : 0));
     }
     FL.closeDialog(FL.el("editDialog"));
